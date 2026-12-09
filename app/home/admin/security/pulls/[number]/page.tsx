@@ -6,6 +6,15 @@ import {securityPullSnapshot} from "@/lib/security/server";
 import {MergePull,RefreshPulls,PullRefresh} from "../../PullActions";
 import styles from "../../security.module.css";
 export const dynamic="force-dynamic";
+function stripHtmlComments(input:string){
+ let previous:string;
+ let current=input;
+ do{
+  previous=current;
+  current=current.replace(/<!--[\s\S]*?-->/g,'');
+ }while(current!==previous);
+ return current;
+}
 export default async function PullReviewPage({params}:{params:Promise<{number:string}>}){
  try{await requireAdmin();}catch{redirect('/home');}
  const number=Number((await params).number);if(!Number.isInteger(number)||number<1)notFound();
