@@ -10,6 +10,8 @@ type SyncResult = {
   modified: number;
   removed: number;
   error?: string;
+  /** Some balances came back, even if not all. */
+  partial?: boolean;
 };
 
 /**
@@ -139,12 +141,18 @@ export async function syncItem(itemId: string): Promise<SyncResult> {
 
     let totalAdded = 0;
     if (txRows.length > 0) {
+      const ids = [...accountMap.values()];
+      const countTx = async () => (await supabase.schema('finance').from('transactions').select('id', { count: 'exact', head: true }).in('account_id', ids)).count as number | null;
+      const before = await countTx();
       // scoping-ok: txRows are built for the item being synced (this user's)
-      await supabase
+      const { error: txErr } = await supabase
         .schema('finance')
         .from('transactions')
         .upsert(txRows, { onConflict: 'plaid_transaction_id' });
-      totalAdded = txRows.length;
+      if (txErr) insertFailures.push(`Transactions could not be saved: ${txErr.message}`);
+      // How many are new, not how many were read: most of the window is repeats.
+      const after = await countTx();
+      totalAdded = before != null && after != null ? Math.max(0, after - before) : 0;
     }
 
     // ── Hold a balance the provider has plainly got wrong ──────────────────
@@ -260,12 +268,16 @@ export async function syncItem(itemId: string): Promise<SyncResult> {
     }
 
     const incomplete = [...providerErrors, ...insertFailures];
+    // One bank needing attention doesn't stop the others. When balances came
+    // back, the connection synced; the bank that didn't is named in last_error.
+    // Treating any message as a failure froze last_synced_at for weeks.
+    const gotData = accounts.length > 0;
     await supabase
       .schema('finance')
       .from('plaid_items')
       .update({
-        last_synced_at: incomplete.length ? item.last_synced_at : new Date().toISOString(),
-        status: incomplete.length ? 'error' : 'active',
+        last_synced_at: incomplete.length && !gotData ? item.last_synced_at : new Date().toISOString(),
+        status: incomplete.length && !gotData ? 'error' : 'active',
         last_error: incomplete.length ? incomplete.join(' · ').slice(0, 300) : null,
         last_error_at: incomplete.length ? new Date().toISOString() : null,
       })
@@ -281,7 +293,7 @@ export async function syncItem(itemId: string): Promise<SyncResult> {
       metadata: { added: totalAdded, modified: 0, removed: 0 },
     });
 
-    return { item_id: item.id, added: totalAdded, modified: 0, removed: 0, ...(incomplete.length ? { error: incomplete.join(" · ").slice(0, 300) } : {}) };
+    return { item_id: item.id, added: totalAdded, modified: 0, removed: 0, ...(incomplete.length ? { error: incomplete.join(" · ").slice(0, 300), partial: gotData } : {}) };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'unknown';
     console.error('[sync] item %s failed: %s', logValue(itemId), logValue(msg));

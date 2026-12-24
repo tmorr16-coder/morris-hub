@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const dynamic = "force-dynamic";
+export const maxDuration = 300; // a forced sync runs from here
 
 import { createServiceClient } from "@/lib/supabase/server";
 import { requireFinanceAccess } from "@/lib/finance/access";
 import { LargeTitle, Group } from "@/components/ios";
 import { pinStatus } from "@/lib/finance/pin";
+import { MoneyTabs } from "../../_components/MoneyTabs";
 import SettingsClient, { type AccountRow } from "./_components/SettingsClient";
 import PinSettings from "./_components/PinSettings";
 import type { AccountShare, PlatformMember } from "./share-actions";
@@ -101,7 +103,8 @@ export default async function SettingsPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle title="Settings" subtitle="PIN & account visibility" />
+      <LargeTitle title="Money" />
+      <MoneyTabs current="Accounts" />
 
       {/* PIN */}
       <Group header="Security">

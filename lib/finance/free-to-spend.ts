@@ -5,6 +5,7 @@
 // rhythm. A bill that lands on a credit card is left out, because the money
 // leaves checking when the card is paid, not when the card is charged.
 
+import { savedPayday, upcoming, type SavedBill } from "./bills";
 import { detectRecurring, flowOf, type InsightTx } from "./insights";
 
 export interface DueItem { name: string; amount: number; date: string; estimated: boolean }
@@ -55,7 +56,7 @@ const CARD_PAYMENT = /credit c(ar)?d|card (pymt|payment|autopay)|\bcrd\b|epay|e-
  * left out above because they reach checking this way, so without this the
  * figure would quietly promise money the card is about to take.
  */
-export function cardPaymentsDue(txns: InsightTx[], cash: Set<string>, today: string): DueItem[] {
+export function cardPaymentsDue(txns: InsightTx[], cash: Set<string>): DueItem[] {
   const groups = new Map<string, InsightTx[]>();
   for (const t of txns) {
     if (t.amount <= 0 || t.pending || !cash.has(t.account_id) || flowOf(t) !== "transfer") continue;
@@ -81,18 +82,16 @@ export function freeToSpend(input: {
   cashAccountIds: Set<string>;
   txns: InsightTx[];
   today: string;
+  /** Bills and paychecks entered by hand. They win over what the feed suggests. */
+  saved?: SavedBill[];
 }): FreeToSpend {
-  const { checking, cashAccountIds, txns, today } = input;
-  const payday = nextPayday(txns, today);
+  const { checking, cashAccountIds, txns, today, saved = [] } = input;
+  const payday = savedPayday(saved, today) ?? nextPayday(txns, today);
   const until = payday ?? plus(today, 14);
-  const bills = detectRecurring(txns, today)
-    .filter((r) => r.status !== "lapsed" && cashAccountIds.has(r.accountId))
-    .map((r) => ({ name: r.merchant, amount: r.variable ? r.amount : r.lastAmount, date: r.nextExpected, estimated: r.variable }));
-  const due = [...bills, ...cardPaymentsDue(txns, cashAccountIds, today)]
-    // A bill a few days late is still owed. One that's late by weeks was
-    // probably paid another way, so it isn't held against the balance.
-    .filter((d) => d.date < until && gap(d.date, today) <= 7)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const bills = upcoming(saved, detectRecurring(txns, today), today, Math.max(0, gap(today, until) - 1), cashAccountIds)
+    .filter((d) => !d.onCard).map(({ name, amount, date, estimated }) => ({ name, amount, date, estimated }));
+  const cards = cardPaymentsDue(txns, cashAccountIds).filter((d) => d.date < until && gap(d.date, today) <= 7);
+  const due = [...bills, ...cards].sort((a, b) => a.date.localeCompare(b.date));
   const dueTotal = Math.round(due.reduce((s, d) => s + d.amount, 0) * 100) / 100;
   return { checking, due, dueTotal, free: Math.round((checking - dueTotal) * 100) / 100, payday, until };
 }

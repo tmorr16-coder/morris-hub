@@ -1,3 +1,4 @@
+import Link from "next/link";
 export const maxDuration = 300;
 export const revalidate = 1800; // cache for 30 minutes
 
@@ -6,11 +7,12 @@ import { requireFinanceAccess } from "@/lib/finance/access";
 import { getUserTimezone, formatTodayHeader } from "@/lib/timezone";
 import type { SharedWithMe } from "./settings/share-actions";
 import { LargeTitle, Group, Cell, IconBadge, Sparkline, Icons } from "@/components/ios";
-import SyncNowButton from "./_components/SyncNowButton";
 import ImportedAccounts from "./_components/ImportedAccounts";
 import SimpleFinConnect from "./_components/SimpleFinConnect";
 import { summariseCashflow, monthsOfRunway } from "@/lib/finance/spending";
 import { freeToSpend } from "@/lib/finance/free-to-spend";
+import { loadBills } from "@/lib/finance/load";
+import { MoneyTabs } from "../_components/MoneyTabs";
 import type { InsightTx } from "@/lib/finance/insights";
 
 /* This dashboard reads many finance-schema tables through the service-role
@@ -350,7 +352,9 @@ export default async function DashboardPage() {
   // label counts unless it is plainly savings.
   const checking = accountsByBucket.cash.filter((a) => (a.subtype ? a.subtype === "checking" : !/sav|money market|\bcd\b/i.test(a.name)));
   const spendDay = new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date());
+  const savedBills = await loadBills(service, user.id);
   const free = checking.length > 0 ? freeToSpend({
+    saved: savedBills,
     checking: checking.reduce((s, a) => s + (a.current_balance ?? 0), 0),
     cashAccountIds: new Set(checking.map((a) => a.id)),
     txns: transactions as unknown as InsightTx[],
@@ -516,12 +520,7 @@ export default async function DashboardPage() {
     <div className="ios-scroll">
       <LargeTitle title="Money" subtitle={todayDisplay} avatarInitial={(name || "T")[0]?.toUpperCase()} />
 
-      <nav className="page-tabs" aria-label="Money" style={{ "--section": "#8A5A00" } as React.CSSProperties}>
-        <a href="/finance/dashboard" aria-current="page">Overview</a>
-        <a href="/finance/dashboard/settings">Accounts</a>
-        <a href="/finance/dashboard/insights">Spending</a>
-        <a href="/finance/retirement">Plan</a>
-      </nav>
+      <MoneyTabs current="Overview" />
 
       {free && (
         <div className="page-pad stack" style={{ paddingBottom: 0 }}>
@@ -533,13 +532,13 @@ export default async function DashboardPage() {
             </div>
           </div>
           {free.due.length > 0 && (
-            <section className="stack"><h2 className="sec-title">{free.payday ? "Before payday" : "Next two weeks"}</h2>
+            <section className="stack"><div className="row-between"><h2 className="sec-title">{free.payday ? "Before payday" : "Next two weeks"}</h2><Link className="text-btn" href="/finance/dashboard/bills">All bills</Link></div>
               <div className="ios-list" style={{ margin: 0 }}>
                 {free.due.map((d) => <Cell key={`${d.name}${d.date}`} title={d.name} subtitle={`${d.date < spendDay ? "Expected" : "Due about"} ${shortDate(d.date)}`} trailing={<span className="ios-num">{d.estimated ? "About " : ""}{fmtMoney(d.amount)}</span>} />)}
               </div>
             </section>
           )}
-          <p className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>Worked out from your past transactions. A new bill won’t show here until it has come out at least twice.</p>
+          <p className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>Worked out from your past transactions and the bills you add. A new bill is found once it has come out twice.</p>
         </div>
       )}
 
@@ -549,7 +548,6 @@ export default async function DashboardPage() {
       <div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>Net position</div>
-          <SyncNowButton />
         </div>
         <div className="ios-num ios-hero-num" style={{ fontSize: 36, marginTop: 4 }}>
           {fmtMoney(netPosition)}
@@ -752,7 +750,6 @@ export default async function DashboardPage() {
                 )}
               </div>
             </div>
-            {items.length > 0 && <SyncNowButton />}
           </div>
           {/* Reporting a broken connection without a route to fixing it just
               moves the problem. This is where the fix lives. */}
