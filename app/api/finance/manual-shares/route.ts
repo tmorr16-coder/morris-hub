@@ -1,3 +1,4 @@
+import { lockedResponse } from "@/lib/finance/pin";
 import { getCurrentUserId } from "@/lib/supabase/auth-utils";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -5,6 +6,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 export async function GET(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return Response.json({ error: "Not authenticated" }, { status: 401 });
+  const locked = await lockedResponse(userId);
+  if (locked) return locked;
 
   const { searchParams } = new URL(request.url);
   const accountId = searchParams.get("account_id");
@@ -36,6 +39,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return Response.json({ error: "Not authenticated" }, { status: 401 });
+  const locked = await lockedResponse(userId);
+  if (locked) return locked;
 
   const { account_id, recipient_user_id, mode = "auto" } = await request.json();
   if (!account_id || !recipient_user_id) {
@@ -70,6 +75,8 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return Response.json({ error: "Not authenticated" }, { status: 401 });
+  const locked = await lockedResponse(userId);
+  if (locked) return locked;
 
   const { share_id, account_id, recipient_user_id } = await request.json();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -90,6 +97,8 @@ export async function DELETE(request: Request) {
 export async function PATCH(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return Response.json({ error: "Not authenticated" }, { status: 401 });
+  const locked = await lockedResponse(userId);
+  if (locked) return locked;
 
   const { share_id } = await request.json();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,3 +1,4 @@
+import { lockedResponse } from "@/lib/finance/pin";
 import Anthropic from "@anthropic-ai/sdk";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -58,6 +59,8 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const locked = await lockedResponse(user.id);
+  if (locked) return locked;
   if (!checkRateLimit(user.id)) return NextResponse.json({ error: "Rate limit exceeded. Try again shortly." }, { status: 429 });
 
   let body: AdvisorRequest;

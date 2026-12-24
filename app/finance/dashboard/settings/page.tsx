@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { createServiceClient } from "@/lib/supabase/server";
 import { requireFinanceAccess } from "@/lib/finance/access";
 import { LargeTitle, Group } from "@/components/ios";
+import { pinStatus } from "@/lib/finance/pin";
 import SettingsClient, { type AccountRow } from "./_components/SettingsClient";
 import PinSettings from "./_components/PinSettings";
 import type { AccountShare, PlatformMember } from "./share-actions";
@@ -13,8 +14,8 @@ export default async function SettingsPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const service = createServiceClient() as any;
 
-  const [prefsResult, itemRowsResult] = await Promise.all([
-    service.schema("hub").from("preferences").select("finance_pin").eq("user_id", user.id).maybeSingle(),
+  const [pin, itemRowsResult] = await Promise.all([
+    pinStatus(user.id),
     service.schema("finance").from("plaid_items").select("id, institution_name, status, last_synced_at, last_error, last_error_at").eq("user_id", user.id).order("institution_name", { ascending: true }),
   ]);
 
@@ -22,8 +23,6 @@ export default async function SettingsPage() {
   // the service role key directly against the Supabase Auth API.
   const { data: { users: allUsers } } = await service.auth.admin.listUsers({ perPage: 200 });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const currentPin: string | null = (prefsResult.data as any)?.finance_pin ?? null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const itemIds = ((itemRowsResult.data as any[]) ?? []).map((r) => r.id);
   const itemsError: string | null = (itemRowsResult as any).error?.message ?? null;
@@ -107,7 +106,7 @@ export default async function SettingsPage() {
       {/* PIN */}
       <Group header="Security">
         <div style={{ padding: 16 }}>
-          <PinSettings currentPin={currentPin} />
+          <PinSettings hasPin={pin.hasPin} />
         </div>
       </Group>
 

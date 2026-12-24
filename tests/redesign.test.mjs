@@ -155,3 +155,61 @@ test("open evenings are Fridays and Saturdays with nothing after five", async ()
   assert.ok(isDateNight("Date night: Dinner") && !isDateNight("Update nightly"));
   assert.equal(yelpSearch("Bowling", " Fishers, IN "), "https://www.yelp.com/search?find_desc=Bowling&find_loc=Fishers%2C+IN");
 });
+
+test("finance PIN: hashing, unlocks and lockout", async () => {
+  const P = await import("../lib/finance/pin-core.ts");
+  const S = "server-secret", a = await P.hashPin("294817", S), b = await P.hashPin("294817", S);
+  assert.notEqual(a.hash, b.hash);
+  assert.ok(!JSON.stringify(a).includes("294817"));
+  assert.ok(await P.checkPin("294817", a.salt, a.hash, S));
+  assert.ok(!(await P.checkPin("294818", a.salt, a.hash, S)));
+  assert.ok(!(await P.checkPin("294817", a.salt, a.hash, "other-secret"))); // the table alone isn't enough
+  const f = { userId: "u1", sessionId: "s1", version: "v1" }, now = 1_800_000_000_000, t = P.makeUnlock(f, now, S);
+  assert.equal(P.readUnlock(t, f, now + 1000, S), now + P.UNLOCK_MS);
+  assert.equal(P.readUnlock(t, f, now + P.UNLOCK_MS, S), null);
+  for (const other of [{ userId: "u2" }, { sessionId: "s2" }, { version: "v2" }]) assert.equal(P.readUnlock(t, { ...f, ...other }, now, S), null);
+  assert.equal(P.readUnlock(t.replace(/^\d+/, String(now + P.UNLOCK_MS - 5)), f, now, S), null); // edited time
+  assert.equal(P.readUnlock(P.makeUnlock(f, now + 9e9, S), f, now, S), null);
+  for (const bad of [undefined, "", "x.y", "123"]) assert.equal(P.readUnlock(bad, f, now, S), null);
+  assert.deepEqual([4, 5, 6, 7, 50].map(P.lockMinutes), [0, 5, 15, 45, 1440]);
+  for (const weak of ["111111", "123456", "987654", "121212", "123123", "1234", "12345a"]) assert.ok(P.pinProblem(weak), weak);
+  assert.equal(P.pinProblem("294817"), null);
+  for (const n of ["https://evil.test", "//evil.test", "/finance//evil.test", "/home", "/finance/../home", "/financeevil"]) assert.equal(P.safeNext(n), "/finance/dashboard");
+  assert.equal(P.safeNext("/finance/tax/estimate"), "/finance/tax/estimate");
+});
+
+test("every way into finance data asks for the PIN", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const files = (d) => readdirSync(d, { recursive: true }).map((f) => `${d}/${f}`);
+  for (const f of files("app/api/finance").filter((f) => f.endsWith("route.ts") && !f.includes("plaid/sync"))) {
+    const s = readFileSync(f, "utf8");
+    assert.equal((s.match(/await lockedResponse\(/g) ?? []).length, (s.match(/export async function (GET|POST|PUT|PATCH|DELETE)/g) ?? []).length, f);
+  }
+  for (const f of files("app/finance").filter((f) => f.endsWith("page.tsx") && !/no-access|finance\/page\.tsx$/.test(f))) assert.match(readFileSync(f, "utf8"), /requireFinanceAccess\(|await loadPlan\(\)/, f);
+  // Anything outside Money that reads finance tables has to ask too, or be on this list with a reason.
+  const known = new Set(["app/home/settings/privacy/page.tsx" /* a count of shares */, "app/home/admin/status/page.tsx" /* sync health, admins only */]);
+  for (const f of files("app").filter((f) => /\.tsx?$/.test(f) && !/^app\/(finance|api\/finance|api\/cron)\//.test(f))) {
+    const s = readFileSync(f, "utf8");
+    if (/schema\(["']finance["']\)/.test(s) && !known.has(f)) assert.match(s, /financeLocked\(|lockedResponse\(/, f);
+    assert.ok(!/finance_pin["'\s]*[),:]/.test(s) || f === "app/api/account/export/route.ts" /* strips it */, `${f} reads the old PIN`);
+  }
+});
+
+test("api.bible chapters parse into verses, and a translation is never swapped", async () => {
+  const { readFileSync } = await import("node:fs"); const ts = (await import("typescript")).default;
+  const js = ts.transpileModule(readFileSync("lib/bible-api.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const B = await import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`);
+  const v = (n) => ({ name: "verse", type: "tag", attrs: { number: String(n), style: "v" }, items: [{ type: "text", text: String(n) }] });
+  const t = (text, n) => ({ type: "text", text, ...(n ? { attrs: { verseId: `ROM.8.${n}` } } : {}) });
+  const para = (style, ...items) => ({ name: "para", type: "tag", attrs: { style }, items });
+  const out = B.parseAbsContent([para("s1", t("A heading")), para("p", v(1), t("First part,", 1)), para("q1", { name: "char", type: "tag", attrs: { style: "wj" }, items: [t("second part.", 1)] }, { name: "note", type: "tag", items: [t("a footnote")] }), para("p", v(2), t("Next "), t("verse."))], "Romans", "ROM.8");
+  assert.deepEqual(out.map((x) => [x.id, x.reference, x.text]), [["ROM.8.1", "Romans 8:1", "First part, second part."], ["ROM.8.2", "Romans 8:2", "Next verse."]]);
+  assert.deepEqual(B.parseAbsContent(undefined, "Romans", "ROM.8"), []);
+  const saved = globalThis.fetch, key = process.env.BIBLE_API_KEY; let asked = 0; delete process.env.BIBLE_API_KEY;
+  globalThis.fetch = async () => { asked++; return new Response("{}", { status: 200 }); };
+  try {
+    const niv = B.KNOWN_VERSIONS.find((x) => x.abbreviation === "NIV").id;
+    await assert.rejects(B.fetchChapter(niv, "ROM", 8)); assert.equal(asked, 0);
+    assert.deepEqual(B.offeredVersions().map((x) => x.abbreviation), ["KJV", "ASV", "WEB", "YLT"]);
+  } finally { globalThis.fetch = saved; if (key) process.env.BIBLE_API_KEY = key; }
+});

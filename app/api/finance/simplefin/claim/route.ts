@@ -1,3 +1,4 @@
+import { lockedResponse } from "@/lib/finance/pin";
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { encrypt } from '@/lib/finance/encryption';
@@ -23,6 +24,8 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
+  const locked = await lockedResponse(user.id);
+  if (locked) return locked;
 
   const { setupToken } = await req.json();
 

@@ -1,3 +1,4 @@
+import { financeLocked } from "@/lib/finance/pin";
 import Anthropic from "@anthropic-ai/sdk";
 import { getUserTimezone } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
@@ -225,9 +226,10 @@ export async function POST(req: NextRequest) {
 
   // Broader cross-app snapshot — each source is independently defensive so a
   // missing table/module never breaks the chat.
+  const moneyLocked = await financeLocked(user.id);
   const [reminders, netRow, stepsRows, weightRow, careerGoals, familyRows] = await Promise.all([
     getAllUpcomingReminders(user.id).catch(() => []),
-    service.schema("finance").from("net_position_snapshots")
+    moneyLocked ? null : service.schema("finance").from("net_position_snapshots")
       .select("net_position, captured_at").eq("user_id", user.id)
       .order("captured_at", { ascending: false }).limit(1).maybeSingle()
       .then((r: { data: unknown }) => r.data).catch(() => null),
@@ -278,7 +280,7 @@ export async function POST(req: NextRequest) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const net = (netRow as any)?.net_position;
-  const financeSummary = typeof net === "number"
+  const financeSummary = moneyLocked ? "(Money is locked with a PIN. If asked, say to open Money and enter it first.)" : typeof net === "number"
     ? `Net worth: ${net.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} (latest snapshot).`
     : "(no net-worth snapshot yet)";
 

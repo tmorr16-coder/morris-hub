@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { financeLocked } from "@/lib/finance/pin";
 import { redirect, notFound } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
 import { IOSScreen, LargeTitle, Group, Cell, IconBadge, TabBar, Icons } from "@/components/ios";
@@ -72,6 +73,7 @@ export default async function PreviewAsMemberPage({
       : Promise.resolve({ data: [] }),
   ]);
 
+  const moneyLocked = await financeLocked(user.id);
   const householdReminders = householdRemindersResult.data ?? [];
   const assignedReminders = assignedRemindersResult.data ?? [];
   const householdTodos = householdTodosResult.data ?? [];
@@ -115,7 +117,11 @@ export default async function PreviewAsMemberPage({
         </Group>
       )}
 
-      {sharedAccounts.length === 0 ? (
+      {moneyLocked ? (
+        <Group header="Approved financial information">
+          <Cell title="Unlock Money to see shared accounts" href="/finance/dashboard" />
+        </Group>
+      ) : sharedAccounts.length === 0 ? (
         <Group header="Approved financial information">
           <Cell title={<span style={{ color: "var(--ios-label-2)" }}>No accounts shared with {memberLabel}.</span>} />
         </Group>

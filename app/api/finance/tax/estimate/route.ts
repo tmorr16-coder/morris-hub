@@ -1,3 +1,4 @@
+import { lockedResponse } from "@/lib/finance/pin";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import type { EstimateInput, EstimateResult } from "@/app/finance/tax/estimate/_lib/estimate";
@@ -15,6 +16,8 @@ export async function GET() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const locked = await lockedResponse(user.id);
+  if (locked) return locked;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const service = createServiceClient() as any;
@@ -33,6 +36,8 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const locked = await lockedResponse(user.id);
+  if (locked) return locked;
 
   let body: SavePayload;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid request" }, { status: 400 }); }

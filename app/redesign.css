@@ -169,3 +169,4 @@ body[data-back="true"] .pc-head { padding-top: 46px; }
 [data-ui="ios"] .figs figcaption { color: var(--ios-label-2); }
 .pf [data-ui="ios"]:not([data-theme]) .ios-chip:not([aria-pressed="true"]):not(.is-selected):not(.is-avoid) { background: var(--ios-bg-elevated); border: 1px solid var(--pf-rule-2); }
 body:not([data-back="true"]) [data-ui="ios"] .ios-title-block { padding-top: 20px; }
+[data-ui="ios"] .pin-input { font-size: 24px !important; letter-spacing: 0.35em; text-align: center; min-height: 60px !important; }

@@ -5,6 +5,7 @@ export interface ActiveReadingSession {
   bookId: string;
   chapter: number;
   bibleId: string;
+  verse?: number;
   label: string; // Book name + chapter for display
 }
 

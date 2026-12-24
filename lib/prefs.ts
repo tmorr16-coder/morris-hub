@@ -45,6 +45,8 @@ export async function getPreferences(userId: string): Promise<Preferences> {
 
   if (data) {
     const p = data as Preferences;
+    // These travel to the browser with some screens. The old plain-text PIN must not.
+    delete (p as unknown as Record<string, unknown>).finance_pin;
     // New columns default to NULL for existing rows — fall back to defaults.
     if (!p.visible_widgets?.length) p.visible_widgets = [...ALL_WIDGETS];
     if (!p.reminder_categories?.length) p.reminder_categories = [...DEFAULT_REMINDER_CATEGORIES];

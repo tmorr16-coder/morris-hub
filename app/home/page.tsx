@@ -14,6 +14,7 @@ import { getUserTimezone } from "@/lib/timezone";
 import HomeClient from "./HomeClient";
 import SetupChecklist, { type SetupItem } from "./_components/SetupChecklist";
 import TodayMarkets from "./_components/TodayMarkets";
+import { financeLocked } from "@/lib/finance/pin";
 import MoneyGlanceValue from "./_components/MoneyGlanceValue";
 import { TodayWeatherValue, TodayWeatherSub } from "./_components/TodayWeatherGlance";
 import { PinnedChildCard } from "./_components/PinnedChildCard";
@@ -102,22 +103,8 @@ export default async function HomePage() {
 
   const prefsPinP = Promise.all([
     getPreferences(user.id).catch(() => null),
-    // When a finance PIN is set, the money glance must not reveal anything (even
-    // the trend %) in the clear — mirror the PIN that guards the finance section.
-    (async () => {
-      try {
-        const { data: financePinRow } = await service
-          .schema("hub")
-          .from("preferences")
-          .select("finance_pin")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return !!((financePinRow as any)?.finance_pin);
-      } catch {
-        return false; // finance_pin column not present / query failed — leave unlocked
-      }
-    })(),
+    // Nothing about money reaches this screen while it is locked, not even the trend.
+    financeLocked(user.id),
   ]);
 
   // Started, not awaited. The onboarding gate below needs nothing from it, and
@@ -150,7 +137,7 @@ export default async function HomePage() {
   // row getPreferences already fetches, so it costs no request of its own.
   // redirect() throws NEXT_REDIRECT, so it stays outside any try/catch — a
   // catch would swallow it and the redirect would silently never happen.
-  const [homePrefs, financeLocked] = await prefsPinP;
+  const [homePrefs, moneyLocked] = await prefsPinP;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   if ((homePrefs as any)?.onboarding_completed === false) redirect("/onboarding");
 
@@ -647,8 +634,8 @@ export default async function HomePage() {
     ...(netWorth != null
       ? {
           money: {
-            value: <MoneyGlanceValue pct={netPct} locked={financeLocked} />,
-            sub: "Net worth, last 30 readings",
+            value: moneyLocked ? "Locked" : <MoneyGlanceValue pct={netPct} />,
+            sub: moneyLocked ? "Enter your PIN to see it" : "Net worth, last 30 readings",
             href: "/finance/dashboard",
           },
         }

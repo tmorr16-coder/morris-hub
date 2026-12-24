@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
-import { KNOWN_VERSIONS } from "@/lib/bible-api";
+import { offeredVersions } from "@/lib/bible-api";
 import { LargeTitle } from "@/components/ios";
 import { fromKey, type Passage } from "@/lib/scripture";
 import { BibleTabs } from "../_components/BibleTabs";
@@ -34,7 +34,7 @@ export default async function SearchPage({
       <LargeTitle title="Bible" />
       <BibleTabs current="Research" />
       <SearchAndAsk
-        versions={KNOWN_VERSIONS}
+        versions={offeredVersions()}
         defaultBibleId={preferredBibleId}
         initialTab={initialTab}
         initialQuery={typeof q === "string" ? q.slice(0, 200) : ""}
