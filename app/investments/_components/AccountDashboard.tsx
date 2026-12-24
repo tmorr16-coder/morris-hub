@@ -155,7 +155,7 @@ export default function AccountDashboard({ onSelectStock }: AccountDashboardProp
               { label: "Positions", value: String(positions.length), color: "var(--ios-label)" },
             ].map((m) => (
               <span key={m.label} style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                <span className="ios-caption" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.03em" }}>{m.label}</span>
+                <span className="ios-caption" style={{ color: "var(--ios-label-2)",  }}>{m.label}</span>
                 <span className="ios-num" style={{ fontSize: 16, fontWeight: 700, color: m.color }}>{m.value}</span>
               </span>
             ))}

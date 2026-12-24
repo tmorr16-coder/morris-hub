@@ -307,7 +307,7 @@ export default function IncomeTab({ incomes, setIncomes, profile, unvestedTotal 
       {/* Total hero */}
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 18, display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
             Household monthly income
           </div>
           <div className="ios-num" style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.01em", marginTop: 2 }}>
@@ -342,7 +342,7 @@ export default function IncomeTab({ incomes, setIncomes, profile, unvestedTotal 
         <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
             <h3 className="ios-title-3">Post-Retirement Income</h3>
-            <span className="ios-footnote" style={{ color: "var(--ios-label-2)", letterSpacing: "0.03em", textTransform: "uppercase" }}>
+            <span className="ios-footnote" style={{ color: "var(--ios-label-2)", letterSpacing: "0.03em", }}>
               time-limited sources
             </span>
           </div>
@@ -411,8 +411,7 @@ export default function IncomeTab({ incomes, setIncomes, profile, unvestedTotal 
                     style={{
                       fontSize: 11,
                       fontWeight: 600,
-                      letterSpacing: "0.03em",
-                      textTransform: "uppercase",
+                      letterSpacing: "0.03em", 
                       color: TYPE_COLORS[inc.type] ?? "var(--ios-label-2)",
                       background: "var(--ios-fill)",
                       padding: "2px 7px",
@@ -811,8 +810,7 @@ export default function IncomeTab({ incomes, setIncomes, profile, unvestedTotal 
 const labelStyle: React.CSSProperties = {
   fontSize: 13,
   fontWeight: 400,
-  letterSpacing: "0.02em",
-  textTransform: "uppercase",
+  letterSpacing: "0.02em", 
   color: "var(--ios-label-2)",
   display: "block",
   marginBottom: 6,

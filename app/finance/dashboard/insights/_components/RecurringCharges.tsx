@@ -107,7 +107,7 @@ export default function RecurringCharges({ rows }: { rows: RecurringRow[] }) {
       </div>
       {lapsed.length > 0 && (
         <>
-          <div className="ios-caption" style={{ color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, margin: "16px 0 2px" }}>
+          <div className="ios-caption" style={{ color: "var(--ios-label-3)",  fontWeight: 700, margin: "16px 0 2px" }}>
             Stopped charging
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>

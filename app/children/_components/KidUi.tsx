@@ -177,7 +177,7 @@ export function Tile({ emoji, label, colour, dark, onTap, wide = false }: { emoj
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 style={{ fontSize: 15, fontWeight: 900, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--ios-label-2)", margin: "26px 0 12px" }}>{children}</h2>;
+  return <h2 style={{ fontSize: 15, fontWeight: 900, letterSpacing: "0.1em", color: "var(--ios-label-2)", margin: "26px 0 12px" }}>{children}</h2>;
 }
 
 // ── Celebration ─────────────────────────────────────────────────────────────

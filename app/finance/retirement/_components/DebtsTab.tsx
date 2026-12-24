@@ -190,7 +190,7 @@ export default function DebtsTab({ debts, setDebts, expenses, setExpenses, profi
       {/* Summary card */}
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
             Outflows
           </div>
           <div className="ios-footnote ios-num" style={{ color: "var(--ios-label-2)" }}>
@@ -544,7 +544,7 @@ function GivingCard({ scenario, setScenario, profile, incomes }: {
     <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
       <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, cursor: "pointer" }}>
         <div>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Giving</div>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>Giving</div>
           <div className="ios-subhead" style={{ color: "var(--ios-label)", marginTop: 2, fontWeight: 600 }}>Automatic tithe &amp; offerings</div>
         </div>
         <input
@@ -657,7 +657,7 @@ function ExpenseRow({ expense, onEdit, onDelete }: { expense: RetirementExpense;
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <span className="ios-headline">{expense.name}</span>
           {expense.category && (
-            <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.03em", textTransform: "uppercase", color: expense.essential ? "var(--ios-green)" : "var(--ios-label-2)", background: "var(--ios-fill)", padding: "2px 7px", borderRadius: 6 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.03em", color: expense.essential ? "var(--ios-green)" : "var(--ios-label-2)", background: "var(--ios-fill)", padding: "2px 7px", borderRadius: 6 }}>
               {EXPENSE_CATEGORY_LABELS[expense.category] ?? expense.category}
             </span>
           )}
@@ -680,7 +680,7 @@ function ExpenseRow({ expense, onEdit, onDelete }: { expense: RetirementExpense;
 
 function Badge({ label }: { label: string }) {
   return (
-    <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.03em", textTransform: "uppercase", color: "var(--ios-finance)", background: "var(--ios-fill)", padding: "2px 7px", borderRadius: 6 }}>
+    <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.03em", color: "var(--ios-finance)", background: "var(--ios-fill)", padding: "2px 7px", borderRadius: 6 }}>
       {label}
     </span>
   );
@@ -702,7 +702,7 @@ function Empty({ text }: { text: string }) {
 // ── Styles ───────────────────────────────────────────────────────────────────
 
 const groupLabel: React.CSSProperties = {
-  fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", textTransform: "uppercase",
+  fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", 
   color: "var(--ios-label-2)", marginBottom: 8, paddingLeft: 4,
 };
 
@@ -711,7 +711,7 @@ const rowStyle: React.CSSProperties = {
 };
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", textTransform: "uppercase",
+  fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", 
   color: "var(--ios-label-2)", display: "block", marginBottom: 6,
 };
 

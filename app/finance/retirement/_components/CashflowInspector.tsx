@@ -69,7 +69,7 @@ export default function CashflowInspector({ profile, accounts, incomes, expenses
       {/* Header + year picker */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
             Annual cash flow
           </div>
           <div className="ios-subhead" style={{ color: "var(--ios-label-2)", marginTop: 2 }}>
@@ -130,7 +130,7 @@ export default function CashflowInspector({ profile, accounts, incomes, expenses
       {detail && (
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--ios-separator)" }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
-            <span className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.03em" }}>Portfolio by tax bucket · year end</span>
+            <span className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>Portfolio by tax bucket · year end</span>
             <span className="ios-num ios-subhead" style={{ fontWeight: 700 }}>{fmtMoney(detail.total)}</span>
           </div>
           {(["pretax", "roth", "taxable", "hsa"] as const).filter((k) => detail.buckets[k] > 1).map((k) => (
@@ -181,7 +181,7 @@ function LedgerSection({ title, items, total, totalLabel }: { title: string; ite
         </div>
       )}
       <div style={{ display: "flex", justifyContent: "space-between", paddingTop: 8 }}>
-        <span className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.03em" }}>{totalLabel}</span>
+        <span className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>{totalLabel}</span>
         <span className="ios-num ios-subhead" style={{ fontWeight: 700 }}>{fmtMoney(total)}</span>
       </div>
     </div>

@@ -234,7 +234,8 @@ test("bills: month ends, paid, autopay, found ones, and skipping", async () => {
 });
 
 test("calendar feeds: repeats, moved and cancelled events, zones and all-day", async () => {
-  const { parseFeed, googleFeedUrl, googleAddLink } = await load("../lib/ical-feed.ts", { "ical.js": await import("ical.js") });
+  const { googleAddLink } = await load("../lib/google-add.ts");
+  const { parseFeed, googleFeedUrl } = await load("../lib/ical-feed.ts", { "ical.js": await import("ical.js") });
   const ny = "BEGIN:VTIMEZONE\r\nTZID:America/New_York\r\nBEGIN:STANDARD\r\nDTSTART:19701101T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\r\nTZOFFSETFROM:-0400\r\nTZOFFSETTO:-0500\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:19700308T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\r\nTZOFFSETFROM:-0500\r\nTZOFFSETTO:-0400\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\n";
   const ev = (...l) => `BEGIN:VEVENT\r\nDTSTAMP:20260101T000000Z\r\n${l.join("\r\n")}\r\nEND:VEVENT\r\n`;
   const cal = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nX-WR-CALNAME:Sample Family\r\n${ny}` + [
@@ -253,4 +254,53 @@ test("calendar feeds: repeats, moved and cancelled events, zones and all-day", a
   assert.equal(googleFeedUrl(` ${ok} `), ok);
   for (const bad of ["http://calendar.google.com/calendar/ical/a/private-1/basic.ics", "https://evil.test/calendar/ical/a/private-1/basic.ics", "https://calendar.google.com.evil.test/calendar/ical/a/private-1/basic.ics", "https://calendar.google.com/calendar/u/0/r", "nope"]) assert.equal(googleFeedUrl(bad), null, bad);
   assert.match(googleAddLink({ title: "Date night", date: "2027-01-01", time: "23:00" }), /dates=20270101T230000%2F20270102T010000/);
+});
+
+test("trip plans: cleaned on the way in, and packing follows the trip", async () => {
+  const P = await load("../lib/trip-plan.ts");
+  const c = P.cleanPlan({ pack: [{ id: "a", t: " Hat ", on: 1 }, { t: "no id" }, "x"], days: [{ id: "d", d: "2027-03-01", time: "25:00", t: "Zoo" }, { id: "e", d: "soon", t: "x" }], budget: "-5", costs: [{ id: "c", t: "Car", amount: "120.555" }, { id: "f", t: "Bad", amount: "x" }], extra: 1 });
+  assert.deepEqual(c, { pack: [{ id: "a", t: "Hat", w: "Other", on: true }], days: [{ id: "d", d: "2027-03-01", time: null, t: "Zoo" }], budget: null, costs: [{ id: "c", t: "Car", amount: 120.56 }] });
+  assert.deepEqual(P.cleanPlan(null), P.EMPTY_PLAN);
+  const fly = P.suggestPacking(5, [{ kind: "flight", start_tz: "America/New_York", end_tz: "Europe/Paris" }], false).map((x) => x.t);
+  assert.ok(fly.includes("Passport") && fly.includes("6 tops"));
+  assert.ok(!P.suggestPacking(5, [], true).some((x) => /Boarding|Passport|3\.4/.test(x.t)));
+  const Y = await load("../lib/year-plan.ts");
+  assert.deepEqual(["2026-09-30", "2026-10-01", "2027-01-05"].map(Y.planYear), [2026, 2027, 2027]);
+});
+
+test("medicine schedules and task groups follow the day", async () => {
+  const M = await load("../lib/meds.ts");
+  assert.deepEqual(M.dosesOn("Daily · PM", "2026-12-24"), [{ slot: 0, label: "Evening" }]);
+  assert.equal(M.dosesOn("Twice daily", "2026-12-24").length, 2);
+  assert.equal(M.dosesOn("Weekly · Thu", "2026-12-24").length, 1); // a Thursday
+  assert.deepEqual(M.dosesOn("Weekly · Fri", "2026-12-24"), []);
+  assert.equal(M.nextDay("Weekly · Thu", "2026-12-24"), "2026-12-31");
+  assert.deepEqual(M.dosesOn("As needed", "2026-12-24"), []);
+  assert.equal(M.scheduleWords("Weekly · Tue"), "Every Tuesday");
+  const K = await load("../lib/task-list.ts", { "./day-brief": await load("../lib/day-brief.ts") });
+  const b = (date) => K.bucketOf({ date }, "2026-12-24");
+  assert.deepEqual(["2026-12-23", "2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", null].map(b), ["Late", "Today", "Tomorrow", "Next 7 days", "Later", "No date"]);
+  assert.equal(K.dateIn("2026-12-25T03:00:00Z", "America/Indianapolis"), "2026-12-24");
+});
+
+test("connecting a calendar keeps the address encrypted and off the page", async () => {
+  process.env.TOKEN_ENCRYPTION_KEY = "ab".repeat(32);
+  const enc = await load("../lib/finance/encryption.ts", { crypto: await import("node:crypto") });
+  const ical = await load("../lib/ical-feed.ts", { "ical.js": await import("ical.js") });
+  const url = "https://calendar.google.com/calendar/ical/a%40group.calendar.google.com/private-0123abcd/basic.ics";
+  const soon = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10).replaceAll("-", "");
+  const text = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nX-WR-CALNAME:Sample Family\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Recital\r\nDTSTART:${soon}T170000Z\r\nDTEND:${soon}T180000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+  const rows = []; let fetched = 0, status = 200;
+  const table = () => { const q = { select: () => q, update: (v) => (Object.assign(rows[0], v), q), delete: () => q, eq: () => q, insert: async (r) => (rows.push({ id: "1", problem: null, ...r }), { error: null }), then: (r) => r({ data: rows, error: null }) }; return q; };
+  const lib = await load("../lib/calendar-feeds.ts", { "server-only": {}, "@/lib/supabase/server": { createServiceClient: () => ({ schema: () => ({ from: table }) }) }, "@/lib/finance/encryption": enc, "@/lib/net/safe-fetch": { fetchPublicText: async (u, o) => { fetched++; assert.equal(u, url); assert.equal(o.maxRedirects, 0); return { ok: status === 200, status, text, truncated: false }; } }, "./ical-feed": ical });
+  const act = await load("../app/home/settings/calendar/actions.ts", { "next/cache": { revalidatePath() {} }, "@/lib/supabase/server": { getCurrentUser: async () => ({ id: "u" }) }, "@/lib/timezone": { getUserTimezone: () => "America/Indianapolis" }, "@/lib/finance/encryption": enc, "@/lib/calendar-feeds": lib, "@/lib/ical-feed": ical });
+  assert.match((await act.connectCalendar("https://calendar.google.com/calendar/u/0/r")).error, /isn’t the right address/);
+  assert.equal(fetched, 0);
+  const r = await act.connectCalendar(url);
+  assert.deepEqual(r, { name: "Sample Family", upcoming: 1 });
+  assert.ok(!JSON.stringify([rows, r]).includes("private-"));
+  assert.equal(enc.decrypt(rows[0].url_enc), url);
+  assert.match((await act.connectCalendar(url)).error, /already connected/);
+  const day = `${soon.slice(0, 4)}-${soon.slice(4, 6)}-${soon.slice(6)}`;
+  assert.deepEqual((await lib.feedEvents("u", day, day, "America/Indianapolis")).map((e) => [e.title, e.time, e.calendar]), [["Recital", "12:00", "Sample Family"]].map((x) => [x[0], new Date(`${day}T17:00:00Z`).toLocaleTimeString("en-GB", { timeZone: "America/Indianapolis", hour: "2-digit", minute: "2-digit" }), x[2]]));
 });

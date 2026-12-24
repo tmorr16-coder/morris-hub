@@ -61,7 +61,7 @@ const inputStyle: React.CSSProperties = {
   colorScheme: "light dark",
 };
 
-const editLabel: React.CSSProperties = { display: "block", marginBottom: 4, color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em" };
+const editLabel: React.CSSProperties = { display: "block", marginBottom: 4, color: "var(--ios-label-3)",  };
 
 function ClockIcon(p: SVGProps<SVGSVGElement>) {
   return (
@@ -315,8 +315,7 @@ export default function ScheduleTab({ courseId, courseName, colorTag }: Schedule
             <div key={weekKey}>
               <div className="ios-caption" style={{
                 fontWeight: 700,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
+                letterSpacing: "0.1em", 
                 color: "var(--ios-label-3)",
                 marginBottom: 10,
                 paddingBottom: 6,

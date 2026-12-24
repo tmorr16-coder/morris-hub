@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Group, Cell, IconBadge, Icons } from "@/components/ios";
+import Link from "next/link";
 import AddCourseModal from "./AddCourseModal";
 
 interface Course {
@@ -23,66 +23,13 @@ export default function CoursesSection({ courses: initialCourses }: { courses: C
   };
 
   return (
-    <section>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 4px 6px" }}>
-        <h2 className="ios-title-3" style={{ margin: 0 }}>My Courses</h2>
-        <button type="button" className="ios-btn--plain" onClick={() => setShowAddModal(true)} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <Icons.PlusIcon style={{ width: 17, height: 17 }} />
-          Add
-        </button>
-      </div>
-
+    <section className="stack">
+      <div className="row-between"><h2 className="sec-title">Your courses</h2>{courses.length > 0 && <button type="button" className="text-btn" onClick={() => setShowAddModal(true)}>Add</button>}</div>
       {courses.length === 0 ? (
-        <div style={{
-          background: "var(--ios-cell)",
-          borderRadius: "var(--ios-radius-card)",
-          padding: "40px 24px",
-          textAlign: "center",
-        }}>
-          <div style={{ display: "flex", justifyContent: "center", marginBottom: 12, color: "var(--ios-label-3)" }}>
-            <Icons.BookIcon style={{ width: 34, height: 34 }} />
-          </div>
-          <div className="ios-headline" style={{ marginBottom: 4 }}>No courses yet</div>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginBottom: 20 }}>
-            Add a course to start tracking assignments and grades.
-          </div>
-          <button type="button" className="ios-btn ios-btn--primary" onClick={() => setShowAddModal(true)} style={{ width: "auto" }}>
-            Add your first course
-          </button>
-        </div>
+        <><p className="muted">Add a course to keep track of assignments and grades.</p><button type="button" className="btn2 btn2--primary" onClick={() => setShowAddModal(true)}>Add a course</button></>
       ) : (
-        <Group style={{ margin: 0 }}>
-          {courses.map((course) => (
-            <Cell
-              key={course.id}
-              href={`/home/me/courses/${course.id}`}
-              lead={
-                <IconBadge color={course.color_tag}>
-                  <Icons.BookIcon style={{ color: "#fff" }} />
-                </IconBadge>
-              }
-              title={course.name}
-              subtitle={
-                course.instructor || course.description ? (
-                  <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {course.instructor}
-                    {course.instructor && course.description ? " · " : ""}
-                    {course.description}
-                  </span>
-                ) : undefined
-              }
-              trailing={
-                course.semester ? (
-                  <span className="ios-caption" style={{ textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--ios-label-3)" }}>
-                    {course.semester}
-                  </span>
-                ) : undefined
-              }
-            />
-          ))}
-        </Group>
+        <div className="plain-card">{courses.map((c) => <Link key={c.id} href={`/home/me/courses/${c.id}`} className="line"><span className="line-main"><b>{c.name}</b>{(c.instructor || c.semester) && <small>{[c.instructor, c.semester].filter(Boolean).join(", ")}</small>}</span></Link>)}</div>
       )}
-
       {showAddModal && <AddCourseModal onClose={() => setShowAddModal(false)} onCourseAdded={handleCourseAdded} />}
     </section>
   );

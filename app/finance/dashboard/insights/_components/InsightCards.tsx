@@ -86,7 +86,7 @@ export default function InsightCards({ insights, evidence, initial = 8 }: { insi
               <span aria-hidden style={{ width: 4, alignSelf: "stretch", borderRadius: 2, background: lv.color, flexShrink: 0 }} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span className="ios-caption" style={{ color: lv.color, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", flexShrink: 0 }}>{lv.label}</span>
+                  <span className="ios-caption" style={{ color: lv.color, fontWeight: 700,  flexShrink: 0 }}>{lv.label}</span>
                   <span className="ios-callout" style={{ fontWeight: 600 }}>{i.title}</span>
                 </span>
                 <span className="ios-footnote" style={{ display: "block", color: "var(--ios-label-2)", marginTop: 2, lineHeight: 1.45 }}>{i.detail}</span>
@@ -103,13 +103,13 @@ export default function InsightCards({ insights, evidence, initial = 8 }: { insi
 
             {open && (
               <div style={{ padding: "0 16px 14px 32px", background: "var(--ios-fill-2)" }}>
-                <div className="ios-caption" style={{ color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, margin: "4px 0 4px" }}>How this was worked out</div>
+                <div className="ios-caption" style={{ color: "var(--ios-label-3)",  fontWeight: 700, margin: "4px 0 4px" }}>How this was worked out</div>
                 <p className="ios-footnote" style={{ color: "var(--ios-label-2)", margin: 0, lineHeight: 1.5 }}>{i.method}</p>
 
                 {rows.length > 0 && (
                   <>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "12px 0 4px" }}>
-                      <span className="ios-caption" style={{ color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>
+                      <span className="ios-caption" style={{ color: "var(--ios-label-3)",  fontWeight: 700 }}>
                         The transactions behind it
                       </span>
                       <span className="ios-caption ios-num" style={{ color: "var(--ios-label-3)" }}>{rows.length} · {fmt2(total)}</span>

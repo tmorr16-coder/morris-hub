@@ -234,7 +234,7 @@ export default function PortfolioClient({
 
       {/* ── Total hero ─────────────────────────────────────────────────── */}
       <div className="ios-list" style={{ margin: "8px 0 8px", padding: 18, textAlign: "center" }}>
-        <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+        <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
           Total portfolio
         </div>
         <div className="ios-num" style={{ fontSize: 40, fontWeight: 700, letterSpacing: "-0.01em", marginTop: 4, lineHeight: 1.1 }}>

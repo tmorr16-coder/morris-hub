@@ -38,7 +38,7 @@ const fieldStyle: React.CSSProperties = {
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
-    <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.03em", marginBottom: 7 }}>
+    <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  marginBottom: 7 }}>
       {children}
     </div>
   );
@@ -165,8 +165,7 @@ export default function QuickTradePanel({ stock, onClose }: QuickTradePanelProps
                   role="tab"
                   aria-selected={side === s}
                   onClick={() => { setSide(s); setError(null); }}
-                  style={{
-                    textTransform: "uppercase", fontWeight: 700,
+                  style={{ fontWeight: 700,
                     background: side === s ? (s === "buy" ? "var(--ios-green)" : "var(--ios-red)") : "transparent",
                     color: side === s ? "#fff" : "var(--ios-label)",
                     boxShadow: "none",

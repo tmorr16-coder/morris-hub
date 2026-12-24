@@ -48,7 +48,7 @@ export default function ScenariosTab({ profile, setProfile, scenario, setScenari
     <div>
       {/* Profile settings card */}
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
-        <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 16 }}>
+        <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  marginBottom: 16 }}>
           Profile settings
         </div>
 
@@ -362,7 +362,7 @@ export default function ScenariosTab({ profile, setProfile, scenario, setScenari
 
       {/* Additional scenario parameters */}
       <div className="ios-list" style={{ margin: "8px 0 0", padding: 18 }}>
-        <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 16 }}>
+        <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  marginBottom: 16 }}>
           Additional parameters
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 14 }}>
@@ -589,7 +589,7 @@ export default function ScenariosTab({ profile, setProfile, scenario, setScenari
 
         {/* Scenario spend overrides */}
         <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--ios-separator)" }}>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 12 }}>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  marginBottom: 12 }}>
             Adjust scenario spend levels
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 12 }}>
@@ -616,8 +616,7 @@ export default function ScenariosTab({ profile, setProfile, scenario, setScenari
 const labelStyle: React.CSSProperties = {
   fontSize: 13,
   fontWeight: 400,
-  letterSpacing: "0.02em",
-  textTransform: "uppercase",
+  letterSpacing: "0.02em", 
   color: "var(--ios-label-2)",
   display: "block",
   marginBottom: 6,

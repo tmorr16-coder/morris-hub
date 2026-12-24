@@ -116,7 +116,7 @@ export default async function InsightNarrative({ report }: { report: InsightRepo
     <div className="ios-list" style={{ margin: 0, overflow: "hidden" }}>
       <div style={{ padding: "14px 16px 10px" }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-          <span className="ios-caption" style={{ color: "var(--ios-finance)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 }}>The month, in short</span>
+          <span className="ios-caption" style={{ color: "var(--ios-finance)", letterSpacing: "0.06em", fontWeight: 600 }}>The month, in short</span>
           <span className="ios-caption" style={{ color: "var(--ios-label-3)" }}>From the figures below</span>
         </div>
         <p className="ios-headline" style={{ margin: "6px 0 0", lineHeight: 1.35 }}>{narrative.headline}</p>

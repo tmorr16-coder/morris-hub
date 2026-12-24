@@ -2,8 +2,9 @@ export const dynamic = "force-dynamic";
 
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { Suspense } from "react";
-import { IOSScreen, LargeTitle, Group, Cell, IconBadge, TabBar, Icons } from "@/components/ios";
+import { IOSScreen, LargeTitle, TabBar } from "@/components/ios";
 import { getPreferences } from "@/lib/prefs";
 import CoursesSection from "./_components/CoursesSection";
 import UpcomingRemindersSection from "./_components/UpcomingRemindersSection";
@@ -85,20 +86,13 @@ export default async function CoursesPage() {
     <IOSScreen>
       <LargeTitle
         title="Courses"
-        subtitle="Assignments, grades & study"
-        avatarInitial={(user.user_metadata?.full_name || user.email || "?")[0]?.toUpperCase()}
       />
 
-      <Group>
-        <Cell
-          lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>}
-          title="Reminder settings"
-          subtitle="SMS reminders & lead time"
-          href="/home/me/courses/settings"
-        />
-      </Group>
+      <div className="page-pad stack stack--lg">
+        <Suspense fallback={<div style={{ color: "var(--ios-label-2)" }}>Loading reminders...</div>}>
+          <UpcomingRemindersSection reminders={reminders} />
+        </Suspense>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 24, padding: "8px 16px 0" }}>
         <Suspense fallback={<div style={{ color: "var(--ios-label-2)" }}>Loading courses...</div>}>
           <CoursesSection courses={courses} />
         </Suspense>
@@ -109,9 +103,7 @@ export default async function CoursesPage() {
           </Suspense>
         )}
 
-        <Suspense fallback={<div style={{ color: "var(--ios-label-2)" }}>Loading reminders...</div>}>
-          <UpcomingRemindersSection reminders={reminders} />
-        </Suspense>
+        <Link className="text-btn text-btn--start" href="/home/me/courses/settings">Reminder settings</Link>
       </div>
 
       <div style={{ height: 12 }} />

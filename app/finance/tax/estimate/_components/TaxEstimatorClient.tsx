@@ -170,7 +170,7 @@ export default function TaxEstimatorClient({
     <div>
       {/* ── Result hero ─────────────────────────────────────────── */}
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 20 }}>
-        <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+        <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
           {refund ? "Estimated refund" : "Estimated amount you'll owe"} · {input.taxYear}
         </div>
         <div className="ios-num" style={{ fontSize: 38, fontWeight: 700, marginTop: 4, color: refund ? "var(--ios-green)" : "var(--ios-red, #FF3B30)" }}>

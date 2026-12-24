@@ -75,7 +75,7 @@ function age(birthYear: number | null): number | null {
 }
 
 const chip = (label: string, color: string): React.CSSProperties => ({
-  fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase",
+  fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", 
   padding: "3px 9px", borderRadius: 999,
   background: `${color}1f`, color,
 });
@@ -387,7 +387,7 @@ export default function FamilyManagementClient({
 
                   {editingNameId === m.id && (
                     <div style={{ padding: "14px 16px", background: "var(--color-bg-deep)", borderRadius: 10, display: "flex", flexDirection: "column", gap: 10 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--color-ink-4)" }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", color: "var(--color-ink-4)" }}>
                         {m.member_user_id ? "Name in your circle" : "Display name"}
                       </div>
                       <input
@@ -409,7 +409,7 @@ export default function FamilyManagementClient({
 
                   {!!m.member_user_id && editingAccessId === m.member_user_id && (
                     <div style={{ padding: "14px 16px", background: "var(--color-bg-deep)", borderRadius: 10, display: "flex", flexDirection: "column", gap: 10 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--color-ink-4)" }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", color: "var(--color-ink-4)" }}>
                         {name}&apos;s access
                       </div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -447,11 +447,11 @@ export default function FamilyManagementClient({
         <form onSubmit={addManagedChild} style={{ display: "flex", flexDirection: "column", gap: 10, background: "var(--color-bg-card)", border: "1px solid var(--color-rule)", borderRadius: 12, padding: "18px 20px" }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Name *</label>
+              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Name *</label>
               <input type="text" required value={managedName} onChange={(e) => setManagedName(e.target.value)} placeholder="e.g. Emma" style={inp} />
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Birth year</label>
+              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Birth year</label>
               <input
                 aria-label="Birth year"
                 type="number"
@@ -477,16 +477,16 @@ export default function FamilyManagementClient({
         <form onSubmit={sendInvite} style={{ display: "flex", flexDirection: "column", gap: 10, background: "var(--color-bg-card)", border: "1px solid var(--color-rule)", borderRadius: 12, padding: "18px 20px" }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Email address *</label>
+              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Email address *</label>
               <input type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="alicia@example.com" style={inp} />
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Name (how they appear)</label>
+              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Name (how they appear)</label>
               <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="e.g. Alicia, Emma" style={inp} />
             </div>
           </div>
           <div>
-            <label style={{ fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", textTransform: "uppercase", color: "var(--ios-label-2)", display: "block", marginBottom: 7 }}>Role</label>
+            <label style={{ fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", color: "var(--ios-label-2)", display: "block", marginBottom: 7 }}>Role</label>
             <Segmented
               ariaLabel="Invite role"
               value={inviteRole}
@@ -503,7 +503,7 @@ export default function FamilyManagementClient({
           </div>
           {inviteRole === "child" && (
             <div>
-              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Birth year (optional)</label>
+              <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", color: "var(--color-ink-3)", display: "block", marginBottom: 5, fontFamily: "var(--font-geist, system-ui), sans-serif" }}>Birth year (optional)</label>
               <input
                 aria-label="Birth year (optional)"
                 type="number"

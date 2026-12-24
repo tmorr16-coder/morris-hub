@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addReminder } from "@/app/home/actions";
 import { yelpSearch } from "@/lib/date-nights";
+import { googleAddLink } from "@/lib/google-add";
 
 const IDEAS = [["Dinner", "Restaurants"], ["Dessert", "Desserts"], ["Live music", "Live music"], ["Movie", "Movie theaters"], ["Bowling", "Bowling"], ["Night at home", ""]] as const;
 
@@ -19,7 +20,7 @@ export default function DateNightForm({ nights, today, initial, adults, hasKids 
   const [near, setNear] = useState("");
   const [withId, setWithId] = useState("");
   const [sitter, setSitter] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean; google?: string } | null>(null);
   const what = IDEAS.find(([l]) => l === idea)?.[1] ?? "";
 
   const save = () => start(async () => {
@@ -36,7 +37,7 @@ export default function DateNightForm({ nights, today, initial, adults, hasKids 
       const r = await addReminder({ title: "Book a sitter for date night", due_at: new Date(Math.max(ask.getTime(), Date.now() + 3_600_000)).toISOString(), category: "personal", source_app: "hub" });
       extra = r.error ? " The sitter reminder didn’t save, so add that one yourself." : " You’ll get a reminder to book a sitter.";
     }
-    setMsg({ text: `It’s on your calendar.${extra}` }); setPlace(""); setSitter(false);
+    setMsg({ text: `It’s on your calendar here.${extra}`, google: googleAddLink({ title: `Date night: ${place.trim() || idea}`, date, time, minutes: 150, location: place.trim() }) }); setPlace(""); setSitter(false);
     router.refresh();
   });
 
@@ -67,6 +68,7 @@ export default function DateNightForm({ nights, today, initial, adults, hasKids 
       {hasKids && <label style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 44 }}><input type="checkbox" checked={sitter} onChange={(e) => setSitter(e.target.checked)} style={{ width: 22, height: 22 }} />Remind me to book a sitter</label>}
       <button type="button" className="btn2 btn2--primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Add to calendar"}</button>
       {msg && <p className={msg.bad ? "err" : "ios-subhead"} role="status">{msg.text}</p>}
+      {msg?.google && <a className="btn2" href={msg.google} target="_blank" rel="noreferrer">Add it to Google Calendar too</a>}
     </section>
   );
 }

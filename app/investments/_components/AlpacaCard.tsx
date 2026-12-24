@@ -66,7 +66,7 @@ export default function AlpacaCard({ configured, isPaper = true }: Props) {
           chevron={false}
           lead={<IconBadge color="var(--ios-finance)"><ChartGlyph /></IconBadge>}
           title="Alpaca brokerage"
-          subtitle="Portfolio · positions · paper & live trading"
+          subtitle="See and trade your account here"
           trailing={<StatusPill on={configured} />}
         />
 
@@ -105,7 +105,7 @@ export default function AlpacaCard({ configured, isPaper = true }: Props) {
             <Cell
               chevron={false}
               title="Paper trading"
-              subtitle="Simulated money — recommended to start"
+              subtitle="Practice with pretend money first"
               trailing={
                 <button
                   role="switch"

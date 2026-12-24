@@ -488,7 +488,7 @@ export default function SettingsForm({ initialPrefs, only }: { initialPrefs: Pre
             onChange={(e) => setEmployerTicker(e.target.value.toUpperCase())}
             placeholder="e.g. LLY, NVDA, JPM"
             maxLength={10}
-            style={{ ...input, textTransform: "uppercase" }}
+            style={{ ...input, }}
           />
           <p style={{ fontSize: 11, color: "var(--color-ink-3)", marginTop: 6 }}>
             Your home screen will show a live news feed for this ticker. Leave blank to hide the widget.
@@ -546,7 +546,7 @@ export default function SettingsForm({ initialPrefs, only }: { initialPrefs: Pre
               </div>
               {/* Show suggested teams */}
               <div style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 10, color: "var(--color-ink-4)", marginBottom: 4, textTransform: "uppercase" }}>
+                <div style={{ fontSize: 10, color: "var(--color-ink-4)", marginBottom: 4, }}>
                   Suggested
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -812,7 +812,7 @@ export default function SettingsForm({ initialPrefs, only }: { initialPrefs: Pre
 
         {/* Add custom RSS feed */}
         <div style={{ borderTop: "1px solid var(--color-rule-soft)", paddingTop: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: "var(--color-ink-3)", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: "var(--color-ink-3)", marginBottom: 8,  }}>
             Add a custom RSS feed
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -907,7 +907,7 @@ function SectionHeader({ title, subtitle }: { title: string; subtitle: string })
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
-    <label style={{ display: "block", fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", textTransform: "uppercase", color: "var(--ios-label-2)", marginBottom: 6 }}>
+    <label style={{ display: "block", fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", color: "var(--ios-label-2)", marginBottom: 6 }}>
       {children}
     </label>
   );

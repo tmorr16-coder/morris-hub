@@ -2,7 +2,8 @@ export const dynamic = "force-dynamic";
 
 import { redirect } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
-import { IOSScreen, LargeTitle, Group, Cell, IconBadge, TabBar, Icons } from "@/components/ios";
+import Link from "next/link";
+import { IOSScreen, LargeTitle, TabBar } from "@/components/ios";
 import { listChildrenForParent } from "./_lib/children";
 
 const TIER_LABEL: Record<string, string> = {
@@ -11,18 +12,8 @@ const TIER_LABEL: Record<string, string> = {
   college: "College",
 };
 
-const KID_COLORS = ["var(--ios-tint)", "#B565A7", "#E8607A", "#34A56F", "#C97A3A", "#5E5CE6"];
-
-function Avatar({ color, initial }: { color: string; initial: string }) {
-  return (
-    <span aria-hidden style={{ width: 30, height: 30, borderRadius: "50%", background: color, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 600, flexShrink: 0 }}>
-      {initial}
-    </span>
-  );
-}
-
 function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export default async function ChildrenPage() {
@@ -40,32 +31,22 @@ export default async function ChildrenPage() {
   if (cards.length > 0) {
     return (
       <IOSScreen>
-        <LargeTitle title="Student Success" subtitle="Support each of your kids, at every age" avatarInitial={(user.user_metadata?.full_name ?? "T")[0]?.toUpperCase()} />
-
-        <Group header={`Kids · ${cards.length}`} footer="Tap a child to open their workspace.">
-          {cards.map((c, i) => (
-            <Cell
-              key={c.childId}
-              href={`/children/${c.childId}`}
-              lead={<Avatar color={KID_COLORS[i % KID_COLORS.length]} initial={c.initial} />}
-              title={c.name}
-              subtitle={
-                <>
-                  {TIER_LABEL[c.ageTier]}{c.age !== null ? ` · Age ${c.age}` : ""}
-                  {c.todaysScheduleItem && <span style={{ display: "block" }}>Today: {c.todaysScheduleItem}</span>}
-                  {c.upcomingDeadline && <span style={{ display: "block" }}>Due {fmtDate(c.upcomingDeadline.dueDate)}: {c.upcomingDeadline.title}</span>}
-                  {c.attentionItem && <span style={{ display: "block", color: "var(--ios-orange)" }}>{c.attentionItem}</span>}
-                </>
-              }
-            />
+        <LargeTitle title="Students" />
+        <div className="page-pad stack stack--lg">
+          {cards.map((c) => (
+            <section key={c.childId} className="plain-card" style={{ padding: 16 }}>
+              <div className="row-between"><span><h2 className="sec-title">{c.name}</h2><span className="muted">{[TIER_LABEL[c.ageTier], c.age !== null ? `age ${c.age}` : ""].filter(Boolean).join(", ")}</span></span><Link className="btn2 btn2--sm" href={`/children/${c.childId}`} aria-label={`Open ${c.name}`}>Open</Link></div>
+              {(c.attentionItem || c.todaysScheduleItem || c.upcomingDeadline) && (
+                <div className="stack" style={{ gap: 6, marginTop: 12 }}>
+                  {c.attentionItem && <p style={{ color: "var(--danger)" }}>{c.attentionItem}</p>}
+                  {c.todaysScheduleItem && <p>Today: {c.todaysScheduleItem}</p>}
+                  {c.upcomingDeadline && <p>Due {fmtDate(c.upcomingDeadline.dueDate)}: {c.upcomingDeadline.title}</p>}
+                </div>
+              )}
+            </section>
           ))}
-        </Group>
-
-        <Group header="Manage">
-          <Cell lead={<IconBadge color="#8E8E93"><Icons.PeopleIcon /></IconBadge>} title="Add a child" subtitle="Managed profile or invite by email" href="/home/settings/family" />
-        </Group>
-
-        <div style={{ height: 12 }} />
+          <Link className="btn2" href="/home/settings/family">Add a child</Link>
+        </div>
         <TabBar current="more" currentUserId={user.id} sourceApp="children" />
       </IOSScreen>
     );
@@ -83,16 +64,11 @@ export default async function ChildrenPage() {
 
   return (
     <IOSScreen>
-      <LargeTitle title="Student Success" avatarInitial={(user.user_metadata?.full_name ?? "T")[0]?.toUpperCase()} />
-
-      <Group
-        header="No children yet"
-        footer="Add a managed profile (no login required — great for younger kids) or invite an older child by email from Family Settings."
-      >
-        <Cell lead={<IconBadge color="#8E8E93"><Icons.PeopleIcon /></IconBadge>} title="Go to Family Settings" subtitle="Add or invite a child" href="/home/settings/family" />
-      </Group>
-
-      <div style={{ height: 12 }} />
+      <LargeTitle title="Students" />
+      <div className="page-pad stack">
+        <p>Add your children to see their schoolwork, activities and what’s due. Younger ones don’t need a login.</p>
+        <Link className="btn2 btn2--primary" href="/home/settings/family">Add a child</Link>
+      </div>
       <TabBar current="more" currentUserId={user.id} sourceApp="children" />
     </IOSScreen>
   );

@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition, useEffect, useRef, useCallback } from "react";
 import type { FoodResult } from "@/app/api/health/food-search/route";
-import { addMeal, deleteMeal, toggleFavorite, logFavoriteMeal } from "../actions";
+import { addMeal, deleteMeal, toggleFavorite } from "../actions";
 import type { MealType } from "../actions";
 import ChatWidget from "../../_components/ChatWidget";
-import { Segmented, Chip, Cell, Icons } from "@/components/ios";
+import { Segmented, Cell } from "@/components/ios";
 
 export interface Meal {
   id: string;
@@ -23,13 +25,15 @@ interface Props {
   date: string;
   meals: Meal[];
   favorites: Meal[];
+  savedGoal: number | null;
+  failed: boolean;
 }
 
-const MEAL_SECTIONS: { type: MealType; label: string; icon: string }[] = [
-  { type: "breakfast", label: "Breakfast", icon: "🍳" },
-  { type: "lunch",     label: "Lunch",     icon: "🥗" },
-  { type: "dinner",    label: "Dinner",    icon: "🍽️" },
-  { type: "snack",     label: "Snack",     icon: "🍎" },
+const MEAL_SECTIONS: { type: MealType; label: string }[] = [
+  { type: "breakfast", label: "Breakfast" },
+  { type: "lunch",     label: "Lunch" },
+  { type: "dinner",    label: "Dinner" },
+  { type: "snack",     label: "Snack" },
 ];
 
 const cellInput: React.CSSProperties = {
@@ -42,15 +46,6 @@ const searchField: React.CSSProperties = {
   background: "var(--ios-fill)", color: "var(--ios-label)", fontSize: 17,
   outline: "none", boxSizing: "border-box", fontFamily: "inherit",
 };
-
-const StarGlyph = ({ filled }: { filled: boolean }) => (
-  <svg viewBox="0 0 24 24" width={20} height={20} fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z" />
-  </svg>
-);
-const DeleteGlyph = (p: React.SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 24 24" width={21} height={21} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}><circle cx="12" cy="12" r="9" /><path d="M8.5 12h7" /></svg>
-);
 
 function AddMealSheet({
   date,
@@ -72,6 +67,7 @@ function AddMealSheet({
   const [fat, setFat] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   // Food database search
   const [searchQuery, setSearchQuery] = useState("");
@@ -111,9 +107,9 @@ function AddMealSheet({
 
   function handleSave() {
     if (!valid) return;
-    setSaving(true);
+    setSaving(true); setFailed(false);
     startTransition(async () => {
-      const result = await addMeal({
+      const result: { error?: string; id?: string } = await addMeal({
         date,
         meal_type: mealType,
         name: name.trim(),
@@ -136,6 +132,7 @@ function AddMealSheet({
           is_favorite: false,
         });
       }
+      else setFailed(true);
       setSaving(false);
     });
   }
@@ -147,7 +144,7 @@ function AddMealSheet({
         <div className="ios-grabber" />
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-          <div className="ios-headline">Add meal</div>
+          <div className="ios-headline">Add food</div>
           <button onClick={onClose} className="ios-btn ios-btn--plain">Cancel</button>
         </div>
 
@@ -164,7 +161,7 @@ function AddMealSheet({
           <input
             value={searchQuery}
             onChange={(e) => handleFoodSearch(e.target.value)}
-            placeholder="Search US foods — e.g. Greek yogurt…"
+            placeholder="Search foods, like Greek yogurt"
             autoFocus
             style={searchField}
           />
@@ -178,12 +175,12 @@ function AddMealSheet({
                   key={food.id}
                   chevron={false}
                   onClick={() => selectFood(food)}
-                  title={food.brand ? `${food.name} · ${food.brand}` : food.name}
+                  title={food.brand ? `${food.name} (${food.brand})` : food.name}
                   subtitle={[
                     `${food.serving_size_g}g serving`,
                     food.calories_per_serving != null ? `${food.calories_per_serving} cal` : null,
                     food.protein_g != null ? `${food.protein_g}g protein` : null,
-                  ].filter(Boolean).join(" · ")}
+                  ].filter(Boolean).join(", ")}
                 />
               ))}
               <Cell chevron={false} onClick={() => setShowResults(false)} title={<span style={{ color: "var(--ios-label-2)" }}>Close</span>} />
@@ -194,7 +191,7 @@ function AddMealSheet({
         {/* Details */}
         <div className="ios-list" style={{ margin: 0 }}>
           <div className="ios-cell">
-            <input aria-label="Meal name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name — e.g. Chicken + rice bowl" style={cellInput} />
+            <input aria-label="Meal name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, like chicken and rice bowl" style={cellInput} />
           </div>
           <div className="ios-cell">
             <span className="ios-cell-body"><span className="ios-cell-title" style={{ fontSize: 15, color: "var(--ios-label-2)" }}>Calories</span></span>
@@ -203,224 +200,121 @@ function AddMealSheet({
           <div className="ios-cell">
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, width: "100%" }}>
               {[
-                { label: "Protein", val: protein, set: setProtein, color: "var(--ios-green)" },
-                { label: "Carbs",   val: carbs,   set: setCarbs,   color: "var(--ios-orange)" },
-                { label: "Fat",     val: fat,     set: setFat,     color: "var(--ios-red)" },
+                { label: "Protein", val: protein, set: setProtein, color: "var(--ios-label-2)" },
+                { label: "Carbs",   val: carbs,   set: setCarbs,   color: "var(--ios-label-2)" },
+                { label: "Fat",     val: fat,     set: setFat,     color: "var(--ios-label-2)" },
               ].map(({ label, val, set, color }) => (
                 <div key={label}>
-                  <div className="ios-caption" style={{ color, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>{label}</div>
+                  <div className="ios-caption" style={{ color,  marginBottom: 4 }}>{label}</div>
                   <input aria-label={`${label} (grams)`} value={val} onChange={(e) => set(e.target.value)} type="number" min="0" step="0.1" placeholder="—" inputMode="decimal" style={{ ...cellInput, textAlign: "center", background: "var(--ios-fill)", borderRadius: 8, padding: "8px 4px" }} />
                 </div>
               ))}
             </div>
           </div>
           <div className="ios-cell">
-            <input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes — portion size, restaurant… (optional)" style={cellInput} />
+            <input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" style={cellInput} />
           </div>
         </div>
 
+        {failed && <p className="err" role="alert" style={{ marginTop: 12 }}>That didn’t save. Try again.</p>}
         <button
           disabled={!valid || saving}
           onClick={handleSave}
           className="ios-btn ios-btn--primary"
           style={{ marginTop: 16, opacity: valid && !saving ? 1 : 0.5 }}
         >
-          {saving ? "Saving…" : "Add meal"}
+          {saving ? "Saving…" : "Add food"}
         </button>
       </div>
     </>
   );
 }
 
-// TODO: Family nutrition view — household meal logging
-export default function NutritionClient({ date, meals: initialMeals, favorites: initialFavorites }: Props) {
+const num = (n: number | null) => Number(n ?? 0);
+const facts = (m: Meal) => [m.calories_est != null ? `${m.calories_est} cal` : "", m.protein_g != null ? `${Math.round(num(m.protein_g))} g protein` : ""].filter(Boolean).join(", ");
+const mealNow = (): MealType => { const h = new Date().getHours(); return h < 11 ? "breakfast" : h < 15 ? "lunch" : h < 17 ? "snack" : "dinner"; };
+
+export default function NutritionClient({ date, meals: initialMeals, favorites, savedGoal, failed }: Props) {
+  const router = useRouter();
   const [meals, setMeals] = useState<Meal[]>(initialMeals);
-  const [favorites, setFavorites] = useState<Meal[]>(initialFavorites);
-  const [, startTransition] = useTransition();
-  const [addingFor, setAddingFor] = useState<MealType | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [showFavorites, setShowFavorites] = useState(false);
-
-  const totalCalories = meals.reduce((sum, m) => sum + (m.calories_est ?? 0), 0);
-  const [calorieGoal, setCalorieGoal] = useState<number | null>(null);
-
+  // One row per usual, however many times it was starred.
+  const [usuals, setUsuals] = useState<Meal[]>(() => [...new Map(favorites.map((f) => [f.name.toLowerCase(), f])).values()]);
+  const [adding, setAdding] = useState<MealType | null>(null);
+  const [err, setErr] = useState(failed ? "Today’s food didn’t load. Pull down to try again." : "");
+  const [undo, setUndo] = useState<Meal | null>(null);
+  const [busy, start] = useTransition();
+  const [goal, setGoal] = useState<number | null>(savedGoal);
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("health-dashboard-profile");
-      if (raw) {
-        const p = JSON.parse(raw);
-        const goal = parseInt(p.calorieGoal);
-        if (goal > 0) setCalorieGoal(goal);
-      }
-    } catch { /* ignore */ }
-  }, []);
+    if (savedGoal) return;
+    try { const g = parseInt(JSON.parse(localStorage.getItem("health-dashboard-profile") ?? "{}").calorieGoal); if (g > 0) setGoal(g); } catch { /* no goal saved here */ }
+  }, [savedGoal]);
+  useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 8000); return () => clearTimeout(t); }, [undo]);
 
-  function handleAdded(meal: Meal) {
-    setMeals((prev) => [...prev, meal]);
-    setAddingFor(null);
-  }
+  const run = (f: () => Promise<{ error?: string; id?: string }>, ok?: (id?: string) => void) => start(async () => {
+    setErr("");
+    const r = await f().catch(() => ({ error: "offline" }) as { error?: string; id?: string });
+    if (r.error) setErr("That didn’t save. Check your connection and try again."); else { ok?.(r.id); router.refresh(); }
+  });
+  const log = (m: Meal, type: MealType, star = false) => run(() => addMeal({ date, meal_type: type, name: m.name, calories_est: m.calories_est, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g, notes: m.notes, is_favorite: star }), (id) => {
+    const row = { ...m, id: id!, meal_type: type, is_favorite: star };
+    setUndo(null); setMeals((l) => [...l, row]); if (star) setUsuals((l) => [...l, row]);
+  });
+  const remove = (m: Meal) => run(() => deleteMeal(m.id), () => { setMeals((l) => l.filter((x) => x.id !== m.id)); setUsuals((l) => l.filter((x) => x.id !== m.id)); setUndo(m); });
+  const star = (m: Meal, on: boolean) => run(() => toggleFavorite(m.id, on), () => {
+    setMeals((l) => l.map((x) => (x.id === m.id ? { ...x, is_favorite: on } : x)));
+    setUsuals((l) => (on ? [...l.filter((x) => x.name.toLowerCase() !== m.name.toLowerCase()), { ...m, is_favorite: true }] : l.filter((x) => x.id !== m.id)));
+  });
 
-  function handleDelete(id: string) {
-    setDeletingId(id);
-    startTransition(async () => {
-      await deleteMeal(id);
-      setMeals((prev) => prev.filter((m) => m.id !== id));
-      setDeletingId(null);
-    });
-  }
-
-  function handleToggleFavorite(meal: Meal) {
-    const newVal = !meal.is_favorite;
-    setMeals((prev) => prev.map((m) => m.id === meal.id ? { ...m, is_favorite: newVal } : m));
-    if (newVal) {
-      setFavorites((prev) => [...prev, { ...meal, is_favorite: true }]);
-    } else {
-      setFavorites((prev) => prev.filter((f) => f.name !== meal.name));
-    }
-    startTransition(async () => {
-      await toggleFavorite(meal.id, newVal);
-    });
-  }
-
-  function handleLogFavorite(fav: Meal, mealType: MealType) {
-    startTransition(async () => {
-      const result = await logFavoriteMeal({
-        date,
-        meal_type: mealType,
-        name: fav.name,
-        calories_est: fav.calories_est,
-      });
-      if (!result.error) {
-        // Reload by revalidation — or optimistically add
-        setMeals((prev) => [
-          ...prev,
-          { id: crypto.randomUUID(), meal_type: mealType, name: fav.name, calories_est: fav.calories_est, protein_g: null, carbs_g: null, fat_g: null, notes: null, is_favorite: false },
-        ]);
-        setShowFavorites(false);
-      }
-    });
-  }
-
-  const pct = calorieGoal ? Math.round((totalCalories / calorieGoal) * 100) : 0;
-  const over = calorieGoal != null && totalCalories > calorieGoal;
+  const cal = meals.reduce((s, m) => s + num(m.calories_est), 0), grams = (k: "protein_g" | "carbs_g" | "fat_g") => Math.round(meals.reduce((s, m) => s + num(m[k]), 0));
+  const isUsual = (m: Meal) => usuals.some((u) => u.name.toLowerCase() === m.name.toLowerCase());
 
   return (
-    <div>
+    <div className="page-pad stack stack--lg" style={{ "--section": "light-dark(#14833F, #5FD08A)" } as React.CSSProperties}>
+      {err && <p className="err" role="alert">{err}</p>}
+      <section className="stack" style={{ gap: 10 }}>
+        <p><span className="ios-num" style={{ fontSize: 36, fontWeight: 600 }}>{cal.toLocaleString()}</span> <span className="muted">{goal ? `of ${goal.toLocaleString()} calories` : "calories today"}</span></p>
+        {goal && <div className="meter"><i style={{ width: `${Math.min(100, (cal / goal) * 100)}%` }} /></div>}
+        <div className="row-between"><span className="muted">{grams("protein_g")} g protein, {grams("carbs_g")} g carbs, {grams("fat_g")} g fat</span><Link className="text-btn" href="/health/profile">{goal ? "Change goal" : "Set a goal"}</Link></div>
+      </section>
+      <button type="button" className="btn2 btn2--primary" onClick={() => setAdding(mealNow())}>Add food</button>
 
-      {/* Calorie summary */}
-      {(totalCalories > 0 || calorieGoal) && (
-        <div className="ios-list" style={{ margin: "8px 16px 0", padding: "18px" }}>
-          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-            <div>
-              <div className="ios-caption" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Today&apos;s calories</div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}>
-                <span className="ios-num" style={{ fontSize: 34, fontWeight: 700, lineHeight: 1 }}>{totalCalories.toLocaleString()}</span>
-                {calorieGoal && <span className="ios-num" style={{ fontSize: 17, color: "var(--ios-label-2)" }}>/ {calorieGoal.toLocaleString()}</span>}
-              </div>
-              <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginTop: 3 }}>
-                kcal · {meals.length} item{meals.length !== 1 ? "s" : ""}
-              </div>
-            </div>
-            {calorieGoal && (
-              <div style={{ textAlign: "right" }}>
-                <div className="ios-caption" style={{ color: "var(--ios-label-2)", marginBottom: 4 }}>{pct}% of goal</div>
-                <div style={{ fontSize: 15, fontWeight: 600, color: over ? "var(--ios-red)" : "var(--ios-green)" }}>
-                  {over ? `+${(totalCalories - calorieGoal).toLocaleString()} over` : `${(calorieGoal - totalCalories).toLocaleString()} left`}
+      {usuals.length > 0 && (
+        <section className="stack">
+          <h2 className="sec-title">Your usuals</h2>
+          <div className="plain-card">{usuals.map((m) => (
+            <div key={m.id} className="line"><span className="line-main"><b>{m.name}</b>{facts(m) && <small>{facts(m)}</small>}</span><button type="button" className="btn2 btn2--sm" disabled={busy} aria-label={`Add ${m.name}`} onClick={() => log(m, mealNow())}>Add</button></div>
+          ))}</div>
+        </section>
+      )}
+
+      <section className="stack">
+        <h2 className="sec-title">Eaten today</h2>
+        {meals.length === 0 ? <p className="muted">Nothing yet.</p> : MEAL_SECTIONS.map((s) => {
+          const l = meals.filter((m) => m.meal_type === s.type);
+          return l.length > 0 && (
+            <div key={s.type} className="stack" style={{ gap: 6 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 600 }}>{s.label}</h3>
+              <div className="plain-card">{l.map((m) => (
+                <div key={m.id} style={{ borderTop: "1px solid var(--ios-separator)", marginTop: -1, padding: "10px 0 2px" }}>
+                  <b style={{ fontWeight: 600 }}>{m.name}</b>
+                  {(facts(m) || m.notes) && <p className="ios-footnote muted">{[facts(m), m.notes].filter(Boolean).join(". ")}</p>}
+                  <div className="chip-row" style={{ gap: 20 }}>
+                    {isUsual(m) ? (m.is_favorite && <button type="button" className="text-btn" disabled={busy} onClick={() => star(m, false)}>Not a usual</button>) : <button type="button" className="text-btn" disabled={busy} onClick={() => star(m, true)}>Save as a usual</button>}
+                    <button type="button" className="text-btn" disabled={busy} aria-label={`Remove ${m.name}`} onClick={() => remove(m)}>Remove</button>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-          {calorieGoal && (
-            <div style={{ height: 6, background: "var(--ios-fill)", borderRadius: 3, overflow: "hidden", marginTop: 14 }}>
-              <div style={{ width: `${Math.min(pct, 100)}%`, height: "100%", background: over ? "var(--ios-red)" : "var(--ios-green)", borderRadius: 3, transition: "width 0.5s ease" }} />
+              ))}</div>
             </div>
-          )}
-        </div>
-      )}
+          );
+        })}
+      </section>
 
-      {/* Favorites strip */}
-      {favorites.length > 0 && (
-        <>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 16px 7px" }}>
-            <span className="ios-group-header" style={{ padding: 0 }}>Favorites</span>
-            <button onClick={() => setShowFavorites(!showFavorites)} style={{ color: "var(--ios-tint)", fontSize: 15 }}>
-              {showFavorites ? "Hide" : "Show all"}
-            </button>
-          </div>
-          <div style={{ display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", padding: "0 16px" }}>
-            {(showFavorites ? favorites : favorites.slice(0, 6)).map((fav) => (
-              <Chip key={fav.id} onClick={() => handleLogFavorite(fav, "snack")}>
-                {fav.name}{fav.calories_est ? ` · ${fav.calories_est}` : ""}
-              </Chip>
-            ))}
-          </div>
-        </>
-      )}
+      <details className="coach"><summary>Ask the nutrition coach</summary>
+        <ChatWidget coach="nutrition" placeholder="Ask about calories or meal ideas" welcomeMessage="Ask me to estimate calories, suggest meals, or talk through your goals." addProfileContext />
+      </details>
 
-      {/* Meal sections */}
-      {MEAL_SECTIONS.map((section) => {
-        const sectionMeals = meals.filter((m) => m.meal_type === section.type);
-        const sectionCalories = sectionMeals.reduce((sum, m) => sum + (m.calories_est ?? 0), 0);
-
-        return (
-          <div key={section.type}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 16px 7px" }}>
-              <span className="ios-group-header" style={{ padding: 0 }}>{section.icon} {section.label}</span>
-              {sectionCalories > 0 && <span className="ios-footnote ios-num" style={{ color: "var(--ios-label-2)" }}>{sectionCalories} kcal</span>}
-            </div>
-            <div className="ios-list" style={{ margin: "0 16px" }}>
-              {sectionMeals.map((meal) => (
-                <div key={meal.id} className="ios-cell" style={{ opacity: deletingId === meal.id ? 0.4 : 1, transition: "opacity 150ms" }}>
-                  <span className="ios-cell-body">
-                    <span className="ios-cell-title" style={{ fontSize: 16 }}>{meal.name}</span>
-                    {meal.notes && <span className="ios-cell-sub">{meal.notes}</span>}
-                  </span>
-                  <span className="ios-cell-trail" style={{ gap: 10 }}>
-                    {meal.calories_est != null && <span className="ios-num" style={{ fontSize: 15 }}>{meal.calories_est} kcal</span>}
-                    <button onClick={() => handleToggleFavorite(meal)} aria-label={meal.is_favorite ? "Remove from favorites" : "Add to favorites"} style={{ color: meal.is_favorite ? "var(--ios-yellow)" : "var(--ios-label-3)", display: "flex" }}>
-                      <StarGlyph filled={meal.is_favorite} />
-                    </button>
-                    <button onClick={() => handleDelete(meal.id)} disabled={deletingId === meal.id} aria-label="Delete meal" style={{ color: "var(--ios-red)", display: "flex" }}>
-                      <DeleteGlyph />
-                    </button>
-                  </span>
-                </div>
-              ))}
-              <Cell
-                chevron={false}
-                onClick={() => setAddingFor(section.type)}
-                lead={<Icons.PlusIcon style={{ width: 20, height: 20, color: "var(--ios-tint)" }} />}
-                title={<span style={{ color: "var(--ios-tint)" }}>Add {section.label.toLowerCase()}</span>}
-              />
-            </div>
-          </div>
-        );
-      })}
-
-      {/* Nutrition coach */}
-      <div style={{ marginTop: 22 }}>
-        <span className="ios-group-header">Nutrition coach</span>
-        <div className="ios-list" style={{ margin: "0 16px", padding: "14px 16px" }}>
-          <ChatWidget
-            coach="nutrition"
-            placeholder="Ask about calories, macros, meal ideas…"
-            welcomeMessage="Hi! Ask me to estimate calories, suggest meals, or discuss your nutrition goals."
-            addProfileContext
-          />
-        </div>
-      </div>
-
-      <div style={{ height: 24 }} />
-
-      {/* Add meal sheet */}
-      {addingFor && (
-        <AddMealSheet
-          date={date}
-          defaultType={addingFor}
-          onClose={() => setAddingFor(null)}
-          onAdded={handleAdded}
-        />
-      )}
+      {adding && <AddMealSheet date={date} defaultType={adding} onClose={() => setAdding(null)} onAdded={(m) => { setMeals((l) => [...l, m]); setAdding(null); router.refresh(); }} />}
+      {undo && <div className="undo-bar" role="status"><span>{undo.name} removed</span><button type="button" onClick={() => log(undo, undo.meal_type, undo.is_favorite)}>Undo</button></div>}
     </div>
   );
 }

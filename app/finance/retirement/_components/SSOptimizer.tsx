@@ -142,7 +142,7 @@ export default function SSOptimizer({ profile, onAddIncome }: Props) {
     <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
         <h3 className="ios-title-3">Social Security Optimizer</h3>
-        <span className="ios-footnote" style={{ color: "var(--ios-label-2)", letterSpacing: "0.03em", textTransform: "uppercase" }}>
+        <span className="ios-footnote" style={{ color: "var(--ios-label-2)", letterSpacing: "0.03em", }}>
           timing analysis
         </span>
       </div>
@@ -249,7 +249,7 @@ function SSOptionTable({ label, options, selectedAge, onSelect, onAdd }: TablePr
 
   return (
     <div style={{ marginBottom: 24 }}>
-      <div className="ios-footnote" style={{ letterSpacing: "0.02em", textTransform: "uppercase", color: "var(--ios-label-2)", marginBottom: 10 }}>
+      <div className="ios-footnote" style={{ letterSpacing: "0.02em", color: "var(--ios-label-2)", marginBottom: 10 }}>
         {label}
       </div>
 
@@ -332,8 +332,7 @@ function SSOptionTable({ label, options, selectedAge, onSelect, onAdd }: TablePr
 const labelStyle: React.CSSProperties = {
   fontSize: 13,
   fontWeight: 400,
-  letterSpacing: "0.02em",
-  textTransform: "uppercase",
+  letterSpacing: "0.02em", 
   color: "var(--ios-label-2)",
   display: "block",
   marginBottom: 6,

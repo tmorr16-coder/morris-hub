@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
 import { getUserTimezone } from "@/lib/timezone";
 import { balance, dueIn, goalStatus, nextStep, type Step } from "@/lib/career-steps";
+import { planYear } from "@/lib/year-plan";
 import { dueLabel } from "@/lib/trip-tasks";
 import { LargeTitle, Group, Cell, IconBadge, Icons } from "@/components/ios";
 import { CareerTabs } from "./_components/CareerTabs";
@@ -24,13 +25,15 @@ export default async function CareerPage() {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date());
   const since = new Date(Date.parse(`${today}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
 
-  const [goalsRes, stepsRes, peopleRes, talksRes, workRes, learnRes] = await Promise.all([
+  const year = planYear(today);
+  const [goalsRes, stepsRes, peopleRes, talksRes, workRes, learnRes, yearRes] = await Promise.all([
     db.from("career_goals").select("id, title, status, target_date, color_tag").eq("user_id", user.id).order("target_date", { ascending: true, nullsFirst: false }),
     db.from("career_milestones").select("*").eq("user_id", user.id),
     db.from("career_relationships").select("id, name, meeting_frequency").eq("user_id", user.id),
     db.from("career_interactions").select("relationship_id, interaction_date").eq("user_id", user.id).order("interaction_date", { ascending: false }).limit(500),
     db.from("career_experiences").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("experience_date", since),
     db.from("career_learning").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "completed").gte("end_date", since),
+    db.from("year_plans").select("done").eq("user_id", user.id).eq("year", year).maybeSingle(), // scoping-ok: user-scoped read
   ]);
 
   const goals = (goalsRes.data ?? []) as Goal[];
@@ -74,6 +77,12 @@ export default async function CareerPage() {
           </div>
         )}
 
+        {!yearRes.data?.done && (
+          <div className="ios-list" style={{ margin: 0 }}>
+            <Cell href="/career/plan" title={`Plan ${year}`} subtitle="Look back, choose up to three goals, set first steps" trailing={<span className="text-btn" aria-hidden>{yearRes.data ? "Continue" : "Start"}</span>} />
+          </div>
+        )}
+
         <section className="stack">
           <div className="row-between"><h2 className="sec-title">Goals</h2><Link className="text-btn" href="/career/goals/new">Add</Link></div>
           {active.length > 0 && (
@@ -111,6 +120,7 @@ export default async function CareerPage() {
       </div>
 
       <Group header="More">
+        {yearRes.data?.done && <Cell lead={<IconBadge color="var(--ios-career)"><Icons.ChecklistIcon /></IconBadge>} title={`Your ${year} plan`} href="/career/plan" />}
         <Cell lead={<IconBadge color="var(--ios-orange)"><Icons.BookIcon /></IconBadge>} title="Learning" subtitle="Courses and reading" href="/career/10" />
         <Cell lead={<IconBadge color="var(--ios-orange)"><Icons.ChecklistIcon /></IconBadge>} title="Certifications" subtitle="Study guides and practice" href="/career/certifications" />
         <Cell lead={<IconBadge color="var(--ios-career)"><Icons.ChartIcon /></IconBadge>} title="Timeline" href="/career/timeline" />
