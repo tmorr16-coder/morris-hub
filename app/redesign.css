@@ -170,3 +170,7 @@ body[data-back="true"] .pc-head { padding-top: 46px; }
 .pf [data-ui="ios"]:not([data-theme]) .ios-chip:not([aria-pressed="true"]):not(.is-selected):not(.is-avoid) { background: var(--ios-bg-elevated); border: 1px solid var(--pf-rule-2); }
 body:not([data-back="true"]) [data-ui="ios"] .ios-title-block { padding-top: 20px; }
 [data-ui="ios"] .pin-input { font-size: 24px !important; letter-spacing: 0.35em; text-align: center; min-height: 60px !important; }
+[data-ui="ios"] .age-range { display: block; width: 100%; height: 44px; accent-color: var(--ios-tint); touch-action: pan-y; }
+[data-ui="ios"] .series-key { display: grid; grid-template-columns: 1fr; }
+[data-ui="ios"] .series-key button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; text-align: left; font-size: 15px; border-top: 1px solid var(--ios-separator); }
+[data-ui="ios"] .series-key button:first-child { border-top: 0; } [data-ui="ios"] .series-key [aria-pressed="false"] { color: var(--ios-label-2); } [data-ui="ios"] .series-key [aria-pressed="false"] svg { opacity: 0.3; }

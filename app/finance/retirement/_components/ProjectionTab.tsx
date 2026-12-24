@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Cell, Chip, Segmented, Sparkline, BarRows, RadialGauge } from "@/components/ios";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Cell, Segmented, Sparkline, BarRows, RadialGauge } from "@/components/ios";
 import type { RetirementProfile, RetirementAccount, RetirementIncome, RetirementScenario, RetirementExpense, RetirementDebt } from "../types";
 import { retirementIncomeAt } from "../_lib/cashflow";
 import { buildCtx, returnForAge, runProjection, project, projectForScenario } from "../_lib/projection";
@@ -37,6 +37,13 @@ function fmtLarge(n: number): string {
   return fmtMoney(n);
 }
 
+/** Short enough for an axis: $1.2M, $850k. */
+function fmtAxis(n: number): string {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
+  if (n >= 1_000) return `$${Math.round(n / 1_000)}k`;
+  return `$${Math.round(n)}`;
+}
+
 function getSelectedSpend(scenario: RetirementScenario): number {
   const sel = scenario.selected_scenario as
     | "lean"
@@ -47,13 +54,34 @@ function getSelectedSpend(scenario: RetirementScenario): number {
   return scenario[key] as number;
 }
 
+// Checked for contrast on the card and for telling apart with colour-blindness;
+// two are dashed as well, so colour is never the only difference.
+const INK = "light-dark(#8A5A00, #F0B94A)";
 const SERIES = [
-  { key: "portfolio" as const, label: "Portfolio balance", color: "var(--ios-finance)" },
-  { key: "jobIncome" as const, label: "Job / bridge income", color: "var(--ios-green)" },
-  { key: "ss" as const, label: "Social Security", color: "var(--ios-tint)" },
-  { key: "pension" as const, label: "Pension", color: "var(--ios-orange)" },
-  { key: "expenses" as const, label: "Expenses & outflows", color: "var(--ios-red)" },
+  { key: "jobIncome" as const, label: "Job income", color: "light-dark(#14833F, #3AA566)", dash: "6 4" },
+  { key: "ss" as const, label: "Social Security", color: "light-dark(#007C9E, #1E9DB0)", dash: undefined },
+  { key: "pension" as const, label: "Pension", color: "light-dark(#4A55C4, #7E87F0)", dash: undefined },
+  { key: "expenses" as const, label: "Spending", color: "light-dark(#B4480F, #D9722F)", dash: "10 4" },
 ];
+
+/** The next round number up that splits evenly, so the axis reads $500k, $1M, $1.5M. */
+function niceMax(v: number, ticks: number): number {
+  const raw = v / ticks, mag = 10 ** Math.floor(Math.log10(Math.max(raw, 1)));
+  return ([1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10].find((m) => m * mag >= raw) ?? 10) * mag * ticks;
+}
+
+/** The card's real width, so type in the chart is drawn at the size it says. */
+function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [w, setW] = useState(340);
+  useEffect(() => {
+    if (!ref.current) return;
+    const o = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
+    o.observe(ref.current);
+    return () => o.disconnect();
+  }, []);
+  return [ref, w];
+}
 
 const SHOCK_OPTIONS = [
   { value: "0" as const, label: "None" },
@@ -65,11 +93,13 @@ const SHOCK_OPTIONS = [
 
 export default function ProjectionTab({ profile, accounts, incomes, scenario, expenses, debts }: Props) {
   const [shown, setShown] = useState<Record<string, boolean>>({
-    portfolio: true, jobIncome: true, ss: true, pension: true, expenses: true,
+    jobIncome: true, ss: true, pension: true, expenses: true,
   });
   function toggle(key: string) { setShown((s) => ({ ...s, [key]: !s[key] })); }
 
-  const [hoveredAge, setHoveredAge] = useState<number | null>(null);
+  const [box, W] = useWidth();
+  // The age being read. Starts at retirement, the year most questions are about.
+  const [pickedAge, setPickedAge] = useState<number>(profile.retirement_age);
 
   // Sequence-of-returns controls
   const [shockPct, setShockPct] = useState<"0" | "10" | "20" | "30">("0");
@@ -181,19 +211,18 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
   }, [profile, accounts, incomes, expenses, debts, scenario]);
 
   // ── Chart geometry ─────────────────────────────────────────────────────────
-  const W = 800;
-  const PAD_L = 72;
-  const PAD_R = 16;
+  const PAD_L = 58;
+  const PAD_R = 10;
   const chartW = W - PAD_L - PAD_R;
 
   // Panel A — portfolio
-  const HA = 260;
+  const HA = 300;
   const PAD_TA = 24;
-  const PAD_BA = 24;
+  const PAD_BA = 30;
   const chartHA = HA - PAD_TA - PAD_BA;
 
   // Panel B — annual cash flow
-  const HB = 210;
+  const HB = 230;
   const PAD_TB = 16;
   const PAD_BB = 40;
   const chartHB = HB - PAD_TB - PAD_BB;
@@ -212,7 +241,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
   });
   if (showMC) scaleVals.push(...zBand.map((b) => dv(b.p90, b.age)));
   if (shockResult) scaleVals.push(...ages.map((a) => dv(shockResult.byAge.get(a) ?? 0, a)));
-  const maxValA = Math.max(...scaleVals, 1) * 1.1;
+  const maxValA = niceMax(Math.max(...scaleVals, 1000) * 1.02, 4);
 
   function yPosA(val: number) {
     return PAD_TA + chartHA - (val / maxValA) * chartHA;
@@ -225,7 +254,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
     pensionIncomeByAge.get(a) ?? 0,
     expensesByAge.get(a) ?? 0,
   ]);
-  const maxValB = Math.max(...cashVals, 1) * 1.1;
+  const maxValB = niceMax(Math.max(...cashVals, 1000) * 1.02, 3);
 
   function yPosB(val: number) {
     return PAD_TB + chartHB - (val / maxValB) * chartHB;
@@ -267,7 +296,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
     : "";
 
   // Panel A y-axis ticks
-  const yTicks = 5;
+  const yTicks = 4;
   const yTickValues = Array.from({ length: yTicks + 1 }, (_, i) => (maxValA * i) / yTicks);
   // Panel B y-axis ticks
   const yTickValuesB = Array.from({ length: 4 }, (_, i) => (maxValB * i) / 3);
@@ -277,12 +306,16 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
     (inc) => inc.type === "part_time" && (inc.start_age ?? profile.retirement_age) >= profile.retirement_age
   );
 
-  // Hovered values for tooltip
-  const hoveredPortfolio = hoveredAge != null ? (portfolioByAge.get(hoveredAge) ?? 0) : null;
-  const hoveredJobIncome = hoveredAge != null ? (jobIncomeByAge.get(hoveredAge) ?? 0) : null;
-  const hoveredSS = hoveredAge != null ? (ssIncomeByAge.get(hoveredAge) ?? 0) : null;
-  const hoveredPension = hoveredAge != null ? (pensionIncomeByAge.get(hoveredAge) ?? 0) : null;
-  const hoveredExpenses = hoveredAge != null ? (expensesByAge.get(hoveredAge) ?? 0) : null;
+  const age = Math.min(zoomEnd, Math.max(zoomStart, pickedAge));
+  const at = (m: Map<number, number>) => m.get(age) ?? 0;
+  // Touch, pen and mouse alike: the nearest year under the finger.
+  const pick = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.type === "pointermove" && e.pointerType !== "mouse" && e.buttons === 0) return;
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    setPickedAge(Math.round(zoomStart + Math.min(1, Math.max(0, (x - PAD_L) / chartW)) * (zoomEnd - zoomStart)));
+  };
+  const zoomed = zoomStart !== profile.current_age || zoomEnd !== profile.life_expectancy;
+  const nearRetire = profile.retirement_age >= zoomStart && profile.retirement_age <= zoomEnd;
 
   // Key ages for table
   const tableAges = [
@@ -308,9 +341,9 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
     survivalRatio = Math.min(survivalRatio, legacyGoalNominal > 0 ? finalBalance / legacyGoalNominal : 1);
   }
 
-  const xLabelAges = [zoomStart, profile.retirement_age, Math.round((zoomStart + zoomEnd) / 2), zoomEnd]
-    .filter((a, idx, arr) => a >= zoomStart && a <= zoomEnd && arr.indexOf(a) === idx)
-    .sort((a, b) => a - b);
+  // Round ages, plus both ends, with room for each label.
+  const step = [5, 10, 20].find((n) => (n / Math.max(1, zoomEnd - zoomStart)) * chartW >= 38) ?? 20;
+  const xLabelAges = [zoomStart, ...ages.filter((a) => a % step === 0 && xPos(a) - xPos(zoomStart) > 30 && xPos(zoomEnd) - xPos(a) > 30), zoomEnd];
 
   return (
     <div>
@@ -432,7 +465,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
       )}
 
       {/* Summary metrics */}
-      <div className="ios-group-header" style={{ padding: "16px 0 7px" }}>SUMMARY</div>
+      <h2 className="sec-title" style={{ padding: "18px 0 10px" }}>Summary</h2>
       <div className="ios-list" style={{ margin: 0 }}>
         <Cell
           chevron={false}
@@ -468,355 +501,98 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
         />
       </div>
 
-      {/* Portfolio projection chart */}
-      <div className="ios-group-header" style={{ padding: "16px 0 7px" }}>PORTFOLIO PROJECTION</div>
-      <div className="ios-list" style={{ margin: 0, padding: 18 }}>
-        {/* ── Series toggle chips ── */}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-          {SERIES.map((s) => (
-            <Chip
-              key={s.key}
-              small
-              selected={s.key === "portfolio" ? true : !!shown[s.key]}
-              onClick={() => { if (s.key !== "portfolio") toggle(s.key); }}
-            >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <span style={{ width: 8, height: 8, borderRadius: 4, background: s.color, display: "inline-block" }} />
-                {s.label}
-              </span>
-            </Chip>
-          ))}
-        </div>
+      {/* Portfolio projection */}
+      <h2 className="sec-title" style={{ padding: "18px 0 10px" }}>Portfolio projection</h2>
+      <div className="plain-card" style={{ padding: 16 }}>
+        <div ref={box}>
+          {accounts.length === 0 && <p className="ios-subhead" style={{ marginBottom: 12 }}>No accounts are in this plan yet, so there’s nothing to grow. Add one under Accounts.</p>}
+          <div aria-live="polite">
+            <p className="ios-subhead muted">At age {age}{age === profile.retirement_age ? ", when you retire" : ""}</p>
+            <p className="ios-num" style={{ fontSize: 32, lineHeight: "38px", fontWeight: 600, color: depletionAge != null && age >= depletionAge ? "var(--danger)" : undefined }}>{fmtLarge(at(portfolioByAge))}</p>
+            {shockResult && <p className="ios-subhead">{fmtLarge(dv(shockResult.byAge.get(age) ?? 0, age))} after a {shockPct}% drop at {shockAge}</p>}
+            <p className="ios-subhead muted">{realDollars ? "In today’s dollars" : "In future dollars, before adjusting for inflation"}</p>
+          </div>
 
-        {/* ── Sequence-of-returns risk controls ── */}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 14 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="ios-caption" style={{ color: "var(--ios-label-2)" }}>Market shock</span>
-            <Segmented
-              options={SHOCK_OPTIONS}
-              value={shockPct}
-              onChange={(v) => setShockPct(v)}
-              ariaLabel="One-time market shock"
-            />
-          </div>
-          {shockFraction > 0 && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span className="ios-caption" style={{ color: "var(--ios-label-2)" }}>Shock at age</span>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <button
-                  type="button"
-                  className="ios-chip ios-chip--sm"
-                  onClick={() => setShockAge((a) => Math.max(profile.current_age, a - 1))}
-                  aria-label="Decrease shock age"
-                >
-                  −
-                </button>
-                <span className="ios-num" style={{ minWidth: 28, textAlign: "center" }}>{shockAge}</span>
-                <button
-                  type="button"
-                  className="ios-chip ios-chip--sm"
-                  onClick={() => setShockAge((a) => Math.min(profile.life_expectancy, a + 1))}
-                  aria-label="Increase shock age"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-          )}
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="ios-caption" style={{ color: "var(--ios-label-2)" }}>Uncertainty</span>
-            <Chip small selected={showMC} onClick={() => setShowMC((v) => !v)}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <span style={{ width: 8, height: 8, borderRadius: 2, background: "var(--ios-finance)", opacity: 0.5, display: "inline-block" }} />
-                Show uncertainty
-              </span>
-            </Chip>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="ios-caption" style={{ color: "var(--ios-label-2)" }}>Dollars</span>
-            <Chip small selected={realDollars} onClick={() => setRealDollars((v) => !v)}>
-              {realDollars ? "Today's $" : "Future $"}
-            </Chip>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="ios-caption" style={{ color: "var(--ios-label-2)" }}>Zoom · ages</span>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <input type="number" min={profile.current_age} max={zoomEnd - 1} value={zoomStart}
-                onChange={(e) => setZoomStart(Math.max(profile.current_age, Math.min(zoomEnd - 1, parseInt(e.target.value) || profile.current_age)))}
-                style={{ width: 56, padding: "6px 8px", border: "1px solid var(--ios-separator)", borderRadius: 8, background: "var(--ios-bg)", color: "var(--ios-label)", fontSize: 14, outline: "none" }} />
-              <span className="ios-footnote" style={{ color: "var(--ios-label-3)" }}>–</span>
-              <input type="number" min={zoomStart + 1} max={profile.life_expectancy} value={zoomEnd}
-                onChange={(e) => setZoomEnd(Math.min(profile.life_expectancy, Math.max(zoomStart + 1, parseInt(e.target.value) || profile.life_expectancy)))}
-                style={{ width: 56, padding: "6px 8px", border: "1px solid var(--ios-separator)", borderRadius: 8, background: "var(--ios-bg)", color: "var(--ios-label)", fontSize: 14, outline: "none" }} />
-              {(zoomStart !== profile.current_age || zoomEnd !== profile.life_expectancy) && (
-                <button onClick={() => { setZoomStart(profile.current_age); setZoomEnd(profile.life_expectancy); }}
-                  style={{ padding: 0, color: "var(--ios-tint)", fontSize: 13, background: "none", border: "none", cursor: "pointer" }}>Reset</button>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="ios-caption" style={{ color: "var(--ios-label-3)", marginTop: 6 }}>
-          {realDollars
-            ? "Shown in today's dollars (inflation-adjusted) — what the money is worth in today's purchasing power."
-            : "Shown in future (nominal) dollars. Toggle “Today's $” to see inflation-adjusted values."}
-        </div>
-
-        {/* ── Panel A: Portfolio balance ── */}
-        <div className="ios-caption" style={{ color: "var(--ios-label-2)", marginBottom: 2, fontWeight: 600 }}>
-          Portfolio balance
-        </div>
-        <svg
-          viewBox={`0 0 ${W} ${HA}`}
-          style={{ width: "100%", height: "auto", display: "block" }}
-          aria-label="Portfolio balance projection"
-          onMouseLeave={() => setHoveredAge(null)}
-        >
-          <defs>
-            <clipPath id="panelAClip">
-              <rect x={PAD_L} y={PAD_TA} width={chartW} height={chartHA} />
-            </clipPath>
-          </defs>
-
-          {/* Y axis grid lines + labels */}
-          {yTickValues.map((val, i) => {
-            const y = yPosA(val).toFixed(1);
-            return (
+          <svg viewBox={`0 0 ${W} ${HA}`} width={W} height={HA} style={{ display: "block", width: "100%", height: HA, touchAction: "pan-y", cursor: "crosshair", marginTop: 8 }}
+            role="img" aria-label={`Portfolio by age: ${fmtLarge(portfolioByAge.get(zoomStart) ?? 0)} at ${zoomStart}, ${fmtLarge(nestEgg)} at retirement, ${fmtLarge(portfolioByAge.get(zoomEnd) ?? 0)} at ${zoomEnd}`}
+            onPointerDown={pick} onPointerMove={pick}>
+            <defs><clipPath id="panelAClip"><rect x={PAD_L} y={PAD_TA - 4} width={chartW + PAD_R} height={chartHA + 6} /></clipPath></defs>
+            {yTickValues.map((val, i) => (
               <g key={i}>
-                <line
-                  x1={PAD_L} y1={y} x2={W - PAD_R} y2={y}
-                  stroke="var(--ios-separator)" strokeWidth="1"
-                  strokeDasharray={i === 0 ? undefined : "4,4"}
-                />
-                <text x={PAD_L - 6} y={parseFloat(y) + 4} textAnchor="end" fontSize="10" fill="var(--ios-label-2)">
-                  {fmtLarge(val)}
-                </text>
+                <line x1={PAD_L} x2={W - PAD_R} y1={yPosA(val)} y2={yPosA(val)} stroke="var(--pf-rule-2)" strokeWidth={i === 0 ? 1.5 : 1} opacity={i === 0 ? 1 : 0.6} />
+                <text x={PAD_L - 8} y={yPosA(val) + 4.5} textAnchor="end" fontSize="13" fill="var(--ios-label-2)">{fmtAxis(val)}</text>
               </g>
-            );
-          })}
-
-          {/* Retirement age vertical marker */}
-          {profile.retirement_age > profile.current_age && profile.retirement_age <= profile.life_expectancy && (
-            <g>
-              <line
-                x1={xPos(profile.retirement_age).toFixed(1)} y1={PAD_TA}
-                x2={xPos(profile.retirement_age).toFixed(1)} y2={HA - PAD_BA}
-                stroke="var(--ios-finance)" strokeWidth="1.5" strokeDasharray="6,4" opacity="0.7"
-              />
-              <text x={xPos(profile.retirement_age) + 4} y={PAD_TA + 12} fontSize="10" fill="var(--ios-finance)">
-                Retire {profile.retirement_age}
-              </text>
-              {windfallAmount > 0 && (
-                <text x={xPos(profile.retirement_age) + 4} y={PAD_TA + 24} fontSize="9" fill="var(--ios-finance)">
-                  +{fmtLarge(windfallAmount)} windfall
-                </text>
-              )}
+            ))}
+            {profile.retirement_age > zoomStart && nearRetire && (() => {
+              const x = xPos(profile.retirement_age), left = x > W - 110;
+              return <g><line x1={x} x2={x} y1={PAD_TA - 8} y2={HA - PAD_BA} stroke="var(--ios-label-3)" strokeWidth="1.5" strokeDasharray="4 4" /><text x={x + (left ? -6 : 6)} y={PAD_TA - 9} textAnchor={left ? "end" : "start"} fontSize="13" fontWeight="600" fill="var(--ios-label)">Retire at {profile.retirement_age}</text></g>;
+            })()}
+            <g clipPath="url(#panelAClip)">
+              {showMC && mcBandPath && <path d={mcBandPath} fill={INK} fillOpacity="0.18" />}
+              {showMC && mcMedianPath && <path d={mcMedianPath} fill="none" stroke={INK} strokeWidth="1.5" strokeDasharray="2 4" />}
+              <path d={`${portfolioPath(ages)} L${xPos(zoomEnd)},${yPosA(0)} L${xPos(zoomStart)},${yPosA(0)} Z`} fill={INK} fillOpacity={showMC ? 0 : 0.1} />
+              {preRetirementPoints.length > 1 && <path d={portfolioPath(preRetirementPoints)} fill="none" stroke={INK} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
+              {healthyRetiredPoints.length > 1 && <path d={portfolioPath(healthyRetiredPoints)} fill="none" stroke={INK} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
+              {depletedPoints.length > 1 && <path d={portfolioPath(depletedPoints)} fill="none" stroke="var(--danger)" strokeWidth="3" strokeLinecap="round" />}
+              {shockResult && shockPath && <path d={shockPath} fill="none" stroke="var(--danger)" strokeWidth="2" strokeDasharray="7 5" strokeLinecap="round" />}
             </g>
-          )}
+            {depletionAge != null && depletionAge >= zoomStart && depletionAge <= zoomEnd && (() => {
+              const x = xPos(depletionAge), left = x > W - 120;
+              return <g><circle cx={x} cy={yPosA(0)} r="5" fill="var(--danger)" /><text x={x + (left ? -8 : 8)} y={yPosA(0) - 10} textAnchor={left ? "end" : "start"} fontSize="13" fontWeight="600" fill="var(--danger)">Runs out at {depletionAge}</text></g>;
+            })()}
+            <line x1={xPos(age)} x2={xPos(age)} y1={PAD_TA} y2={HA - PAD_BA} stroke="var(--ios-label)" strokeWidth="1.5" />
+            <circle cx={xPos(age)} cy={yPosA(Math.min(maxValA, at(portfolioByAge)))} r="6" fill={INK} stroke="var(--ios-bg-elevated)" strokeWidth="2.5" />
+            {xLabelAges.map((a) => <text key={a} x={xPos(a)} y={HA - 9} textAnchor={a === zoomEnd ? "end" : "middle"} fontSize="13" fill="var(--ios-label-2)">{a}</text>)}
+          </svg>
 
-          <g clipPath="url(#panelAClip)">
-            {/* Monte-Carlo band + median */}
-            {showMC && mcBandPath && (
-              <path d={mcBandPath} fill="var(--ios-finance)" fillOpacity="0.12" stroke="none" />
-            )}
-            {showMC && mcMedianPath && (
-              <path d={mcMedianPath} fill="none" stroke="var(--ios-finance)" strokeWidth="1.25" strokeDasharray="2 3" opacity="0.7" />
-            )}
+          <label className="ios-subhead muted" style={{ display: "block" }}>Slide to any age
+            <input type="range" className="age-range" min={zoomStart} max={zoomEnd} value={age} onChange={(e) => setPickedAge(Number(e.target.value))} aria-valuetext={`Age ${age}, ${fmtLarge(at(portfolioByAge))}`} />
+          </label>
 
-            {/* Deterministic portfolio: accumulation / drawdown / depleted */}
-            {preRetirementPoints.length > 1 && (
-              <path d={portfolioPath(preRetirementPoints)} fill="none" stroke="var(--ios-green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            )}
-            {healthyRetiredPoints.length > 1 && (
-              <path d={portfolioPath(healthyRetiredPoints)} fill="none" stroke="var(--ios-finance)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            )}
-            {depletedPoints.length > 1 && (
-              <path d={portfolioPath(depletedPoints)} fill="none" stroke="var(--ios-red)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            )}
+          <div className="chip-row" style={{ marginTop: 6 }}>
+            <button type="button" className="ios-chip" aria-pressed={realDollars} onClick={() => setRealDollars((v) => !v)}>Today’s dollars</button>
+            <button type="button" className="ios-chip" aria-pressed={showMC} onClick={() => setShowMC((v) => !v)}>Good and bad markets</button>
+          </div>
+          {showMC && <p className="ios-subhead muted" style={{ marginTop: 10 }}>The shaded band holds the middle 80% of {MC_SIMS} simulated markets. The dotted line is the halfway result.</p>}
 
-            {/* Market-shock path */}
-            {shockResult && shockPath && (
-              <path d={shockPath} fill="none" stroke="var(--ios-red)" strokeWidth="1.75" strokeDasharray="6 4" strokeLinecap="round" opacity="0.85" />
-            )}
-          </g>
-
-          {/* Dot at retirement */}
-          {profile.retirement_age >= profile.current_age && profile.retirement_age <= profile.life_expectancy && (
-            <circle cx={xPos(profile.retirement_age).toFixed(1)} cy={yPosA(portfolioByAge.get(profile.retirement_age) ?? 0).toFixed(1)} r="4" fill="var(--ios-finance)" />
-          )}
-          {/* Dot at depletion */}
-          {depletionAge != null && (
-            <circle cx={xPos(depletionAge).toFixed(1)} cy={yPosA(0).toFixed(1)} r="4" fill="var(--ios-red)" />
-          )}
-
-          {/* Hover guide (Panel A) */}
-          {hoveredAge != null && (
-            <line
-              x1={xPos(hoveredAge).toFixed(1)} y1={PAD_TA}
-              x2={xPos(hoveredAge).toFixed(1)} y2={HA - PAD_BA}
-              stroke="var(--ios-label-3)" strokeWidth="1" strokeDasharray="3,3" opacity="0.5"
-            />
-          )}
-
-          {/* Hover detection bands */}
-          {ages.map((age) => (
-            <rect
-              key={age}
-              x={xPos(age) - chartW / (2 * Math.max(ages.length - 1, 1))}
-              y={PAD_TA}
-              width={chartW / Math.max(ages.length - 1, 1)}
-              height={chartHA}
-              fill="transparent"
-              onMouseEnter={() => setHoveredAge(age)}
-            />
-          ))}
-
-          {/* Tooltip */}
-          {hoveredAge != null && (() => {
-            const tooltipLines: { label: string; val: string; color: string }[] = [
-              { label: "Portfolio", val: fmtLarge(hoveredPortfolio ?? 0), color: "var(--ios-finance)" },
-              ...(shown["jobIncome"] && (hoveredJobIncome ?? 0) > 0
-                ? [{ label: "Job income", val: fmtLarge(hoveredJobIncome ?? 0), color: "var(--ios-green)" }] : []),
-              ...(shown["ss"] && (hoveredSS ?? 0) > 0
-                ? [{ label: "Soc. Sec.", val: fmtLarge(hoveredSS ?? 0), color: "var(--ios-tint)" }] : []),
-              ...(shown["pension"] && (hoveredPension ?? 0) > 0
-                ? [{ label: "Pension", val: fmtLarge(hoveredPension ?? 0), color: "var(--ios-orange)" }] : []),
-              ...(shown["expenses"] && (hoveredExpenses ?? 0) > 0
-                ? [{ label: "Expenses", val: fmtLarge(hoveredExpenses ?? 0), color: "var(--ios-red)" }] : []),
-            ];
-            const tx = Math.min(xPos(hoveredAge) + 8, W - PAD_R - 140);
-            const ty = PAD_TA + 4;
-            const boxH = 18 + tooltipLines.length * 15;
-            return (
-              <g>
-                <rect x={tx} y={ty} width={138} height={boxH} rx="6" fill="var(--ios-cell)" stroke="var(--ios-separator)" strokeWidth="1" opacity="0.96" />
-                <text x={tx + 10} y={ty + 12} fontSize="10" fontWeight="600" fill="var(--ios-label)">
-                  Age {hoveredAge}
-                </text>
-                {tooltipLines.map((line, li) => (
-                  <text key={li} x={tx + 10} y={ty + 24 + li * 15} fontSize="10" fill={line.color}>
-                    {line.label}: {line.val}
-                  </text>
-                ))}
-              </g>
-            );
-          })()}
-        </svg>
-
-        {/* ── Panel B: Annual cash flow ── */}
-        <div className="ios-caption" style={{ color: "var(--ios-label-2)", margin: "8px 0 2px", fontWeight: 600 }}>
-          Annual cash flow
-        </div>
-        <svg
-          viewBox={`0 0 ${W} ${HB}`}
-          style={{ width: "100%", height: "auto", display: "block" }}
-          aria-label="Annual cash flow projection"
-          onMouseLeave={() => setHoveredAge(null)}
-        >
-          <defs>
-            <clipPath id="panelBClip">
-              <rect x={PAD_L} y={PAD_TB} width={chartW} height={chartHB} />
-            </clipPath>
-          </defs>
-
-          {/* Y axis grid + labels */}
-          {yTickValuesB.map((val, i) => {
-            const y = yPosB(val).toFixed(1);
-            return (
+          <h3 style={{ fontSize: 16, fontWeight: 600, margin: "22px 0 8px" }}>Money in and out each year</h3>
+          <div className="series-key" role="group" aria-label="Lines to show">
+            {SERIES.map((x) => (
+              <button type="button" key={x.key} aria-pressed={!!shown[x.key]} onClick={() => toggle(x.key)}>
+                <svg width="22" height="10" aria-hidden><line x1="1" x2="21" y1="5" y2="5" stroke={x.color} strokeWidth="3" strokeDasharray={x.dash} /></svg>
+                <span>{x.label}</span><b className="ios-num">{shown[x.key] ? fmtLarge(at({ jobIncome: jobIncomeByAge, ss: ssIncomeByAge, pension: pensionIncomeByAge, expenses: expensesByAge }[x.key])) : "Hidden"}</b>
+              </button>
+            ))}
+          </div>
+          <svg viewBox={`0 0 ${W} ${HB}`} width={W} height={HB} style={{ display: "block", width: "100%", height: HB, touchAction: "pan-y", cursor: "crosshair", marginTop: 8 }}
+            role="img" aria-label="Yearly job income, Social Security, pension and spending by age" onPointerDown={pick} onPointerMove={pick}>
+            <defs><clipPath id="panelBClip"><rect x={PAD_L} y={PAD_TB - 4} width={chartW + PAD_R} height={chartHB + 6} /></clipPath></defs>
+            {yTickValuesB.map((val, i) => (
               <g key={i}>
-                <line
-                  x1={PAD_L} y1={y} x2={W - PAD_R} y2={y}
-                  stroke="var(--ios-separator)" strokeWidth="1"
-                  strokeDasharray={i === 0 ? undefined : "4,4"}
-                />
-                <text x={PAD_L - 6} y={parseFloat(y) + 4} textAnchor="end" fontSize="10" fill="var(--ios-label-2)">
-                  {fmtLarge(val)}
-                </text>
+                <line x1={PAD_L} x2={W - PAD_R} y1={yPosB(val)} y2={yPosB(val)} stroke="var(--pf-rule-2)" strokeWidth={i === 0 ? 1.5 : 1} opacity={i === 0 ? 1 : 0.6} />
+                <text x={PAD_L - 8} y={yPosB(val) + 4.5} textAnchor="end" fontSize="13" fill="var(--ios-label-2)">{fmtAxis(val)}</text>
               </g>
-            );
-          })}
+            ))}
+            <g clipPath="url(#panelBClip)">
+              {SERIES.filter((x) => shown[x.key]).map((x) => <path key={x.key} d={cashPath({ jobIncome: jobIncomeByAge, ss: ssIncomeByAge, pension: pensionIncomeByAge, expenses: expensesByAge }[x.key])} fill="none" stroke={x.color} strokeWidth="2.5" strokeDasharray={x.dash} strokeLinejoin="round" />)}
+            </g>
+            <line x1={xPos(age)} x2={xPos(age)} y1={PAD_TB} y2={HB - PAD_BB} stroke="var(--ios-label)" strokeWidth="1.5" />
+            {xLabelAges.map((a) => <text key={a} x={xPos(a)} y={HB - PAD_BB + 22} textAnchor={a === zoomEnd ? "end" : "middle"} fontSize="13" fill="var(--ios-label-2)">{a}</text>)}
+          </svg>
 
-          {/* Retirement marker */}
-          {profile.retirement_age > profile.current_age && profile.retirement_age <= profile.life_expectancy && (
-            <line
-              x1={xPos(profile.retirement_age).toFixed(1)} y1={PAD_TB}
-              x2={xPos(profile.retirement_age).toFixed(1)} y2={HB - PAD_BB}
-              stroke="var(--ios-finance)" strokeWidth="1.5" strokeDasharray="6,4" opacity="0.5"
-            />
-          )}
-
-          <g clipPath="url(#panelBClip)">
-            {shown["jobIncome"] && (
-              <path d={cashPath(jobIncomeByAge)} fill="none" stroke="var(--ios-green)" strokeWidth="1.75" strokeDasharray="5 3" strokeLinecap="round" />
-            )}
-            {shown["ss"] && (
-              <path d={cashPath(ssIncomeByAge)} fill="none" stroke="var(--ios-tint)" strokeWidth="1.75" strokeLinecap="round" />
-            )}
-            {shown["pension"] && (
-              <path d={cashPath(pensionIncomeByAge)} fill="none" stroke="var(--ios-orange)" strokeWidth="1.75" strokeLinecap="round" />
-            )}
-            {shown["expenses"] && (
-              <path d={cashPath(expensesByAge)} fill="none" stroke="var(--ios-red)" strokeWidth="1.75" strokeDasharray="7 3" strokeLinecap="round" />
-            )}
-          </g>
-
-          {/* Hover guide (Panel B) */}
-          {hoveredAge != null && (
-            <line
-              x1={xPos(hoveredAge).toFixed(1)} y1={PAD_TB}
-              x2={xPos(hoveredAge).toFixed(1)} y2={HB - PAD_BB}
-              stroke="var(--ios-label-3)" strokeWidth="1" strokeDasharray="3,3" opacity="0.5"
-            />
-          )}
-
-          {/* X-axis age labels (shared axis) */}
-          {xLabelAges.map((a) => (
-            <text key={a} x={xPos(a).toFixed(1)} y={HB - PAD_BB + 18} textAnchor="middle" fontSize="10" fill="var(--ios-label-2)">
-              {a}
-            </text>
-          ))}
-
-          {/* Hover detection bands */}
-          {ages.map((age) => (
-            <rect
-              key={age}
-              x={xPos(age) - chartW / (2 * Math.max(ages.length - 1, 1))}
-              y={PAD_TB}
-              width={chartW / Math.max(ages.length - 1, 1)}
-              height={chartHB}
-              fill="transparent"
-              onMouseEnter={() => setHoveredAge(age)}
-            />
-          ))}
-        </svg>
-
-        {/* Legend */}
-        <div style={{ display: "flex", gap: 20, marginTop: 12, flexWrap: "wrap" }}>
-          <span className="ios-footnote" style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--ios-label-2)" }}>
-            <span style={{ width: 16, height: 3, background: "var(--ios-green)", display: "inline-block", borderRadius: 2 }} />
-            Accumulation
-          </span>
-          <span className="ios-footnote" style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--ios-label-2)" }}>
-            <span style={{ width: 16, height: 3, background: "var(--ios-finance)", display: "inline-block", borderRadius: 2 }} />
-            Drawdown
-          </span>
-          {depletionAge != null && (
-            <span className="ios-footnote" style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--ios-label-2)" }}>
-              <span style={{ width: 16, height: 3, background: "var(--ios-red)", display: "inline-block", borderRadius: 2 }} />
-              Depleted
-            </span>
-          )}
-          {shockResult && (
-            <span className="ios-footnote" style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--ios-label-2)" }}>
-              <span style={{ width: 16, height: 3, background: "var(--ios-red)", display: "inline-block", borderRadius: 2, opacity: 0.85 }} />
-              −{parseInt(shockPct, 10)}% shock at {shockAge}
-            </span>
-          )}
-          {showMC && (
-            <span className="ios-footnote" style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--ios-label-2)" }}>
-              <span style={{ width: 16, height: 8, background: "var(--ios-finance)", display: "inline-block", borderRadius: 2, opacity: 0.2 }} />
-              10–90% range
-            </span>
-          )}
+          <details className="coach" open={shockFraction > 0 || zoomed || undefined}>
+            <summary>Test a market drop, or zoom in</summary>
+            <div className="stack" style={{ paddingBottom: 10 }}>
+              <div className="stack" style={{ gap: 6 }}>
+                <span className="ios-subhead">One-time market drop</span>
+                <Segmented options={SHOCK_OPTIONS} value={shockPct} onChange={(v) => setShockPct(v)} ariaLabel="One-time market drop" style={{ margin: 0 }} />
+              </div>
+              {shockFraction > 0 && <label className="ios-subhead">At age {shockAge}<input type="range" className="age-range" min={profile.current_age} max={profile.life_expectancy} value={shockAge} onChange={(e) => setShockAge(Number(e.target.value))} /></label>}
+              <label className="ios-subhead">Show from age {zoomStart}<input type="range" className="age-range" min={profile.current_age} max={profile.life_expectancy - 5} value={zoomStart} onChange={(e) => setZoomStart(Math.min(Number(e.target.value), zoomEnd - 5))} /></label>
+              <label className="ios-subhead">To age {zoomEnd}<input type="range" className="age-range" min={profile.current_age + 5} max={profile.life_expectancy} value={zoomEnd} onChange={(e) => setZoomEnd(Math.max(Number(e.target.value), zoomStart + 5))} /></label>
+              {zoomed && <button type="button" className="text-btn text-btn--start" onClick={() => { setZoomStart(profile.current_age); setZoomEnd(profile.life_expectancy); }}>Show the whole plan</button>}
+            </div>
+          </details>
         </div>
 
         {/* Shock outcome note */}
@@ -901,7 +677,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
       )}
 
       {/* Scenario comparison */}
-      <div className="ios-group-header" style={{ padding: "16px 0 7px" }}>SCENARIO COMPARISON</div>
+      <h2 className="sec-title" style={{ padding: "18px 0 10px" }}>Scenario comparison</h2>
       <div className="ios-list" style={{ margin: 0 }}>
         <BarRows
           items={(
@@ -931,7 +707,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
       </div>
 
       {/* Key age table */}
-      <div className="ios-group-header" style={{ padding: "16px 0 7px" }}>PORTFOLIO AT KEY AGES</div>
+      <h2 className="sec-title" style={{ padding: "18px 0 10px" }}>Portfolio at key ages</h2>
       <div className="ios-list" style={{ margin: 0 }}>
         {tableAges.map((age) => {
           const val = portfolioByAge.get(age) ?? 0;

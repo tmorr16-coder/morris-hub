@@ -14,7 +14,6 @@ import type {
   PlanSnapshot,
 } from "../types";
 import { savePlan, refreshAccountBalances } from "../actions";
-import { Segmented } from "@/components/ios";
 import AccountsTab from "./AccountsTab";
 import IncomeTab from "./IncomeTab";
 import DebtsTab from "./DebtsTab";
@@ -311,13 +310,10 @@ export default function RetirementClient({
       </div>
 
       {/* Tab bar */}
-      <Segmented<Tab>
-        ariaLabel="Retirement sections"
-        options={TABS.map((tab) => ({ value: tab, label: tab }))}
-        value={activeTab}
-        onChange={setActiveTab}
-        style={{ margin: "12px 0 20px" }}
-      />
+      {/* Six names don't fit across a phone: "Projection" was cut off and "Advisor" unseen. */}
+      <div className="chip-scroll" role="group" aria-label="Retirement sections" style={{ margin: "12px -16px 20px" }}>
+        {TABS.map((tab) => <button type="button" key={tab} className="ios-chip" aria-pressed={activeTab === tab} onClick={(e) => { setActiveTab(tab); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest" }); }}>{tab}</button>)}
+      </div>
 
       {/* Tab panels */}
       {activeTab === "Accounts" && (
