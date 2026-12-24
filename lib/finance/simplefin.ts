@@ -61,7 +61,7 @@ export interface SimpleFinAccount {
 export interface SimpleFinAccountsResponse {
   errors: string[];
   accounts: SimpleFinAccount[];
-  /** Same as `errors`, normalised to strings — the accounts behind these are missing. */
+  /** `errors` without advice about the request, normalised to strings — the accounts behind these are missing. */
   providerErrors: string[];
 }
 
@@ -173,7 +173,7 @@ export async function fetchSimpleFinAccounts(
   // destructured past it.
   return {
     errors,
-    providerErrors: errors,
+    providerErrors: errors.filter((e) => !isAdvice(e)),
     accounts: json.accounts ?? [],
   };
 }
@@ -263,9 +263,31 @@ export function mapSimpleFinTransaction(
   };
 }
 
-/** Five-day overlap catches late postings; first sync/recovery is capped at 90 days. */
+/**
+ * Where to start reading from. Always 44 days back, so one bank that was down
+ * for a few weeks is caught up when it returns even though the others synced
+ * daily; SimpleFIN warns above 45. A first sync, or one after a longer gap,
+ * goes back as far as 90.
+ */
 export function simpleFinStartDate(lastSynced: string | null, now = Date.now()): number {
-  const oldest = now - 90 * 86_400_000;
+  const oldest = now - 90 * 86_400_000, usual = now - 44 * 86_400_000;
   const previous = lastSynced ? Date.parse(lastSynced) : NaN;
-  return Math.floor(Math.max(oldest, Number.isFinite(previous) && previous <= now ? previous - 5 * 86_400_000 : oldest) / 1000);
+  if (!Number.isFinite(previous) || previous > now) return Math.floor(oldest / 1000);
+  return Math.floor(Math.max(oldest, Math.min(usual, previous - 5 * 86_400_000)) / 1000);
+}
+
+/** Advice about the request itself. Nothing is missing, so it isn't a failure. */
+export const isAdvice = (message: string) => /date range|recommended range|in the future, this may|deprecat/i.test(message);
+
+/** A provider message, said the way a person needs to hear it. */
+export function plainSyncProblem(message: string): string {
+  const m = message.match(/^Connection to (.+?) may need attention\.?\s*(.*)$/i);
+  if (m) return /upgrading/i.test(m[2]) ? `${m[1]} is being upgraded by SimpleFIN. Nothing for you to do yet.` : `${m[1]} needs you to sign in again at SimpleFIN.`;
+  if (/status (401|403)/.test(message)) return "SimpleFIN turned this connection off. Connect it again.";
+  if (/status 402/.test(message)) return "Your SimpleFIN plan needs renewing.";
+  if (/status 429/.test(message)) return "SimpleFIN has had enough requests for today. Try again tomorrow.";
+  if (/status 5|timeout|aborted|fetch failed/i.test(message)) return "SimpleFIN didn’t answer. Try again in a few minutes.";
+  // Anything our own code threw is for the log, not for a person.
+  if (/argument|undefined|not set|authenticate data|is not a function|unexpected token|could not be saved/i.test(message)) return "Something went wrong saving the update. Try again.";
+  return message;
 }

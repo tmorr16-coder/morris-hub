@@ -13,7 +13,8 @@ async function load(path, deps = {}) {
 const S = await load("../lib/scripture.ts", { "./bible-verses": await load("../lib/bible-verses.ts") });
 const spending = await load("../lib/finance/spending.ts");
 const insights = await load("../lib/finance/insights.ts", { "./spending": spending });
-const F = await load("../lib/finance/free-to-spend.ts", { "./insights": insights });
+const B = await load("../lib/finance/bills.ts");
+const F = await load("../lib/finance/free-to-spend.ts", { "./insights": insights, "./bills": B });
 const T = await load("../lib/trip-tasks.ts");
 const C = await load("../lib/career-steps.ts");
 const N = await load("../lib/news-sections.ts", { "@anthropic-ai/sdk": { default: class {} }, "next/cache": { unstable_cache: (f) => f }, "@/lib/models": { MODEL_FAST: "x" } });
@@ -212,4 +213,44 @@ test("api.bible chapters parse into verses, and a translation is never swapped",
     await assert.rejects(B.fetchChapter(niv, "ROM", 8)); assert.equal(asked, 0);
     assert.deepEqual(B.offeredVersions().map((x) => x.abbreviation), ["KJV", "ASV", "WEB", "YLT"]);
   } finally { globalThis.fetch = saved; if (key) process.env.BIBLE_API_KEY = key; }
+});
+
+test("bills: month ends, paid, autopay, found ones, and skipping", async () => {
+  assert.deepEqual([0, 1, 2, 3].map((n) => B.occurrence("2026-12-31", "month", n)), ["2026-12-31", "2027-01-31", "2027-02-28", "2027-03-31"]);
+  assert.equal(B.occurrence("2028-02-29", "year", 1), "2029-02-28");
+  const b = (o) => ({ id: "1", name: "Water", amount: 84, every: "month", next_due: "2026-12-20", kind: "bill", autopay: false, on_card: false, match_key: null, ...o });
+  const r = (o) => ({ key: "water co", merchant: "Water Co", category: "Utilities", cadence: "Monthly", variable: false, amount: 80, lastAmount: 84, monthlyCost: 84, status: "active", nextExpected: "2026-12-29", priceChange: null, accountId: "chk", ...o });
+  const day = "2026-12-24";
+  assert.deepEqual(B.upcoming([b()], [], day, 45).map((x) => [x.date, x.overdue]), [["2026-12-20", true], ["2027-01-20", false]]);
+  assert.deepEqual(B.upcoming([b({ autopay: true })], [], day, 45).map((x) => x.date), ["2027-01-20"]);
+  assert.equal(B.upcoming([], [r()], day, 45, new Set(["chk"])).length, 2);
+  assert.ok(B.upcoming([], [r({ accountId: "card" })], day, 10, new Set(["chk"]))[0].onCard);
+  assert.deepEqual(B.upcoming([b({ kind: "skip", match_key: "water co" })], [r()], day, 45), []);
+  assert.equal(B.upcoming([b({ match_key: "water co" })], [r()], day, 10).length, 1); // never counted twice
+  assert.equal(B.upcoming([b({ every: "once", next_due: "2027-01-02" })], [], day, 45).length, 1);
+  assert.equal(B.afterPaid(b()), "2027-01-20");
+  assert.equal(B.savedPayday([b({ kind: "paycheck", every: "2weeks", next_due: "2026-12-10" })], day), "2027-01-07");
+  assert.equal(B.subscriptions([], [r({ category: "Entertainment", lastAmount: 18.99, priceChange: 4 })])[0].wentUp, 4);
+});
+
+test("calendar feeds: repeats, moved and cancelled events, zones and all-day", async () => {
+  const { parseFeed, googleFeedUrl, googleAddLink } = await load("../lib/ical-feed.ts", { "ical.js": await import("ical.js") });
+  const ny = "BEGIN:VTIMEZONE\r\nTZID:America/New_York\r\nBEGIN:STANDARD\r\nDTSTART:19701101T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\r\nTZOFFSETFROM:-0400\r\nTZOFFSETTO:-0500\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:19700308T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\r\nTZOFFSETFROM:-0500\r\nTZOFFSETTO:-0400\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\n";
+  const ev = (...l) => `BEGIN:VEVENT\r\nDTSTAMP:20260101T000000Z\r\n${l.join("\r\n")}\r\nEND:VEVENT\r\n`;
+  const cal = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nX-WR-CALNAME:Sample Family\r\n${ny}` + [
+    ev("UID:a", "SUMMARY:Choir", "DTSTART;TZID=America/New_York:20260902T190000", "DTEND;TZID=America/New_York:20260902T200000", "RRULE:FREQ=WEEKLY;BYDAY=WE", "EXDATE;TZID=America/New_York:20261230T190000"),
+    ev("UID:a", "SUMMARY:Choir (moved)", "RECURRENCE-ID;TZID=America/New_York:20270106T190000", "DTSTART;TZID=America/New_York:20270107T183000", "DTEND;TZID=America/New_York:20270107T193000"),
+    ev("UID:b", "SUMMARY:School break", "DTSTART;VALUE=DATE:20261223", "DTEND;VALUE=DATE:20261226"),
+    ev("UID:c", "SUMMARY:Flight", "DTSTART:20261226T013000Z", "DTEND:20261226T040000Z"),
+    ev("UID:d", "SUMMARY:Gone", "STATUS:CANCELLED", "DTSTART:20261226T013000Z"),
+  ].join("") + "END:VCALENDAR\r\n";
+  const { name, events } = parseFeed(cal, "2026-12-24", "2027-01-14", "America/Indianapolis");
+  assert.equal(name, "Sample Family");
+  assert.deepEqual(events.map((e) => [e.date, e.time, e.title]), [
+    ["2026-12-24", null, "School break"], ["2026-12-25", null, "School break"], ["2026-12-25", "20:30", "Flight"],
+    ["2027-01-07", "18:30", "Choir (moved)"], ["2027-01-13", "19:00", "Choir"]]);
+  const ok = "https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/private-0123abcd/basic.ics";
+  assert.equal(googleFeedUrl(` ${ok} `), ok);
+  for (const bad of ["http://calendar.google.com/calendar/ical/a/private-1/basic.ics", "https://evil.test/calendar/ical/a/private-1/basic.ics", "https://calendar.google.com.evil.test/calendar/ical/a/private-1/basic.ics", "https://calendar.google.com/calendar/u/0/r", "nope"]) assert.equal(googleFeedUrl(bad), null, bad);
+  assert.match(googleAddLink({ title: "Date night", date: "2027-01-01", time: "23:00" }), /dates=20270101T230000%2F20270102T010000/);
 });

@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+export const maxDuration = 300; // a forced sync runs from here
 
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,11 +10,16 @@ import {
   computeInsights, flowOf, categoryLabel, detailedOf, normalizeMerchant, prettyMerchant,
   type InsightTx,
 } from "@/lib/finance/insights";
+import { LimitRow } from "../budgets/_components/LimitRow";
 import MonthlyTrendChart, { type MonthPoint } from "./_components/MonthlyTrendChart";
 import CategoryBreakdown, { type CategoryRow } from "./_components/CategoryBreakdown";
 import RecurringCharges, { type RecurringRow } from "./_components/RecurringCharges";
 import TopMerchants, { type MerchantRow } from "./_components/TopMerchants";
 import InsightCards, { type EvidenceTx } from "./_components/InsightCards";
+import { loadMoney } from "@/lib/finance/load";
+import { getUserTimezone } from "@/lib/timezone";
+import { MONEY } from "../../_components/color";
+import { MoneyTabs } from "../../_components/MoneyTabs";
 import { evaluateBudgets, budgetInsights } from "@/lib/finance/budgets";
 import InsightNarrative from "./_components/InsightNarrative";
 
@@ -64,33 +70,13 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const topN = Number.isFinite(parsedN) ? Math.max(5, Math.min(100, parsedN)) : 10;
 
   const service = createServiceClient();
-  const { data: itemRows } = await service.schema("finance").from("plaid_items").select("id").eq("user_id", user.id);
-  const itemIds = (itemRows ?? []).map((r) => r.id);
+  const localToday = new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date());
+  const { accounts: visible, txns: transactions } = await loadMoney(service, user.id, shiftDays(localToday, -365));
+  const accounts = new Map<string, AccountRow>(visible.map((a) => [a.id, a]));
+  const cash = visible.filter((a) => a.type === "depository");
+  const cashBalance = cash.length ? cash.reduce((s, a) => s + (a.current_balance ?? 0), 0) : null;
 
-  let transactions: InsightTx[] = [];
-  const accounts = new Map<string, AccountRow>();
-  let cashBalance: number | null = null;
-  if (itemIds.length > 0) {
-    const { data: acctRows } = await service.schema("finance").from("accounts")
-      .select("id, name, mask, is_hidden, type, current_balance")
-      .in("item_id", itemIds).is("deleted_at", null);
-    const visible = ((acctRows as AccountRow[]) ?? []).filter((a) => !a.is_hidden);
-    for (const a of visible) accounts.set(a.id, a);
-    const cash = visible.filter((a) => a.type === "depository");
-    cashBalance = cash.length ? cash.reduce((s, a) => s + (a.current_balance ?? 0), 0) : null;
-
-    if (visible.length > 0) {
-      const yearAgo = shiftDays(new Date().toISOString().slice(0, 10), -365);
-      const { data: txRows } = await service.schema("finance").from("transactions")
-        .select("id, account_id, date, amount, merchant_name, name, pending, personal_finance_category, category")
-        .in("account_id", visible.map((a) => a.id))
-        .gte("date", yearAgo)
-        .order("date", { ascending: true });
-      transactions = (txRows as InsightTx[]) ?? [];
-    }
-  }
-
-  const report = computeInsights(transactions, { cashBalance });
+  const report = computeInsights(transactions, { cashBalance, today: localToday });
   const { today, last30, prior30, pace, recurring } = report;
   const posted = transactions.filter((t) => !t.pending);
 
@@ -182,14 +168,11 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const newCount = live.filter((r) => r.isNew).length;
   const risesCount = live.filter((r) => (r.priceChange ?? 0) > 0).length;
   const spendDelta = prior30.spend > 0 ? ((last30.spend - prior30.spend) / prior30.spend) * 100 : null;
-  const paceDelta = pace.projected != null && pace.baseline ? ((pace.projected - pace.baseline) / pace.baseline) * 100 : null;
 
   return (
     <div className="ios-scroll">
-      <LargeTitle
-        title="Insights"
-        subtitle={report.span ? `${transactions.length.toLocaleString()} transactions · history since ${monthLabel(report.span.from.slice(0, 7))}` : "No history yet"}
-      />
+      <LargeTitle title="Money" />
+      <MoneyTabs current="Spending" />
 
       {transactions.length === 0 ? (
         <Group footer="Connect a bank to start analyzing your spending.">
@@ -197,28 +180,27 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
         </Group>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 20, paddingTop: 4 }}>
-          <div id="trend" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, padding: "0 16px" }}>
-            <StatCard label="Last 30 days" value={last30.spend} delta={spendDelta} deltaSuffix="vs the 30 before" invert />
-            <StatCard
-              label="This month, projected"
-              value={pace.projected ?? pace.spentSoFar}
-              delta={paceDelta}
-              deltaSuffix={pace.baselineMonths ? `vs ${pace.baselineMonths}-mo average` : undefined}
-              sub={pace.projected == null ? `${fmtMoney(pace.spentSoFar)} so far · no prior month to project from` : `${fmtMoney(pace.spentSoFar)} so far, day ${pace.dayOfMonth} of ${pace.daysInMonth}`}
-              invert
-            />
-            <StatCard
-              label="Income, last 30 days"
-              value={last30.income}
-              delta={null}
-              sub={last30.income > 0 ? (last30.net >= 0 ? `Kept ${Math.round((last30.savingsRate ?? 0) * 100)}% · ${fmtMoney(last30.net)} net` : `${fmtMoney(-last30.net)} over income`) : "No income recorded"}
-            />
-            <StatCard
-              label="Recurring, per month"
-              value={report.recurringMonthly}
-              delta={null}
-              sub={[`${live.length} charge${live.length === 1 ? "" : "s"}`, newCount ? `${newCount} new` : null, risesCount ? `${risesCount} price rise${risesCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
-            />
+          <div id="trend" className="page-pad stack stack--lg" style={{ paddingBottom: 0, "--section": MONEY } as React.CSSProperties}>
+            <div className="hero hero--money">
+              <div>
+                <p>Spent so far in {monthName(localToday)}</p>
+                <strong className="hero-num">{fmtMoney(pace.spentSoFar)}</strong>
+                <p>{pace.projected == null ? `Day ${pace.dayOfMonth} of ${pace.daysInMonth}` : `Heading for about ${fmtMoney(pace.projected)}${pace.baseline ? `. A usual month is ${fmtMoney(pace.baseline)}` : ""}`}</p>
+              </div>
+            </div>
+            <div className="plain-card">
+              <div className="line"><span className="line-main"><b>Last 30 days</b><small>{spendDelta == null ? "Spending" : Math.abs(spendDelta) < 3 ? "About the same as the 30 before" : `${Math.abs(spendDelta).toFixed(0)}% ${spendDelta > 0 ? "more" : "less"} than the 30 before`}</small></span><span className="ios-num">{fmtMoney(last30.spend)}</span></div>
+              <div className="line"><span className="line-main"><b>Came in</b><small>{last30.income <= 0 ? "No income recorded in 30 days" : last30.net >= 0 ? `You kept ${fmtMoney(last30.net)}` : `You spent ${fmtMoney(-last30.net)} more than this`}</small></span><span className="ios-num">{fmtMoney(last30.income)}</span></div>
+              <Link href="/finance/dashboard/bills" className="line"><span className="line-main"><b>Regular bills</b><small>{[`${live.length} found`, newCount ? `${newCount} new` : "", risesCount ? `${risesCount} went up` : ""].filter(Boolean).join(", ")}</small></span><span className="ios-num">{fmtMoney(report.recurringMonthly)}</span></Link>
+            </div>
+            {budgets && budgets.tables.ok && (
+              <section className="stack" id="budgets">
+                <div className="row-between"><h2 className="sec-title">Monthly limits</h2><Link className="text-btn" href="/finance/dashboard/budgets">{budgets.statuses.length ? "Edit" : "Set one"}</Link></div>
+                {budgets.statuses.length === 0 ? <p className="muted">Pick a limit for something like groceries or eating out, and you’ll hear before you pass it.</p> : (
+                  <div className="plain-card">{budgets.statuses.map((s) => <LimitRow key={s.budget.id} label={s.label} spent={s.spent} limit={s.limit} perDay={s.perDayLeft} state={s.state} />)}</div>
+                )}
+              </section>
+            )}
           </div>
 
           <div style={{ padding: "0 16px" }}>
@@ -240,7 +222,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
           </div>
 
           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, padding: "0 16px" }}>
-            <span className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Show top</span>
+            <span className="ios-footnote muted">Show top</span>
             {[10, 20, 50, 100].map((n) => (
               <Link key={n} href={`/finance/dashboard/insights?topN=${n}#merchants`} scroll={false} prefetch={false} className={`ios-chip ios-chip--sm${n === topN ? " is-selected" : ""}`}>{n}</Link>
             ))}
@@ -250,26 +232,6 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             <RecurringCharges rows={recurringRows.slice(0, topN)} />
             <TopMerchants rows={topMerchants} />
           </div>
-
-          {budgets && budgets.tables.ok && budgets.statuses.length === 0 && (
-            <div id="budgets" style={{ padding: "0 16px" }}>
-              <Group footer="A monthly limit per category, suggested from what it has actually cost. Alerts land on Today, and by text if you ask.">
-                <Cell lead={<IconBadge color="var(--ios-orange)"><Icons.BellIcon /></IconBadge>} title="Set a budget" subtitle="No budgets yet" href="/finance/dashboard/budgets" />
-              </Group>
-            </div>
-          )}
-          {budgets && budgets.statuses.length > 0 && (
-            <div id="budgets" style={{ padding: "0 16px" }}>
-              <Group header="Budgets" footer="Each alert fires once a month and lands on Today.">
-                {budgets.statuses.map((s) => (
-                  <Cell key={s.budget.id} href="/finance/dashboard/budgets" title={s.label}
-                    subtitle={`${fmtMoney(s.spent)} of ${fmtMoney(s.limit)} · ${s.daysLeft} days left${s.projected != null ? ` · pace ${fmtMoney(s.projected)}` : ""}`}
-                    trailing={<span className="ios-caption" style={{ color: s.state === "over" ? "var(--ios-red)" : s.state === "ok" ? "var(--ios-green)" : "var(--ios-orange)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>{s.state === "over" ? "Over" : s.state === "ok" ? "On track" : s.state === "warn" ? "Close" : "On pace to go over"}</span>} />
-                ))}
-                <Cell lead={<IconBadge color="var(--ios-orange)"><Icons.BellIcon /></IconBadge>} title="All budgets" subtitle="Add, edit, and see the alerts raised" href="/finance/dashboard/budgets" />
-              </Group>
-            </div>
-          )}
 
           {last30.transfers > 0 && (
             <p className="ios-caption" style={{ color: "var(--ios-label-3)", padding: "0 16px", margin: 0, lineHeight: 1.5 }}>
@@ -287,23 +249,4 @@ function fmtMoney(n: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 }
 
-function StatCard({ label, value, delta, sub, deltaSuffix, invert }: {
-  label: string; value: number; delta: number | null; sub?: string; deltaSuffix?: string;
-  invert?: boolean; // negative delta is good (less spending)
-}) {
-  const deltaColor = delta == null ? "var(--ios-label-2)"
-    : Math.abs(delta) < 3 ? "var(--ios-label-2)"
-    : (invert ? delta < 0 : delta > 0) ? "var(--ios-green)" : "var(--ios-red)";
-  return (
-    <div className="ios-list" style={{ margin: 0, padding: "14px 16px" }}>
-      <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
-      <div className="ios-num" style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.01em", marginTop: 4 }}>{fmtMoney(value)}</div>
-      {delta != null && (
-        <div className="ios-footnote" style={{ color: deltaColor, marginTop: 4 }}>
-          {delta > 0 ? "▲" : delta < 0 ? "▼" : "▶"} {Math.abs(delta).toFixed(0)}% {deltaSuffix && <span style={{ color: "var(--ios-label-2)" }}>{deltaSuffix}</span>}
-        </div>
-      )}
-      {sub && <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginTop: 4 }}>{sub}</div>}
-    </div>
-  );
-}
+const monthName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });

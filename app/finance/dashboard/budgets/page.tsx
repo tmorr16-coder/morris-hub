@@ -1,9 +1,13 @@
 export const dynamic = "force-dynamic";
+export const maxDuration = 300; // a forced sync runs from here
 
 import { createServiceClient } from "@/lib/supabase/server";
 import { requireFinanceAccess } from "@/lib/finance/access";
 import { getPreferences } from "@/lib/prefs";
-import { LargeTitle, Group, Cell, IconBadge, Icons } from "@/components/ios";
+import { LargeTitle } from "@/components/ios";
+import { getUserTimezone } from "@/lib/timezone";
+import { MONEY } from "../../_components/color";
+import { MoneyTabs } from "../../_components/MoneyTabs";
 import { flowOf, labelForPrimary } from "@/lib/finance/insights";
 import { primaryOf } from "@/lib/finance/spending";
 import { evaluateBudgets, loadBudgetTransactions, loadRecentAlerts, suggestLimit } from "@/lib/finance/budgets";
@@ -20,12 +24,12 @@ import BudgetList, { type BudgetRowData, type CategoryOption } from "./_componen
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 const fmt = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
-const KIND_LABEL = { warn: "Close to the limit", over: "Over budget", projected: "On pace to go over" } as const;
+const KIND_LABEL = { warn: "Close to the limit", over: "Over the limit", projected: "Heading over" } as const;
 
 export default async function BudgetsPage() {
   const { user } = await requireFinanceAccess();
   const svc = createServiceClient() as any;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date());
 
   const [txns, prefs] = await Promise.all([loadBudgetTransactions(svc, user.id, today), getPreferences(user.id).catch(() => null)]);
   const { statuses, tables } = await evaluateBudgets(svc, user.id, today, { txns });
@@ -68,64 +72,37 @@ export default async function BudgetsPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle title="Budgets" subtitle={rows.length ? `${new Date(`${today}T12:00:00`).toLocaleDateString("en-US", { month: "long" })} · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "Monthly limits, with alerts"} />
-
-      {!tables.ok ? (
-        <Group footer={tables.reason === "missing" ? "Run supabase/migrations/20261003_budgets.sql in the Supabase SQL editor, then reload. Nothing else is needed." : tables.message}>
-          <Cell lead={<IconBadge color="var(--ios-orange)"><Icons.BellIcon /></IconBadge>} title={tables.reason === "missing" ? "Budgets need their tables" : "Budgets could not load"} subtitle={tables.reason === "missing" ? "One migration to apply" : "Try again in a moment"} />
-        </Group>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20, paddingTop: 4 }}>
-          {rows.length > 0 && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, padding: "0 16px" }}>
-              <Stat label="Budgeted this month" value={fmt(totalLimit)} sub={`${rows.length} budget${rows.length === 1 ? "" : "s"}`} />
-              <Stat label="Spent against them" value={fmt(totalSpent)} sub={`${Math.round((totalSpent / Math.max(1, totalLimit)) * 100)}% of the total`} color={totalSpent > totalLimit ? "var(--ios-red)" : undefined} />
-              <Stat label="Standing" value={over ? `${over} over` : close ? `${close} close` : "All on track"} sub={over ? `${close} more close to the line` : close ? "worth a look" : `${daysLeft} days to go`} color={over ? "var(--ios-red)" : close ? "var(--ios-orange)" : "var(--ios-green)"} />
-            </div>
-          )}
-
-          <div style={{ padding: "0 16px" }}>
-            <BudgetList rows={rows} categories={categories} smsAvailable={smsAvailable} />
-          </div>
-
-          <div style={{ padding: "0 16px" }}>
-            <div className="ios-list" style={{ margin: 0, overflow: "hidden" }}>
-              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "14px 16px 6px" }}>
-                <h2 className="ios-title-3" style={{ margin: 0 }}>Alerts</h2>
-                <span className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>each fires once a month</span>
-              </div>
-              {alerts.length === 0 ? (
-                <p className="ios-footnote" style={{ color: "var(--ios-label-2)", padding: "8px 16px 16px", margin: 0 }}>
-                  None yet. When a budget passes its warning line, goes over, or is on pace to, it is written here, a reminder appears on Today, and — if the budget asks — you get a text.
-                </p>
-              ) : alerts.map((a, i) => (
-                <div key={a.id} style={{ padding: "10px 16px", boxShadow: i === 0 ? undefined : "inset 0 0.5px 0 0 var(--ios-separator)" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
-                    <span className="ios-caption" style={{ color: a.kind === "over" ? "var(--ios-red)" : "var(--ios-orange)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>{KIND_LABEL[a.kind]}</span>
-                    <span className="ios-caption" style={{ color: "var(--ios-label-3)" }}>{new Date(a.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
-                  </div>
-                  <p className="ios-footnote" style={{ margin: "2px 0 0", lineHeight: 1.45 }}>{a.message}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <p className="ios-caption" style={{ color: "var(--ios-label-3)", padding: "0 16px", margin: 0, lineHeight: 1.5 }}>
-            Spending counts posted transactions in the category from the 1st of the month. Transfers between your own accounts and credit-card payments are left out. The pace mark on each bar is where the month is heading, worked out the same way as on Spending.
-          </p>
-          <div style={{ height: 12 }} />
+      <LargeTitle title="Money" />
+      <MoneyTabs current="Spending" />
+      <div className="page-pad stack stack--lg" style={{ "--section": MONEY } as React.CSSProperties}>
+        <div>
+          <h2 className="sec-title">Monthly limits</h2>
+          <p className="muted">{rows.length ? `${over ? `${over} over` : close ? `${close} close` : "All on track"}, ${daysLeft} day${daysLeft === 1 ? "" : "s"} left in ${new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}` : "Set a limit and you’ll hear before you pass it."}</p>
         </div>
-      )}
-    </div>
-  );
-}
-
-function Stat({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
-  return (
-    <div className="ios-list" style={{ margin: 0, padding: "14px 16px" }}>
-      <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
-      <div className="ios-num" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.01em", marginTop: 4, color }}>{value}</div>
-      {sub && <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginTop: 4 }}>{sub}</div>}
+        {!tables.ok ? <p className="err" role="alert">Your limits didn’t load. Try again in a moment.</p> : (
+          <>
+            {rows.length > 1 && (
+              <div className="hero hero--money"><div>
+                <p>{totalSpent > totalLimit ? "Over your limits by" : "Left across your limits"}</p>
+                <strong className="hero-num">{fmt(Math.abs(totalLimit - totalSpent))}</strong>
+                <p>{fmt(totalSpent)} of {fmt(totalLimit)} spent</p>
+              </div></div>
+            )}
+            <BudgetList rows={rows} categories={categories} smsAvailable={smsAvailable} />
+            <section className="stack">
+              <h2 className="sec-title">Alerts</h2>
+              {alerts.length === 0 ? <p className="muted">None yet. You’ll see one here and on Today when a limit is close, passed, or likely to be.</p> : (
+                <div className="plain-card">
+                  {alerts.map((a) => (
+                    <div key={a.id} className="line"><span className="line-main"><b>{KIND_LABEL[a.kind]}</b><small>{a.message}</small></span><span className="ios-footnote muted">{new Date(a.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></div>
+                  ))}
+                </div>
+              )}
+            </section>
+            <p className="ios-footnote muted">Counts what has posted since the 1st. Transfers between your own accounts and card payments are left out.</p>
+          </>
+        )}
+      </div>
     </div>
   );
 }
