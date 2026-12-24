@@ -257,8 +257,7 @@ export default function FlashcardSetViewer({
   const genLabel: React.CSSProperties = {
     display: "block",
     marginBottom: 5,
-    color: "var(--ios-label-2)",
-    textTransform: "uppercase",
+    color: "var(--ios-label-2)", 
     letterSpacing: "0.06em",
   };
 
@@ -698,7 +697,7 @@ export default function FlashcardSetViewer({
                     minHeight: 220,
                   }}
                 >
-                  <div className="ios-caption" style={{ fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: colorTag, marginBottom: 18 }}>
+                  <div className="ios-caption" style={{ fontWeight: 700, letterSpacing: "0.1em", color: colorTag, marginBottom: 18 }}>
                     Question
                   </div>
                   <div className="ios-title-3" style={{ lineHeight: 1.5, color: "var(--ios-label)", maxWidth: 520 }}>
@@ -729,7 +728,7 @@ export default function FlashcardSetViewer({
                     minHeight: 220,
                   }}
                 >
-                  <div className="ios-caption" style={{ fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.75)", marginBottom: 18 }}>
+                  <div className="ios-caption" style={{ fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.75)", marginBottom: 18 }}>
                     Answer
                   </div>
                   <div className="ios-title-3" style={{ lineHeight: 1.5, color: "#fff", maxWidth: 520 }}>
@@ -846,7 +845,7 @@ export default function FlashcardSetViewer({
                     }}
                   >
                     <div>
-                      <div className="ios-caption ios-num" style={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: colorTag, marginBottom: 4 }}>
+                      <div className="ios-caption ios-num" style={{ fontWeight: 700,  color: colorTag, marginBottom: 4 }}>
                         #{idx + 1} · Q
                       </div>
                       <div className="ios-footnote" style={{ lineHeight: 1.5, color: "var(--ios-label)" }}>
@@ -854,7 +853,7 @@ export default function FlashcardSetViewer({
                       </div>
                     </div>
                     <div>
-                      <div className="ios-caption" style={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ios-label-3)", marginBottom: 4 }}>
+                      <div className="ios-caption" style={{ fontWeight: 700,  color: "var(--ios-label-3)", marginBottom: 4 }}>
                         A
                       </div>
                       <div className="ios-footnote" style={{ lineHeight: 1.5, color: "var(--ios-label-2)" }}>

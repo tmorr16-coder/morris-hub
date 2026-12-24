@@ -351,7 +351,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div style={{ minWidth: 0 }}>
-            <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
               Projected nest egg
             </div>
             <div className="ios-num" style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.01em", marginTop: 2 }}>
@@ -397,7 +397,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
       {/* Net worth today (incl. home and/or unvested stock plan) */}
       {(homeValue > 0 || totalUnvested > 0) && (
         <div className="ios-list" style={{ margin: "0 0 8px", padding: 16 }}>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
             Net worth today{homeValue > 0 ? " · incl. home" : ""}
           </div>
           <div className="ios-num" style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>{fmtLarge(netWorth)}</div>
@@ -424,7 +424,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
         const taxSaved = taxWithout - taxWith;
         return (
           <div className="ios-list" style={{ margin: "0 0 8px", padding: 16 }}>
-            <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
               Roth-conversion impact
             </div>
             <div className="ios-subhead" style={{ color: taxSaved >= 0 ? "var(--ios-green)" : "var(--ios-red)", marginTop: 4, lineHeight: 1.5 }}>
@@ -721,7 +721,7 @@ export default function ProjectionTab({ profile, accounts, incomes, scenario, ex
                 <span className="ios-num">
                   Age {age}
                   {age === profile.retirement_age && (
-                    <span className="ios-caption" style={{ color: "var(--ios-finance)", marginLeft: 8, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                    <span className="ios-caption" style={{ color: "var(--ios-finance)", marginLeft: 8,  }}>
                       retire
                     </span>
                   )}

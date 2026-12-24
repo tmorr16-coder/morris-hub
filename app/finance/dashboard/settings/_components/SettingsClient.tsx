@@ -408,7 +408,7 @@ export default function SettingsClient({
         {Array.from(byInstitution.entries()).map(([itemId, accts]) => (
           <div key={itemId}>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, margin: "0 4px 8px" }}>
-              <h2 className="ios-footnote" style={{ textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600, color: "var(--ios-label-2)", margin: 0 }}>
+              <h2 className="ios-footnote" style={{  fontWeight: 600, color: "var(--ios-label-2)", margin: 0 }}>
                 {/* One connection can cover several banks, so the heading names
                     what is actually inside it rather than the connection's
                     label — which was previously just whichever account came

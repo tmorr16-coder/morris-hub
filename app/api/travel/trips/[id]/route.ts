@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { plannedAlerts } from "@/lib/trips";
+import { cleanPlan } from "@/lib/trip-plan";
 import { isValidZone, zoneForAirport, zonedTimeToUtc } from "@/lib/travel-timezones";
 
 export const runtime = "nodejs";
@@ -53,6 +54,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { error } = await db.schema("travel").from("trips").update({ checklist }).eq("id", id).eq("user_id", user!.id);
     if (error) return NextResponse.json({ error: "That didn’t save. Try again." }, { status: 500 });
     return NextResponse.json({ checklist });
+  }
+
+  if (body.plan) {
+    const plan = cleanPlan(body.plan);
+    const { error } = await db.schema("travel").from("trips").update({ plan }).eq("id", id).eq("user_id", user!.id);
+    if (error) return NextResponse.json({ error: "That didn’t save. Try again." }, { status: 500 });
+    return NextResponse.json({ plan });
   }
 
   if (body.segment) {

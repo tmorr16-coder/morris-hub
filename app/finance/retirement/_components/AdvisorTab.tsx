@@ -77,7 +77,7 @@ export default function AdvisorTab({ planSnapshot }: Props) {
           <SparkleIcon style={{ width: 20, height: 20, color: "var(--ios-finance)" }} />
           <h2 className="ios-title-3">Retirement Advisor</h2>
         </div>
-        <span className="ios-caption" style={{ color: "var(--ios-label-2)", letterSpacing: "0.04em", textTransform: "uppercase", flexShrink: 0 }}>
+        <span className="ios-caption" style={{ color: "var(--ios-label-2)", letterSpacing: "0.04em", flexShrink: 0 }}>
           AI · Haiku
         </span>
       </div>

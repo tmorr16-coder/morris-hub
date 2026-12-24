@@ -160,7 +160,7 @@ export default function DeepResearchPanel({ stock }: DeepResearchPanelProps) {
                 </span>
                 <div
                   className="ios-footnote"
-                  style={{ color: "var(--ios-label-2)", marginTop: 12, textTransform: "uppercase", letterSpacing: "0.04em" }}
+                  style={{ color: "var(--ios-label-2)", marginTop: 12,  }}
                 >
                   12-mo price target
                 </div>

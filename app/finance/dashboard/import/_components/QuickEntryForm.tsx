@@ -185,8 +185,7 @@ export default function QuickEntryForm() {
 }
 
 const labelStyle: React.CSSProperties = {
-  display: "block", fontSize: 13, fontWeight: 600, letterSpacing: "0.04em",
-  textTransform: "uppercase", color: "var(--ios-label-2)", marginBottom: 8,
+  display: "block", fontSize: 13, fontWeight: 600, letterSpacing: "0.04em", color: "var(--ios-label-2)", marginBottom: 8,
 };
 const inputStyle: React.CSSProperties = {
   width: "100%", padding: "11px 14px", border: "none",

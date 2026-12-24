@@ -143,8 +143,7 @@ export default function IdeaCard({ idea, isAiGenerated, onFavoriteToggle }: Idea
             className="ios-footnote"
             style={{
               color: "var(--ios-label-3)",
-              fontWeight: 600,
-              textTransform: "uppercase",
+              fontWeight: 600, 
               letterSpacing: "0.04em",
               marginBottom: 4,
               display: "flex",
@@ -282,7 +281,7 @@ export default function IdeaCard({ idea, isAiGenerated, onFavoriteToggle }: Idea
           {/* Related Assets */}
           {idea.relatedAssets && idea.relatedAssets.length > 0 && (
             <div>
-              <div className="ios-caption" style={{ fontWeight: 600, color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 6 }}>
+              <div className="ios-caption" style={{ fontWeight: 600, color: "var(--ios-label-3)",  marginBottom: 6 }}>
                 Related Assets
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -298,7 +297,7 @@ export default function IdeaCard({ idea, isAiGenerated, onFavoriteToggle }: Idea
           {/* Action Items */}
           {idea.actionItems && idea.actionItems.length > 0 && (
             <div>
-              <div className="ios-caption" style={{ fontWeight: 600, color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 6 }}>
+              <div className="ios-caption" style={{ fontWeight: 600, color: "var(--ios-label-3)",  marginBottom: 6 }}>
                 Action Items
               </div>
               <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
@@ -365,7 +364,7 @@ export default function IdeaCard({ idea, isAiGenerated, onFavoriteToggle }: Idea
         >
           {/* Status */}
           <div>
-            <label className="ios-caption" style={{ color: "var(--ios-label-3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            <label className="ios-caption" style={{ color: "var(--ios-label-3)", fontWeight: 600,  }}>
               Status
             </label>
             <select
@@ -384,7 +383,7 @@ export default function IdeaCard({ idea, isAiGenerated, onFavoriteToggle }: Idea
 
           {/* Rating */}
           <div>
-            <label className="ios-caption" style={{ color: "var(--ios-label-3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            <label className="ios-caption" style={{ color: "var(--ios-label-3)", fontWeight: 600,  }}>
               Rating
             </label>
             <div style={{ display: "flex", gap: 6, marginTop: 6 }}>

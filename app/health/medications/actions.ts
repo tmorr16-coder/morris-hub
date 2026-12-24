@@ -58,3 +58,20 @@ export async function removeMedication(id: string): Promise<{ error?: string }> 
   revalidatePath("/health/medications");
   return {};
 }
+
+/** Ticks a dose on or off for today, on the person's own calendar. */
+export async function setDose(medicationId: string, slot: number, taken: boolean, day: string): Promise<{ error?: string }> {
+  const db: AnyClient = createAdminClient();
+  const userId = await getCurrentUserId();
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || ![0, 1].includes(slot)) return { error: "Invalid dose" };
+  if (!taken) {
+    const { error } = await db.from("medication_doses").delete().eq("user_id", userId).eq("medication_id", medicationId).eq("day", day).eq("slot", slot);
+    return error ? { error: error.message } : {};
+  }
+  const { data: med } = await db.from("medications").select("id").eq("id", medicationId).eq("user_id", userId).maybeSingle();
+  if (!med) return { error: "Not found" };
+  const { error } = await db.from("medication_doses").upsert({ user_id: userId, medication_id: medicationId, day, slot, taken_at: new Date().toISOString() }, { onConflict: "medication_id,day,slot" });
+  if (error) return { error: error.message };
+  revalidatePath("/health/medications");
+  return {};
+}

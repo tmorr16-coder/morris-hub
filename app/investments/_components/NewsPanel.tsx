@@ -68,7 +68,7 @@ export default function NewsPanel({ ticker, tickerName }: NewsPanelProps) {
       />
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px var(--ios-gutter) 0" }}>
-        <span className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.02em" }}>
+        <span className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
           News &amp; signals
         </span>
         <button onClick={() => setRefreshKey((k) => k + 1)} className="ios-footnote" style={{ color: "var(--ios-tint)" }}>

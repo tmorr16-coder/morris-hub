@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useTransition, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Chip, IconBadge, Icons } from "@/components/ios";
-import { addMedication, updateMedication, removeMedication } from "../actions";
+import { dosesOn, nextDay, scheduleWords } from "@/lib/meds";
+import { addMedication, updateMedication, removeMedication, setDose } from "../actions";
 
 export interface Med {
   id: string;
@@ -11,16 +13,7 @@ export interface Med {
   schedule: string;
 }
 
-const COMMON_MEDS = [
-  { name: "Vitamin D3",   dose: "5000 IU", schedule: "Daily · AM" },
-  { name: "Magnesium",    dose: "400 mg",  schedule: "Daily · PM" },
-  { name: "Omega-3",      dose: "2 g",     schedule: "Daily · AM" },
-  { name: "Creatine",     dose: "5 g",     schedule: "Daily · AM" },
-  { name: "Multivitamin", dose: "1 tab",   schedule: "Daily · AM" },
-  { name: "Zinc",         dose: "15 mg",   schedule: "Daily · PM" },
-  { name: "Probiotic",    dose: "1 cap",   schedule: "Daily · AM" },
-  { name: "GLP-1",        dose: "5 mg",    schedule: "Weekly · Tue" },
-];
+export interface TakenDose { med: string; slot: number; at: string }
 
 const SCHEDULES = [
   "Daily · AM",
@@ -52,7 +45,7 @@ interface ZepboundData {
 // Uppercase grouped-list-style section header, no horizontal inset (parent pads).
 const sectionHeader: React.CSSProperties = {
   fontSize: 13, fontWeight: 400, lineHeight: "18px",
-  color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.02em",
+  color: "var(--ios-label-2)", 
 };
 
 // ── Zepbound tracker ────────────────────────────────────────────
@@ -148,7 +141,7 @@ function ZepboundCard() {
 
   const subFieldLabel: React.CSSProperties = {
     fontSize: 12, fontWeight: 400, color: "var(--ios-label-2)",
-    textTransform: "uppercase", letterSpacing: "0.02em", marginBottom: 8,
+    marginBottom: 8,
   };
 
   return (
@@ -383,7 +376,7 @@ function ZepboundCard() {
 
 const fieldLabel: React.CSSProperties = {
   fontSize: 13, fontWeight: 400, color: "var(--ios-label-2)",
-  textTransform: "uppercase", letterSpacing: "0.02em", marginBottom: 6,
+  marginBottom: 6,
 };
 
 const fieldInput: React.CSSProperties = {
@@ -399,332 +392,83 @@ const fieldInput: React.CSSProperties = {
   boxSizing: "border-box",
 };
 
-// ── Shared sheet shell ─────────────────────────────────────────
-function Sheet({ onClose, title, children }: {
-  onClose: () => void;
-  title: string;
-  subtitle: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <>
-      <div className="ios-sheet-backdrop" onClick={onClose} aria-hidden="true" />
-      <div className="ios-sheet" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="ios-grabber" />
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <button type="button" className="ios-btn--plain" onClick={onClose}>Cancel</button>
-          <span className="ios-headline">{title}</span>
-          <span style={{ width: 52 }} />
-        </div>
-        {children}
-      </div>
-    </>
-  );
-}
-
-// ── Add sheet ──────────────────────────────────────────────────
-function AddSheet({ onAdd, onClose }: {
-  onAdd: (m: Omit<Med, "id">) => void;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState("");
-  const [dose, setDose] = useState("");
-  const [schedule, setSchedule] = useState("Daily · AM");
-
-  const valid = name.trim().length > 0 && dose.trim().length > 0;
-
-  const pick = (preset: (typeof COMMON_MEDS)[0]) => {
-    setName(preset.name);
-    setDose(preset.dose);
-    setSchedule(preset.schedule);
-  };
-
-  return (
-    <Sheet onClose={onClose} title="Add medication" subtitle="What are you taking?">
-      <div style={fieldLabel}>Common</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
-        {COMMON_MEDS.map((m) => (
-          <Chip key={m.name} small selected={name === m.name} onClick={() => pick(m)}>{m.name}</Chip>
-        ))}
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 20 }}>
-        <div>
-          <div style={fieldLabel}>Name</div>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Vitamin D3" style={fieldInput} />
-        </div>
-        <div>
-          <div style={fieldLabel}>Dose</div>
-          <input value={dose} onChange={(e) => setDose(e.target.value)} placeholder="5000 IU" style={fieldInput} />
-        </div>
-        <div>
-          <div style={fieldLabel}>Schedule</div>
-          <select value={schedule} onChange={(e) => setSchedule(e.target.value)} style={{ ...fieldInput, colorScheme: "light dark" }}>
-            {SCHEDULES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        disabled={!valid}
-        onClick={() => valid && onAdd({ name: name.trim(), dose: dose.trim(), schedule })}
-        className="ios-btn ios-btn--primary"
-        style={{ opacity: valid ? 1 : 0.5, cursor: valid ? "pointer" : "not-allowed" }}
-      >
-        Add to my medications
-      </button>
-    </Sheet>
-  );
-}
-
-// ── Edit sheet ─────────────────────────────────────────────────
-function EditSheet({ med, onSave, onClose }: {
-  med: Med;
-  onSave: (id: string, data: Omit<Med, "id">) => void;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState(med.name);
-  const [dose, setDose] = useState(med.dose);
-  const [schedule, setSchedule] = useState(med.schedule);
-
-  const valid = name.trim().length > 0 && dose.trim().length > 0;
-  const changed = name.trim() !== med.name || dose.trim() !== med.dose || schedule !== med.schedule;
-
-  return (
-    <Sheet onClose={onClose} title="Edit medication" subtitle="Update details">
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 20 }}>
-        <div>
-          <div style={fieldLabel}>Name</div>
-          <input value={name} onChange={(e) => setName(e.target.value)} style={fieldInput} />
-        </div>
-        <div>
-          <div style={fieldLabel}>Dose</div>
-          <input value={dose} onChange={(e) => setDose(e.target.value)} style={fieldInput} />
-        </div>
-        <div>
-          <div style={fieldLabel}>Schedule</div>
-          <select value={schedule} onChange={(e) => setSchedule(e.target.value)} style={{ ...fieldInput, colorScheme: "light dark" }}>
-            {SCHEDULES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        disabled={!valid || !changed}
-        onClick={() => valid && changed && onSave(med.id, { name: name.trim(), dose: dose.trim(), schedule })}
-        className="ios-btn ios-btn--primary"
-        style={{ opacity: valid && changed ? 1 : 0.5, cursor: valid && changed ? "pointer" : "not-allowed" }}
-      >
-        Save changes
-      </button>
-    </Sheet>
-  );
-}
-
 const ZEPBOUND_ENABLED_KEY = "zepbound-enabled";
 
-// ── Main component ─────────────────────────────────────────────
-export default function MedicationsClient({ initialMeds }: { initialMeds: Med[] }) {
-  const [meds, setMeds] = useState<Med[]>(initialMeds);
-  const [taken, setTaken] = useState<Record<string, boolean>>({});
-  const [editMode, setEditMode] = useState(false);
-  const [showAdd, setShowAdd] = useState(false);
-  const [editTarget, setEditTarget] = useState<Med | null>(null);
-  const [, startTransition] = useTransition();
-  const [zepboundEnabled, setZepboundEnabled] = useState(false);
+export default function MedicationsClient({ today, initialMeds, initialTaken, failed }: { today: string; initialMeds: Med[]; initialTaken: TakenDose[]; failed: boolean }) {
+  const router = useRouter();
+  const [taken, setTaken] = useState(initialTaken);
+  const [form, setForm] = useState<(Omit<Med, "id"> & { id?: string }) | null>(null);
+  const [err, setErr] = useState(failed ? "Your medicines didn’t load. Pull down to try again." : "");
+  const [busy, start] = useTransition();
+  const [tracker, setTracker] = useState(false);
+  useEffect(() => { try { setTracker(localStorage.getItem(ZEPBOUND_ENABLED_KEY) === "true"); } catch { /* storage off */ } }, []);
+  const meds = initialMeds;
 
-  useEffect(() => {
-    setZepboundEnabled(localStorage.getItem(ZEPBOUND_ENABLED_KEY) === "true");
-  }, []);
+  const run = (f: () => Promise<{ error?: string }>, ok?: () => void, bad?: () => void) => start(async () => {
+    setErr("");
+    const r = await f().catch(() => ({ error: "offline" }));
+    if (r.error) { setErr("That didn’t save. Check your connection and try again."); bad?.(); } else { ok?.(); router.refresh(); }
+  });
+  const dose = (id: string, slot: number, on: boolean) => {
+    const before = taken;
+    setTaken(on ? [...taken, { med: id, slot, at: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) }] : taken.filter((t) => !(t.med === id && t.slot === slot)));
+    run(() => setDose(id, slot, on, today), undefined, () => setTaken(before));
+  };
+  const due = meds.flatMap((m) => dosesOn(m.schedule, today).map((d) => ({ m, ...d, on: taken.find((t) => t.med === m.id && t.slot === d.slot) }))).sort((a, b) => (a.label === "Evening" ? 1 : 0) - (b.label === "Evening" ? 1 : 0));
+  const left = due.filter((d) => !d.on).length;
+  const asNeeded = meds.filter((m) => /as needed/i.test(m.schedule));
+  const coming = meds.map((m) => ({ m, d: nextDay(m.schedule, today) })).filter((x): x is { m: Med; d: string } => !!x.d).sort((a, b) => a.d.localeCompare(b.d));
 
-  function enableZepbound() {
-    localStorage.setItem(ZEPBOUND_ENABLED_KEY, "true");
-    if (!localStorage.getItem(ZEPBOUND_KEY)) {
-      const initial: ZepboundData = { dose: 2.5, injectionDay: "Tuesday", siteIndex: 0, logs: [] };
-      localStorage.setItem(ZEPBOUND_KEY, JSON.stringify(initial));
-    }
-    setZepboundEnabled(true);
+  function startTracker() {
+    try {
+      localStorage.setItem(ZEPBOUND_ENABLED_KEY, "true");
+      if (!localStorage.getItem(ZEPBOUND_KEY)) localStorage.setItem(ZEPBOUND_KEY, JSON.stringify({ dose: 2.5, injectionDay: "Tuesday", siteIndex: 0, logs: [] } satisfies ZepboundData));
+      setTracker(true);
+    } catch { setErr("This browser won’t let the tracker save. Turn off private browsing and try again."); }
   }
-
-  function disableZepbound() {
-    localStorage.removeItem(ZEPBOUND_ENABLED_KEY);
-    localStorage.removeItem(ZEPBOUND_KEY);
-    setZepboundEnabled(false);
-  }
-
-  const handleAdd = (data: Omit<Med, "id">) => {
-    const tempId = `temp-${new Date().getTime()}`;
-    setMeds((prev) => [...prev, { id: tempId, ...data }]);
-    setShowAdd(false);
-    startTransition(async () => {
-      const result = await addMedication(data);
-      if (result.id) {
-        setMeds((prev) => prev.map((m) => (m.id === tempId ? { ...m, id: result.id! } : m)));
-      } else {
-        setMeds((prev) => prev.filter((m) => m.id !== tempId));
-      }
-    });
-  };
-
-  const handleUpdate = (id: string, data: Omit<Med, "id">) => {
-    setMeds((prev) => prev.map((m) => (m.id === id ? { ...m, ...data } : m)));
-    setEditTarget(null);
-    startTransition(async () => {
-      const result = await updateMedication(id, data);
-      if (result.error) {
-        setMeds((prev) => prev.map((m) => (m.id === id ? meds.find((o) => o.id === id)! : m)));
-      }
-    });
-  };
-
-  const handleRemove = (id: string) => {
-    setMeds((prev) => prev.filter((m) => m.id !== id));
-    startTransition(async () => {
-      await removeMedication(id);
-    });
-  };
+  // Hiding keeps the history. It used to delete it.
+  function hideTracker() { try { localStorage.removeItem(ZEPBOUND_ENABLED_KEY); } catch { /* storage off */ } setTracker(false); }
 
   return (
-    <div>
-      {/* Section header + edit toggle */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 0 7px" }}>
-        <span style={sectionHeader}>Medications</span>
-        <button
-          type="button"
-          onClick={() => setEditMode((e) => !e)}
-          className="ios-btn--plain"
-          style={{ color: editMode ? "var(--ios-red)" : "var(--ios-tint)", padding: 0 }}
-        >
-          {editMode ? "Done" : "Edit"}
-        </button>
-      </div>
-
-      <div className="ios-list" style={{ margin: 0 }}>
-        {meds.length === 0 && !editMode && (
-          <div className="ios-cell" style={{ justifyContent: "center", color: "var(--ios-label-2)" }}>
-            No medications yet
-          </div>
-        )}
-
-        {meds.map((m) => {
-          const isTaken = !!taken[m.id];
-          return (
-            <div key={m.id} className="ios-cell">
-              <span className="ios-cell-lead">
-                {editMode ? (
-                  <button
-                    type="button"
-                    onClick={() => handleRemove(m.id)}
-                    aria-label="Remove medication"
-                    style={{ width: 26, height: 26, borderRadius: 13, background: "var(--ios-red)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}
-                  >
-                    <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden><path d="M5 12h14" /></svg>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setTaken((t) => ({ ...t, [m.id]: !t[m.id] }))}
-                    aria-label={isTaken ? "Mark not taken" : "Mark taken"}
-                    aria-pressed={isTaken}
-                    style={{
-                      width: 26, height: 26, borderRadius: "50%",
-                      background: isTaken ? "var(--ios-green)" : "transparent",
-                      border: isTaken ? "none" : "1.5px solid var(--ios-label-3)",
-                      flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
-                    }}
-                  >
-                    {isTaken && (
-                      <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 13l4 4L19 7" /></svg>
-                    )}
-                  </button>
-                )}
-              </span>
-
-              {/* Row body — tappable in edit mode to open edit sheet */}
-              <span
-                className="ios-cell-body"
-                style={{ cursor: editMode ? "pointer" : "default" }}
-                onClick={() => editMode && setEditTarget(m)}
-              >
-                <span className="ios-cell-title" style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  {m.name}
-                  <span className="ios-num ios-footnote" style={{ color: "var(--ios-label-2)" }}>{m.dose}</span>
-                </span>
-                <span className="ios-cell-sub">{m.schedule}</span>
-              </span>
-
-              {editMode && (
-                <button
-                  type="button"
-                  onClick={() => setEditTarget(m)}
-                  aria-label="Edit medication"
-                  style={{ flexShrink: 0, color: "var(--ios-label-3)", fontSize: 17, padding: "0 4px" }}
-                >
-                  ›
-                </button>
-              )}
+    <div className="page-pad stack stack--lg" style={{ "--section": "light-dark(#14833F, #5FD08A)" } as React.CSSProperties}>
+      {err && <p className="err" role="alert">{err}</p>}
+      {due.length > 0 && (
+        <section className="stack">
+          <h2 className="sec-title">{left ? `${left} dose${left === 1 ? "" : "s"} left today` : "All taken today"}</h2>
+          <div className="plain-card">{due.map(({ m, slot, label, on }) => (
+            <div key={`${m.id}${slot}`} className="line">
+              <span className="line-main"><b>{m.name}</b><small>{on ? `Taken at ${on.at}` : [m.dose, label === "Today" ? "" : label.toLowerCase()].filter(Boolean).join(", ")}</small></span>
+              <button type="button" className={on ? "text-btn" : "btn2 btn2--sm"} disabled={busy} aria-label={`${on ? "Undo" : "Take"} ${m.name}${label === "Today" ? "" : `, ${label.toLowerCase()}`}`} onClick={() => dose(m.id, slot, !on)}>{on ? "Undo" : "Take"}</button>
             </div>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => { setEditMode(false); setShowAdd(true); }}
-          className="ios-cell"
-          style={{ color: "var(--ios-tint)" }}
-        >
-          <span className="ios-cell-lead">
-            <span style={{ width: 26, height: 26, borderRadius: "50%", border: "1.5px dashed var(--ios-label-3)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ios-tint)" }}>
-              <Icons.PlusIcon width={16} height={16} />
-            </span>
-          </span>
-          <span className="ios-cell-body">
-            <span className="ios-cell-title" style={{ color: "var(--ios-tint)" }}>Add medication</span>
-          </span>
-        </button>
-      </div>
-
-      {/* Zepbound tracker — opt-in */}
-      <div style={{ marginTop: 12 }}>
-        {zepboundEnabled ? (
-          <>
-            <ZepboundCard />
-            <button
-              type="button"
-              onClick={disableZepbound}
-              className="ios-footnote"
-              style={{ display: "block", margin: "0 auto 12px", color: "var(--ios-label-2)" }}
-            >
-              Hide Zepbound tracker
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={enableZepbound}
-            className="ios-list"
-            style={{ display: "flex", width: "100%", alignItems: "center", gap: 12, padding: "14px 16px", margin: "0 0 12px", textAlign: "left" }}
-          >
-            <IconBadge color="var(--ios-tint)"><Icons.PillIcon /></IconBadge>
-            <span className="ios-cell-body">
-              <span className="ios-cell-title">Track Zepbound / GLP-1</span>
-              <span className="ios-cell-sub">Log doses, track injection sites &amp; escalation</span>
-            </span>
-            <Icons.ChevronRight className="ios-chevron" />
-          </button>
-        )}
-      </div>
-
-      {showAdd && <AddSheet onAdd={handleAdd} onClose={() => setShowAdd(false)} />}
-      {editTarget && (
-        <EditSheet
-          med={editTarget}
-          onSave={handleUpdate}
-          onClose={() => setEditTarget(null)}
-        />
+          ))}</div>
+        </section>
       )}
+      {meds.length === 0 && !failed && <p>Add what you take, and tick off each dose here.</p>}
+
+      {form ? (
+        <form className="plain-card stack" style={{ padding: 16 }} onSubmit={(e) => { e.preventDefault(); const d = { name: form.name.trim(), dose: form.dose.trim(), schedule: form.schedule }; if (!d.name || !d.dose) return; run(() => (form.id ? updateMedication(form.id, d) : addMedication(d)), () => setForm(null)); }}>
+          <h2 className="sec-title">{form.id ? "Change this medicine" : "Add a medicine"}</h2>
+          <label className="field-lg field-lg--sm">Name<input autoFocus value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="field-lg field-lg--sm">Dose, from the label<input value={form.dose} maxLength={60} placeholder="1 tablet" onChange={(e) => setForm({ ...form, dose: e.target.value })} /></label>
+          <label className="field-lg field-lg--sm">When<select value={form.schedule} onChange={(e) => setForm({ ...form, schedule: e.target.value })}>{[...new Set([form.schedule, ...SCHEDULES])].map((x) => <option key={x} value={x}>{scheduleWords(x)}</option>)}</select></label>
+          <div className="two-up"><button type="button" className="btn2" onClick={() => setForm(null)}>Cancel</button><button type="submit" className="btn2 btn2--primary" disabled={busy || !form.name.trim() || !form.dose.trim()}>{busy ? "Saving…" : "Save"}</button></div>
+          {form.id && <button type="button" className="text-btn text-btn--danger" disabled={busy} onClick={() => { if (confirm(`Remove ${form.name} from your list?`)) run(() => removeMedication(form.id!), () => setForm(null)); }}>Remove from my list</button>}
+        </form>
+      ) : <button type="button" className={`btn2${meds.length ? "" : " btn2--primary"}`} onClick={() => setForm({ name: "", dose: "", schedule: "Daily · AM" })}>Add a medicine</button>}
+
+      {coming.length > 0 && <section className="stack"><h2 className="sec-title">Coming up</h2><div className="plain-card">{coming.map(({ m, d }) => <div key={m.id} className="line"><span className="line-main"><b>{m.name}</b><small>{m.dose}</small></span><span className="muted">{new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</span></div>)}</div></section>}
+      {asNeeded.length > 0 && <section className="stack"><h2 className="sec-title">Only when needed</h2><div className="plain-card">{asNeeded.map((m) => { const on = taken.find((t) => t.med === m.id); return <div key={m.id} className="line"><span className="line-main"><b>{m.name}</b><small>{on ? `Last marked at ${on.at} today` : m.dose}</small></span><button type="button" className={on ? "text-btn" : "btn2 btn2--sm"} disabled={busy} aria-label={`${on ? "Undo" : "Took"} ${m.name}`} onClick={() => dose(m.id, 0, !on)}>{on ? "Undo" : "Took it"}</button></div>; })}</div></section>}
+
+      {meds.length > 0 && (
+        <section className="stack">
+          <h2 className="sec-title">Your list</h2>
+          <div className="plain-card">{meds.map((m) => <button key={m.id} type="button" className="line" onClick={() => setForm({ ...m })}><span className="line-main"><b>{m.name}</b><small>{m.dose}, {scheduleWords(m.schedule).replace(/^./, (c) => c.toLowerCase())}</small></span><span className="text-btn" aria-hidden>Edit</span></button>)}</div>
+          <p className="ios-footnote muted">This is your own record. Check any change with your doctor or pharmacist.</p>
+        </section>
+      )}
+
+      {tracker ? <section className="stack"><h2 className="sec-title">Injection tracker</h2><ZepboundCard /><button type="button" className="text-btn" onClick={hideTracker}>Hide this tracker</button></section>
+        : <div className="plain-card"><div className="line"><span className="line-main"><b>Track a weekly injection</b><small>Doses and which side is next, for Zepbound and others like it</small></span><button type="button" className="text-btn" onClick={startTracker}>Turn on</button></div></div>}
     </div>
   );
 }

@@ -54,8 +54,7 @@ export default function ManualAccountsList({ initialAccounts }: { initialAccount
   }
 
   const headerCellStyle: React.CSSProperties = {
-    fontSize: 11, fontWeight: 600, letterSpacing: "0.06em",
-    textTransform: "uppercase", color: "var(--ios-label-2)",
+    fontSize: 11, fontWeight: 600, letterSpacing: "0.06em", color: "var(--ios-label-2)",
   };
 
   return (

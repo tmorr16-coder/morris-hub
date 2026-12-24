@@ -5,6 +5,7 @@
 // their course/assignment due dates.
 
 import { createServiceClient } from "./supabase/server";
+import { feedEvents } from "./calendar-feeds";
 import { clockLabel, daySortKey, minsInTz, minsOfClock } from "./day-brief";
 
 export interface CalendarEvent {
@@ -86,6 +87,9 @@ export async function getFamilyCalendarEvents(
   // already "tomorrow" in UTC and went missing.
   const rangeStartIso = `${addDays(startDate, -1)}T00:00:00Z`;
   const rangeEndIso = `${addDays(endDate, 1)}T23:59:59Z`;
+
+  // Asked for alongside everything else; a slow or broken calendar never blocks the day.
+  const googleP = feedEvents(userId, startDate, endDate, tz).catch(() => []);
 
   const { data: circleData } = await service
     .schema("hub")
@@ -307,6 +311,13 @@ export async function getFamilyCalendarEvents(
       person: personId,
       personLabel,
     });
+  }
+
+  // Something added here and then to Google shows once.
+  const seen = new Set(events.map((e) => `${e.date}|${e.time?.slice(0, 5) ?? ""}|${e.title.trim().toLowerCase()}`));
+  for (const g of await googleP) {
+    if (seen.has(`${g.date}|${g.time ?? ""}|${g.title.toLowerCase()}`)) continue;
+    events.push({ id: `gcal-${g.id}`, date: g.date, time: g.time, timeLabel: g.time ? clockLabel(minsOfClock(g.time)) : "All day", title: g.title, module: "calendar", category: "calendar", href: "/home/family/calendar", person: "me" });
   }
 
   events.sort((a, b) => {

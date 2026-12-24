@@ -65,12 +65,3 @@ export async function toggleFavorite(id: string, isFavorite: boolean): Promise<{
   revalidatePath("/health/nutrition");
   return {};
 }
-
-export async function logFavoriteMeal(data: {
-  date: string;
-  meal_type: MealType;
-  name: string;
-  calories_est: number | null;
-}): Promise<{ error?: string }> {
-  return addMeal({ ...data, notes: null, is_favorite: false });
-}

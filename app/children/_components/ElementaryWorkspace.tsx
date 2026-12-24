@@ -760,7 +760,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
           {openEx && (
             <div style={{ padding: "4px 16px 14px 16px", borderTop: "1px solid var(--ios-separator)" }}>
               {compact && ex.rationale && <div className="ios-footnote" style={{ color: "var(--ios-label-2)", margin: "8px 0 4px" }}>{ex.rationale}</div>}
-              {ex.skill && <div className="ios-caption" style={{ color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", margin: "8px 0 4px" }}>{ex.skill}</div>}
+              {ex.skill && <div className="ios-caption" style={{ color: "var(--ios-label-3)",  margin: "8px 0 4px" }}>{ex.skill}</div>}
               {ex.steps && <div className="ios-subhead" style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{ex.steps}</div>}
               {ex.materials && <div className="ios-caption" style={{ color: "var(--ios-label-2)", marginTop: 8 }}>Have ready: {ex.materials}</div>}
               {sourceOf(ex.documentId) && <div style={{ marginTop: 8 }}><SourceChip doc={sourceOf(ex.documentId)} onOpen={openDoc} /></div>}
@@ -788,7 +788,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
           {/* Tonight */}
           <div className="ios-list" style={{ margin: "0 var(--ios-gutter)" }}>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, padding: "10px 16px 4px" }}>
-              <span className="ios-caption" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>Tonight</span>
+              <span className="ios-caption" style={{ color: "var(--ios-label-2)",  fontWeight: 700 }}>Tonight</span>
               <span className="ios-caption ios-num" style={{ color: "var(--ios-label-3)", fontWeight: 700 }}>{plan.tonight.length ? `${plan.tonight.length} · about ${plan.minutes} min` : "—"}</span>
             </div>
             {plan.tonight.length === 0 ? (
@@ -811,7 +811,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
           {/* Everything, by subject */}
           {exercises.length > plan.tonight.length && (
             <>
-              <div className="ios-caption" style={{ color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, margin: "16px var(--ios-gutter) 4px" }}>Everything on file, by subject</div>
+              <div className="ios-caption" style={{ color: "var(--ios-label-3)",  fontWeight: 700, margin: "16px var(--ios-gutter) 4px" }}>Everything on file, by subject</div>
               <div className="ios-list" style={{ margin: "0 var(--ios-gutter)", overflow: "hidden", padding: 0 }}>
                 {SUBJECT_ORDER.filter((sub) => bySubject.has(sub)).map((sub, gi) => {
                   const list = bySubject.get(sub)!;
@@ -863,14 +863,14 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
         <>
           {resourceSections.map((sec) => (
             <div key={sec.label} className="ios-list" style={{ margin: "0 var(--ios-gutter) 10px" }}>
-              <div className="ios-caption" style={{ padding: "10px 16px 2px", color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>For {sec.label}</div>
+              <div className="ios-caption" style={{ padding: "10px 16px 2px", color: "var(--ios-label-3)",  fontWeight: 700 }}>For {sec.label}</div>
               {sec.items.map((r) => (
                 <Cell key={r.url} href={r.url} title={r.name} subtitle={r.note} trailing={<span className="ios-caption" style={{ color: "var(--ios-label-3)", border: "1px solid currentColor", borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{KIND_LABEL[r.kind]}</span>} />
               ))}
             </div>
           ))}
           <div className="ios-list" style={{ margin: "0 var(--ios-gutter)" }}>
-            <div className="ios-caption" style={{ padding: "10px 16px 2px", color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>Always worth a visit</div>
+            <div className="ios-caption" style={{ padding: "10px 16px 2px", color: "var(--ios-label-3)",  fontWeight: 700 }}>Always worth a visit</div>
             {STAPLES.map((r) => (
               <Cell key={r.url} href={r.url} title={r.name} subtitle={r.note} trailing={<span className="ios-caption" style={{ color: "var(--ios-label-3)", border: "1px solid currentColor", borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{KIND_LABEL[r.kind]}</span>} />
             ))}
@@ -1060,19 +1060,19 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
                     <div style={{ padding: "4px 16px 14px", borderTop: "1px solid var(--ios-separator)" }}>
                       {a.teacherFeedback && (
                         <div style={{ margin: "8px 0" }}>
-                          <div className="ios-caption" style={{ color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, marginBottom: 2 }}>Teacher&rsquo;s note</div>
+                          <div className="ios-caption" style={{ color: "var(--ios-label-3)",  fontWeight: 700, marginBottom: 2 }}>Teacher&rsquo;s note</div>
                           <div className="ios-subhead" style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}>“{a.teacherFeedback}”</div>
                         </div>
                       )}
                       {a.observations.length > 0 && (
                         <div style={{ margin: "8px 0" }}>
-                          <div className="ios-caption" style={{ color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, marginBottom: 2 }}>What the paper shows</div>
+                          <div className="ios-caption" style={{ color: "var(--ios-label-3)",  fontWeight: 700, marginBottom: 2 }}>What the paper shows</div>
                           <ul className="ios-subhead" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.5 }}>{a.observations.map((o, i) => <li key={i}>{o}</li>)}</ul>
                         </div>
                       )}
                       {a.items.length > 0 && (
                         <div style={{ margin: "8px 0" }}>
-                          <div className="ios-caption" style={{ color: "var(--ios-label-3)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, marginBottom: 4 }}>
+                          <div className="ios-caption" style={{ color: "var(--ios-label-3)",  fontWeight: 700, marginBottom: 4 }}>
                             {wrong.length ? `To go over · ${wrong.length} of ${a.items.length}` : `Every item · ${a.items.length}`}
                           </div>
                           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>

@@ -141,8 +141,7 @@ export default function SharedCourseClient({
                           padding: "8px 10px",
                           textAlign: col === "Category" ? "left" : "right",
                           fontWeight: 700,
-                          letterSpacing: "0.06em",
-                          textTransform: "uppercase",
+                          letterSpacing: "0.06em", 
                           color: "var(--ios-label-2)",
                           whiteSpace: "nowrap",
                         }}
@@ -189,7 +188,7 @@ export default function SharedCourseClient({
                 </tbody>
                 <tfoot>
                   <tr style={{ background: "var(--ios-fill-2)", borderTop: `2px solid ${colorTag}` }}>
-                    <td className="ios-caption" style={{ padding: "8px 10px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ios-label-2)" }}>
+                    <td className="ios-caption" style={{ padding: "8px 10px", fontWeight: 700,  color: "var(--ios-label-2)" }}>
                       Total
                     </td>
                     <td className="ios-num" style={{
@@ -241,8 +240,7 @@ export default function SharedCourseClient({
                 <>
                   <div className="ios-caption" style={{
                     fontWeight: 700,
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
+                    letterSpacing: "0.1em", 
                     color: "var(--ios-label-3)",
                     marginBottom: 4,
                   }}>
@@ -298,8 +296,7 @@ export default function SharedCourseClient({
                 <>
                   <div className="ios-caption" style={{
                     fontWeight: 700,
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
+                    letterSpacing: "0.1em", 
                     color: "var(--ios-label-3)",
                     marginTop: 12,
                     marginBottom: 4,

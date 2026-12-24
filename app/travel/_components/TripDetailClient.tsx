@@ -1,13 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { endZone, groupByDay, startZone, tripState, whenLabel, type TripSegment } from "@/lib/trips";
+import { endZone, groupByDay, startZone, tripState, type TripSegment } from "@/lib/trips";
 import { formatInZone, localZone } from "@/lib/travel-timezones";
-import { ICON } from "./TripsClient";
-import { dueLabel, nextTask, openNights, tripTasks, type TripTask } from "@/lib/trip-tasks";
+import { dueLabel, nextTask, openNights, tripTasks, addDays, daysBetween, type TripTask } from "@/lib/trip-tasks";
+
+import { cleanPlan, suggestPacking, type TripPlan } from "@/lib/trip-plan";
+
+const KINDS: [TripSegment["kind"], string][] = [["flight", "Flight"], ["hotel", "Hotel"], ["car", "Car"], ["rail", "Train"], ["activity", "Tickets or dinner"]];
+const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 });
+const shortDay = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clock = (t: string) => new Date(`2000-01-01T${t}:00`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
 interface Trip {
+  plan?: unknown;
   id: string; name: string; origin: string | null; destination: string | null;
   depart_date: string | null; return_date: string | null; travelers: number | null; status: string | null;
   checklist?: Record<string, boolean> | null;
@@ -32,157 +40,237 @@ function dayLabel(day: string): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 }
 
+const TABS = ["Overview", "Days", "Bookings", "Packing"] as const;
+
 export default function TripDetailClient({ trip, segments, alerts, today }: { trip: Trip; segments: Segment[]; alerts: Alert[]; today: string }) {
   const router = useRouter();
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const [adding, setAdding] = useState<TripSegment["kind"] | null>(null);
   const [ticked, setTicked] = useState<Record<string, boolean>>(trip.checklist ?? {});
-  const [tickErr, setTickErr] = useState("");
+  const [plan, setPlan] = useState<TripPlan>(() => cleanPlan(trip.plan));
+  const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dayForm, setDayForm] = useState<{ id: string | null; d: string; time: string; t: string } | null>(null);
+  const [packing, setPacking] = useState("");
+  const [cost, setCost] = useState({ t: "", amount: "" });
+  const [budget, setBudget] = useState(plan.budget ? String(plan.budget) : "");
   const state = tripState(trip, segments);
-  const days = groupByDay(segments);
   const tasks = tripTasks(trip, segments, ticked);
   const next = nextTask(tasks);
   const gaps = ticked.no_hotel ? [] : openNights(trip, segments);
+  const nights = trip.depart_date && trip.return_date ? Math.max(0, daysBetween(trip.depart_date, trip.return_date)) : 0;
+
+  const patch = (body: unknown) => fetch(`/api/travel/trips/${trip.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.ok).catch(() => false);
+
+  // Saves go one at a time and the newest list wins, so ticking fast can't put an older one back.
+  const waiting = useRef<TripPlan | null>(null), saving = useRef(false), saved = useRef(plan);
+  async function save(p: TripPlan) {
+    setPlan(p); setErr(""); waiting.current = p;
+    if (saving.current) return;
+    saving.current = true;
+    while (waiting.current) {
+      const now: TripPlan = waiting.current; waiting.current = null;
+      if (await patch({ plan: now })) saved.current = now;
+      else { waiting.current = null; setPlan(saved.current); setErr("That didn’t save. Check your connection and try again."); }
+    }
+    saving.current = false;
+  }
 
   async function tick(key: string, done: boolean) {
     const before = ticked;
-    setTicked({ ...ticked, [key]: done }); setTickErr("");
-    const res = await fetch(`/api/travel/trips/${trip.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ check: { key, done } }) }).catch(() => null);
-    if (!res?.ok) { setTicked(before); setTickErr("That didn’t save. Try again."); }
+    setTicked({ ...ticked, [key]: done }); setErr("");
+    if (!(await patch({ check: { key, done } }))) { setTicked(before); setErr("That didn’t save. Try again."); }
   }
+  const book = (k: TripSegment["kind"]) => { setTab("Bookings"); setAdding(k); setTimeout(() => document.getElementById("add-booking")?.scrollIntoView({ block: "center" }), 50); };
   const act = (t: TripTask, cls: string) => t.auto
-    ? <button type="button" className={cls} onClick={() => { setAdding(t.add!); setTimeout(() => document.getElementById("add-booking")?.scrollIntoView({ block: "center" }), 0); }}>Add booking</button>
+    ? <button type="button" className={cls} onClick={() => book(t.add!)}>Add booking</button>
+    : t.key === "pack" && !t.done ? <button type="button" className={cls} onClick={() => setTab("Packing")}>Open list</button>
     : <button type="button" className={cls} onClick={() => tick(t.key, !t.done)}>{t.done ? "Undo" : "Done"}</button>;
 
-  const pending = alerts.filter((a) => !a.sent_at);
-  const sent = alerts.filter((a) => a.sent_at);
-
   async function removeSegment(id: string) {
-    if (!confirm("Remove this from the itinerary?")) return;
-    setBusy(true);
-    await fetch(`/api/travel/trips/${trip.id}?segment=${id}`, { method: "DELETE" });
+    if (!confirm("Remove this booking?")) return;
+    setBusy(true); setErr("");
+    const ok = await fetch(`/api/travel/trips/${trip.id}?segment=${id}`, { method: "DELETE" }).then((r) => r.ok).catch(() => false);
     setBusy(false);
+    if (!ok) setErr("That didn’t save. Try again.");
     router.refresh();
   }
 
+  const name = (s: Segment) => s.title || [s.carrier, s.number].filter(Boolean).join(" ") || KINDS.find(([k]) => k === s.kind)?.[1] || "Booking";
+  const booked = groupByDay(segments);
+  const dates = trip.depart_date ? Array.from({ length: Math.min(nights, 60) + 1 }, (_, i) => addDays(trip.depart_date!, i)) : [];
+  const packed = plan.pack?.filter((x) => x.on).length ?? 0;
+  const spent = plan.costs.reduce((n, c) => n + c.amount, 0);
+  const togo = trip.depart_date ? daysBetween(today, trip.depart_date) : null;
+
+  const saveDay = () => {
+    if (!dayForm?.t.trim()) return;
+    const item = { id: dayForm.id ?? uid(), d: dayForm.d, time: dayForm.time || null, t: dayForm.t.trim() };
+    save({ ...plan, days: [...plan.days.filter((x) => x.id !== item.id), item] }); setDayForm(null);
+  };
+
   return (
-    <div>
-      {/* Status strip */}
-      <div className="ios-list" style={{ margin: "0 0 12px", padding: 14, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ padding: "4px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 700,
-          background: state === "active" ? "var(--ios-green)" : state === "upcoming" ? "var(--ios-tint)" : "var(--ios-fill)",
-          color: state === "past" ? "var(--ios-label-2)" : "#fff" }}>
-          {state === "active" ? "Travelling now" : state === "upcoming" ? "Upcoming" : "Past"}
-        </span>
-        <span className="ios-footnote" style={{ color: "var(--ios-label-2)", flex: 1 }}>
-          {trip.depart_date ? `Departs ${whenLabel(trip.depart_date)}` : "No dates yet"}
-          {trip.travelers && trip.travelers > 1 ? ` · ${trip.travelers} travellers` : ""}
-        </span>
+    <>
+      <div className="page-pad" style={{ paddingTop: 0, paddingBottom: 0 }}>
+        <p className="muted">{[trip.destination, trip.depart_date ? `${shortDay(trip.depart_date)}${trip.return_date && trip.return_date !== trip.depart_date ? ` to ${shortDay(trip.return_date)}` : ""}` : "No dates yet", (trip.travelers ?? 0) > 1 ? `${trip.travelers} people` : ""].filter(Boolean).join(", ")}</p>
       </div>
+      <nav className="page-tabs" aria-label="Trip" style={{ "--section": "light-dark(#0B6E7C, #6FD0DD)" } as React.CSSProperties}>
+        {TABS.map((t) => <button key={t} type="button" aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{t}</button>)}
+      </nav>
+      <div className="page-pad stack stack--lg" style={{ "--section": "light-dark(#0B6E7C, #6FD0DD)" } as React.CSSProperties}>
+        {err && <p className="err" role="alert">{err}</p>}
 
-      {state !== "past" && tasks.length > 0 && (
-        <div className="stack" style={{ marginBottom: 22 }}>
-          <div className="hero hero--travel">
-            <div>
-              <p>{tasks.filter((t) => t.done).length} of {tasks.length} done</p>
-              <strong>{next ? next.title : "You’re ready"}</strong>
-              <p>{next ? dueLabel(next.due, today) : "Nothing left on the list."}</p>
-            </div>
-            {next && act(next, "btn2")}
-          </div>
-          {tickErr && <p className="err" role="alert">{tickErr}</p>}
-          <h2 className="sec-title">Checklist</h2>
-          <div className="ios-list" style={{ margin: 0 }}>
-            {tasks.map((t) => (
-              <div key={t.key} className="ios-cell">
-                <span className="ios-cell-body">
-                  <span className="ios-cell-title" style={t.done ? { color: "var(--ios-label-2)" } : undefined}>{t.title}</span>
-                  <span className="ios-cell-sub" style={!t.done && t.due < today ? { color: "var(--danger)" } : undefined}>{t.done ? "Done" : dueLabel(t.due, today)}</span>
-                </span>
-                {!(t.auto && t.done) && act(t, t.done ? "text-btn" : "btn2 btn2--sm")}
-              </div>
-            ))}
-          </div>
-          <div className="chip-row">
-            <button type="button" className="ios-chip" aria-pressed={!!ticked.not_flying} onClick={() => tick("not_flying", !ticked.not_flying)}>We’re driving</button>
-            <button type="button" className="ios-chip" aria-pressed={!!ticked.no_hotel} onClick={() => tick("no_hotel", !ticked.no_hotel)}>We don’t need a hotel</button>
-          </div>
-        </div>
-      )}
-      {!trip.depart_date && <p className="ios-subhead" style={{ margin: "0 0 14px" }}>Add dates to this trip and its checklist builds itself.</p>}
-
-      {/* Reminders */}
-      <div className="ios-group-header" style={{ padding: "4px 0 7px" }}>Reminders</div>
-      <div className="ios-list" style={{ margin: "0 0 14px", padding: 14 }}>
-        {pending.length === 0 && sent.length === 0 && (
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", lineHeight: 1.5 }}>
-            Add a flight and you&apos;ll get a check-in reminder for it. Reminders go out in one daily run, so each arrives on or shortly before the time shown.
-          </div>
-        )}
-        {pending.map((a) => (
-          <div key={a.id} className="ios-footnote" style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0", color: "var(--ios-label-2)" }}>
-            <span>{ALERT_LABEL[a.kind] ?? a.kind}</span>
-            <span style={{ color: "var(--ios-label-3)", flexShrink: 0 }}>{whenLabel(a.send_at)} · {time(a.send_at, localZone())}</span>
-          </div>
-        ))}
-        {sent.map((a) => (
-          <div key={a.id} className="ios-footnote" style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0", color: "var(--ios-label-3)" }}>
-            <span>{ALERT_LABEL[a.kind] ?? a.kind}</span>
-            <span style={{ flexShrink: 0 }}>sent</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Itinerary */}
-      <div className="ios-group-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 0 7px" }}>
-        <span>Itinerary</span>
-        <button type="button" onClick={() => setAdding((v) => (v ? null : "flight"))} className="text-btn">
-          {adding ? "Cancel" : "Add"}
-        </button>
-      </div>
-
-      {adding && <AddSegment key={adding} first={adding} night={gaps[0] ?? trip.depart_date} until={trip.return_date} tripId={trip.id} onDone={() => { setAdding(null); router.refresh(); }} />}
-
-      {days.length === 0 && !adding && (
-        <div className="ios-list" style={{ margin: 0, padding: 18 }}>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", lineHeight: 1.5 }}>
-            Nothing on this trip yet. Add a flight, hotel or booking — or import a confirmation email.
-          </div>
-        </div>
-      )}
-
-      {days.map(({ day, items }) => (
-        <div key={day} style={{ marginBottom: 14 }}>
-          <div className="ios-caption" style={{ color: "var(--ios-label-3)", fontWeight: 700, padding: "0 2px 6px" }}>{dayLabel(day)}</div>
-          {items.map((s) => (
-            <div key={(s as Segment).id} className="ios-list" style={{ margin: "0 0 8px", padding: 14 }}>
-              <div style={{ display: "flex", gap: 10 }}>
-                <span style={{ fontSize: 18, lineHeight: "22px" }}>{ICON[s.kind] ?? "📝"}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="ios-headline" style={{ color: "var(--ios-label)", fontSize: 15.5 }}>
-                    {s.title || [s.carrier, s.number].filter(Boolean).join(" ") || s.kind}
+        {tab === "Overview" && (
+          <>
+            {!trip.depart_date && <p>Add dates to this trip and its checklist builds itself.</p>}
+            {state === "active" && (
+              <section className="stack"><h2 className="sec-title">Today</h2>{dayList(today)}</section>
+            )}
+            {state !== "past" && tasks.length > 0 && (
+              <>
+                <div className="hero hero--travel">
+                  <div>
+                    <p>{togo !== null && togo > 0 ? `${togo} day${togo === 1 ? "" : "s"} to go. ` : ""}{tasks.filter((t) => t.done).length} of {tasks.length} done</p>
+                    <strong>{next ? next.title : "You’re ready"}</strong>
+                    <p>{next ? dueLabel(next.due, today) : "Nothing left on the list."}</p>
                   </div>
-                  <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginTop: 2 }}>
-                    {s.kind === "flight" && s.origin && s.destination ? `${s.origin} → ${s.destination} · ` : ""}
-                    {s.start_at ? time(s.start_at, startZone(s)) : "time TBD"}
-                    {s.end_at ? ` – ${time(s.end_at, endZone(s))}` : ""}
-                  </div>
-                  {(s.location || s.seat || s.terminal || s.confirmation_code) && (
-                    <div className="ios-caption" style={{ color: "var(--ios-label-3)", marginTop: 4 }}>
-                      {[s.location, s.terminal && `terminal ${s.terminal}`, s.seat && `seat ${s.seat}`, s.confirmation_code && `conf ${s.confirmation_code}`]
-                        .filter(Boolean).join(" · ")}
-                    </div>
-                  )}
+                  {next && act(next, "btn2")}
                 </div>
-                <button onClick={() => removeSegment((s as Segment).id)} disabled={busy} aria-label="Remove"
-                  style={{ background: "none", border: "none", color: "var(--ios-label-3)", fontSize: 18, cursor: "pointer", padding: "0 2px", flexShrink: 0 }}>×</button>
-              </div>
+                <section className="stack">
+                  <h2 className="sec-title">Checklist</h2>
+                  <div className="plain-card">
+                    {tasks.map((t) => (
+                      <div key={t.key} className="line">
+                        <span className="line-main"><b style={t.done ? { fontWeight: 500, color: "var(--ios-label-2)" } : undefined}>{t.title}</b><small style={!t.done && t.due < today ? { color: "var(--danger)" } : undefined}>{t.done ? "Done" : dueLabel(t.due, today)}</small></span>
+                        {!(t.auto && t.done) && act(t, t.done ? "text-btn" : "btn2 btn2--sm")}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="chip-row">
+                    <button type="button" className="ios-chip" aria-pressed={!!ticked.not_flying} onClick={() => tick("not_flying", !ticked.not_flying)}>We’re driving</button>
+                    <button type="button" className="ios-chip" aria-pressed={!!ticked.no_hotel} onClick={() => tick("no_hotel", !ticked.no_hotel)}>We don’t need a hotel</button>
+                  </div>
+                </section>
+              </>
+            )}
+            {alerts.length > 0 && (
+              <section className="stack">
+                <h2 className="sec-title">Reminders</h2>
+                <div className="plain-card">{alerts.map((a) => <div key={a.id} className="line"><span className="line-main"><b>{ALERT_LABEL[a.kind] ?? a.title}</b><small>{a.sent_at ? "Sent" : `${new Date(a.send_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${time(a.send_at, localZone())}`}</small></span></div>)}</div>
+              </section>
+            )}
+          </>
+        )}
+
+        {tab === "Days" && (dates.length === 0 ? <p>Add dates to this trip first.</p> : dates.map((d, i) => (
+          <section key={d} className="stack" style={{ gap: 8 }}>
+            <div className="row-between"><h2 className="sec-title">Day {i + 1}, {new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</h2>
+              <button type="button" className="text-btn" aria-label={`Add to day ${i + 1}`} onClick={() => setDayForm({ id: null, d, time: "", t: "" })}>Add</button></div>
+            {dayForm?.d === d && (
+              <form className="plain-card stack" style={{ padding: 16 }} onSubmit={(e) => { e.preventDefault(); saveDay(); }}>
+                <label className="field-lg field-lg--sm">What<input autoFocus value={dayForm.t} maxLength={120} onChange={(e) => setDayForm({ ...dayForm, t: e.target.value })} /></label>
+                <label className="field-lg field-lg--sm">Time (optional)<input type="time" value={dayForm.time} onChange={(e) => setDayForm({ ...dayForm, time: e.target.value })} /></label>
+                <div className="two-up"><button type="button" className="btn2" onClick={() => setDayForm(null)}>Cancel</button><button type="submit" className="btn2 btn2--primary" disabled={!dayForm.t.trim()}>Save</button></div>
+                {dayForm.id && <button type="button" className="text-btn text-btn--danger" onClick={() => { save({ ...plan, days: plan.days.filter((x) => x.id !== dayForm.id) }); setDayForm(null); }}>Remove</button>}
+              </form>
+            )}
+            {dayList(d)}
+          </section>
+        )))}
+
+        {tab === "Bookings" && (
+          <>
+            <div className="hero hero--travel"><div>
+              <p>{plan.budget ? `Left from ${usd(plan.budget)}` : "Spent so far"}</p>
+              <strong className="hero-num">{usd(plan.budget ? plan.budget - spent : spent)}</strong>
+              <p>{plan.budget ? (spent > plan.budget ? "You’re over your budget." : `${usd(spent)} spent so far`) : "Set a budget below to see what’s left."}</p>
+            </div></div>
+            {gaps.length > 0 && segments.some((s) => s.kind === "hotel") && <p className="err">No room yet for {gaps.map((d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })).join(", ")}.</p>}
+            <section className="stack">
+              <div className="row-between"><h2 className="sec-title">Bookings</h2><button type="button" className="text-btn" onClick={() => setAdding(adding ? null : "flight")}>{adding ? "Cancel" : "Add"}</button></div>
+              {adding && <AddSegment key={adding} first={adding} night={gaps[0] ?? trip.depart_date} until={trip.return_date} tripId={trip.id} onDone={() => { setAdding(null); router.refresh(); }} />}
+              {booked.length === 0 && !adding && <p className="muted">Add each booking once. It fills in your days and checklist.</p>}
+              {booked.map(({ day, items }) => (
+                <div key={day} className="stack" style={{ gap: 6 }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 600 }}>{dayLabel(day)}</h3>
+                  <div className="plain-card">
+                    {(items as Segment[]).map((s) => (
+                      <div key={s.id} className="line">
+                        <span className="line-main"><b>{name(s)}</b>
+                          <small>{[KINDS.find(([k]) => k === s.kind)?.[1], s.kind === "flight" && s.origin && s.destination ? `${s.origin} to ${s.destination}` : "", s.start_at ? `${time(s.start_at, startZone(s))}${s.end_at ? ` to ${time(s.end_at, endZone(s))}` : ""}` : "No time yet"].filter(Boolean).join(", ")}</small>
+                          {(s.location || s.seat || s.terminal || s.confirmation_code) && <small>{[s.location, s.terminal && `Terminal ${s.terminal}`, s.seat && `Seat ${s.seat}`, s.confirmation_code && `Confirmation ${s.confirmation_code}`].filter(Boolean).join(", ")}</small>}
+                        </span>
+                        <button type="button" className="text-btn" disabled={busy} aria-label={`Remove ${name(s)}`} onClick={() => removeSegment(s.id)}>Remove</button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </section>
+            <section className="stack">
+              <h2 className="sec-title">Budget</h2>
+              <form className="inline-form" onSubmit={(e) => { e.preventDefault(); save({ ...plan, budget: Number(budget) > 0 ? Number(budget) : null }); }}>
+                <label className="field-lg field-lg--sm">For the whole trip<input type="number" inputMode="decimal" min={0} value={budget} placeholder="0" onChange={(e) => setBudget(e.target.value)} /></label>
+                <button type="submit" className="btn2" disabled={(Number(budget) || null) === plan.budget}>Save</button>
+              </form>
+              {plan.costs.length > 0 && <div className="plain-card">{plan.costs.map((c) => <div key={c.id} className="line"><span className="line-main"><b>{c.t}</b></span><span className="ios-num">{usd(c.amount)}</span><button type="button" className="text-btn" aria-label={`Remove ${c.t}`} onClick={() => save({ ...plan, costs: plan.costs.filter((x) => x.id !== c.id) })}>Remove</button></div>)}</div>}
+              <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!cost.t.trim() || !(Number(cost.amount) > 0)) return; save({ ...plan, costs: [...plan.costs, { id: uid(), t: cost.t.trim(), amount: Number(cost.amount) }] }); setCost({ t: "", amount: "" }); }}>
+                <div className="two-up">
+                  <label className="field-lg field-lg--sm">Paid for<input value={cost.t} maxLength={80} placeholder="Flights" onChange={(e) => setCost({ ...cost, t: e.target.value })} /></label>
+                  <label className="field-lg field-lg--sm">Amount<input type="number" inputMode="decimal" min={0} step="0.01" placeholder="0" value={cost.amount} onChange={(e) => setCost({ ...cost, amount: e.target.value })} /></label>
+                </div>
+                <button type="submit" className="btn2" disabled={!cost.t.trim() || !(Number(cost.amount) > 0)}>Add to spending</button>
+              </form>
+            </section>
+          </>
+        )}
+
+        {tab === "Packing" && (plan.pack === null ? (
+          <div className="stack">
+            <p>Start from a list made for {nights ? `${nights} night${nights === 1 ? "" : "s"}` : "this trip"}, then change anything.</p>
+            <button type="button" className="btn2 btn2--primary" onClick={() => save({ ...plan, pack: suggestPacking(nights, segments, !!ticked.not_flying) })}>Make my packing list</button>
+            <button type="button" className="btn2" onClick={() => save({ ...plan, pack: [] })}>Start with an empty list</button>
+          </div>
+        ) : (
+          <>
+            <div className="stack" style={{ gap: 8 }}>
+              <p><b>{packed} of {plan.pack.length} packed</b></p>
+              {plan.pack.length > 0 && <div className="meter"><i style={{ width: `${(packed / plan.pack.length) * 100}%` }} /></div>}
             </div>
-          ))}
-        </div>
-      ))}
-    </div>
+            <form className="inline-form" onSubmit={(e) => { e.preventDefault(); if (!packing.trim()) return; save({ ...plan, pack: [...plan.pack!, { id: uid(), t: packing.trim(), w: "Added by you", on: false }] }); setPacking(""); }}>
+              <label className="field-lg field-lg--sm">Add something<input value={packing} maxLength={80} onChange={(e) => setPacking(e.target.value)} /></label>
+              <button type="submit" className="btn2" disabled={!packing.trim()}>Add</button>
+            </form>
+            {[...new Set(plan.pack.map((x) => x.w))].map((w) => (
+              <section key={w} className="stack" style={{ gap: 8 }}>
+                <h2 className="sec-title">{w}</h2>
+                <div className="plain-card">
+                  {plan.pack!.filter((x) => x.w === w).map((x) => (
+                    <div key={x.id} className="line">
+                      <label className="check-row" style={{ flex: 1, minWidth: 0, color: x.on ? "var(--ios-label-2)" : undefined }}><input type="checkbox" checked={x.on} onChange={(e) => save({ ...plan, pack: plan.pack!.map((y) => (y.id === x.id ? { ...y, on: e.target.checked } : y)) })} />{x.t}</label>
+                      <button type="button" className="text-btn" aria-label={`Remove ${x.t}`} onClick={() => save({ ...plan, pack: plan.pack!.filter((y) => y.id !== x.id) })}>Remove</button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </>
+        ))}
+      </div>
+    </>
   );
+
+  function dayList(d: string) {
+    const mine = plan.days.filter((x) => x.d === d).map((x) => ({ key: x.id, sort: x.time ?? "99", label: x.time ? clock(x.time) : "Any time", t: x.t, onEdit: () => { setTab("Days"); setDayForm({ id: x.id, d, time: x.time ?? "", t: x.t }); } }));
+    const theirs = ((booked.find((b) => b.day === d)?.items ?? []) as Segment[]).map((s) => ({ key: s.id, sort: s.start_at ? new Date(s.start_at).toLocaleTimeString("en-GB", { timeZone: startZone(s) ?? undefined, hour: "2-digit", minute: "2-digit" }) : "99", label: s.start_at ? time(s.start_at, startZone(s)).replace(/ [A-Z+\-0-9:]+$/, (z) => (/[AP]M/.test(z) ? z : "")) : "Any time", t: name(s), onEdit: null }));
+    const all = [...mine, ...theirs].sort((a, b) => a.sort.localeCompare(b.sort));
+    if (!all.length) return <p className="muted">Nothing planned.</p>;
+    return (
+      <div className="plain-card">{all.map((x) => x.onEdit
+        ? <button key={x.key} type="button" className="line" onClick={x.onEdit}><span className="day-time" style={{ width: 82, flex: "none" }}>{x.label}</span><span className="line-main"><b>{x.t}</b></span></button>
+        : <div key={x.key} className="line"><span className="day-time" style={{ width: 82, flex: "none" }}>{x.label}</span><span className="line-main"><b>{x.t}</b><small>Booked</small></span></div>)}</div>
+    );
+  }
 }
 
 function AddSegment({ tripId, first, night, until, onDone }: { tripId: string; first: TripSegment["kind"]; night: string | null; until: string | null; onDone: () => void }) {
@@ -222,40 +310,20 @@ function AddSegment({ tripId, first, night, until, onDone }: { tripId: string; f
   }
 
   const row = (label: string, value: string, set: (v: string) => void, type = "text", placeholder?: string) => (
-    <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 40 }}>
-      <span className="ios-subhead" style={{ color: "var(--ios-label)" }}>{label}</span>
-      <input value={value} onChange={(e) => set(e.target.value)} type={type} placeholder={placeholder}
-        style={{ flex: 1, maxWidth: 220, textAlign: "right", background: "transparent", border: "none", color: "var(--ios-label)", fontSize: 16, outline: "none" }} />
-    </label>
+    <label className="field-lg field-lg--sm">{label}<input value={value} onChange={(e) => set(e.target.value)} type={type} placeholder={placeholder} /></label>
   );
 
   return (
-    <div id="add-booking" className="ios-list" style={{ margin: "0 0 12px", padding: 14 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
-        {(["flight", "hotel", "car", "rail", "activity"] as const).map((k) => (
-          <button key={k} onClick={() => setKind(k)}
-            style={{ padding: "6px 11px", borderRadius: 999, fontSize: 13.5, fontWeight: 600, cursor: "pointer",
-              border: `1px solid ${kind === k ? "transparent" : "var(--ios-separator)"}`,
-              background: kind === k ? "var(--ios-tint)" : "transparent", color: kind === k ? "var(--ios-on-tint)" : "var(--ios-label)" }}>
-            {ICON[k]} {k}
-          </button>
-        ))}
-      </div>
-      {row(kind === "flight" ? "Flight" : "Name", title, setTitle, "text", kind === "flight" ? "DL 30" : "Hotel Ganivet")}
+    <div id="add-booking" className="plain-card stack" style={{ padding: 16 }}>
+      <div className="chip-row">{KINDS.map(([k, label]) => <button key={k} type="button" className="ios-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}</div>
+      {row(kind === "flight" ? "Flight number" : "Name", title, setTitle, "text", kind === "flight" ? "DL 30" : undefined)}
+      {kind === "flight" && <div className="two-up">{row("From", origin, setOrigin, "text", "IND")}{row("To", destination, setDestination, "text", "MCO")}</div>}
       {row(kind === "hotel" ? "Check in" : kind === "flight" ? "Leaves" : "Starts", start, setStart, "datetime-local")}
       {row(kind === "hotel" ? "Check out" : kind === "flight" ? "Lands" : "Ends", end, setEnd, "datetime-local")}
-      {kind === "flight" && row("From", origin, setOrigin, "text", "ATL")}
-      {kind === "flight" && row("To", destination, setDestination, "text", "MAD")}
-      {row("Confirmation", code, setCode)}
-      {err && <div className="ios-footnote" style={{ color: "var(--ios-red, #FF3B30)", marginTop: 8 }}>{err}</div>}
-      <button onClick={save} disabled={busy} className="ios-btn ios-btn--primary" style={{ marginTop: 12 }}>
-        {busy ? "Adding…" : "Add to itinerary"}
-      </button>
-      {kind === "flight" && (
-        <div className="ios-caption" style={{ color: "var(--ios-label-3)", marginTop: 8, textAlign: "center" }}>
-          Times are read in the departure airport&apos;s local zone when we know it, otherwise yours. Check-in and departure reminders arrive in the daily run.
-        </div>
-      )}
+      {row("Confirmation number (optional)", code, setCode)}
+      {err && <p className="err" role="alert">{err}</p>}
+      <button type="button" onClick={save} disabled={busy} className="btn2 btn2--primary">{busy ? "Adding…" : "Add booking"}</button>
+      {kind === "flight" && <p className="ios-footnote muted">Use the times on your ticket. You’ll get a reminder to check in.</p>}
     </div>
   );
 }

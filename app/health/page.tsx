@@ -146,7 +146,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     db.from("meals")
       .select("calories_est")
       .eq("user_id", userId)
-      .eq("date", new Date().toLocaleDateString("sv")),
+      .eq("date", new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now)),
     // Recent workouts (last 7 days) — device-synced
     db.from("apple_health_workouts")
       .select("id, timestamp, workout_type, duration_sec, distance_m, calories")

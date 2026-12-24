@@ -397,8 +397,7 @@ export default function GradesTab({ courseId, colorTag }: GradesTabProps) {
             </div>
             <div className="ios-caption" style={{
               color: "var(--ios-label-3)",
-              marginTop: 2,
-              textTransform: "uppercase",
+              marginTop: 2, 
               letterSpacing: "0.08em",
             }}>
               Overall
@@ -490,8 +489,7 @@ export default function GradesTab({ courseId, colorTag }: GradesTabProps) {
                       padding: "10px 10px",
                       textAlign: col === "" ? "center" : col === "Weight %" || col === "Points Earned" || col === "Points Possible" || col === "Contribution" ? "right" : "left",
                       fontWeight: 700,
-                      letterSpacing: "0.06em",
-                      textTransform: "uppercase",
+                      letterSpacing: "0.06em", 
                       color: "var(--ios-label-2)",
                       whiteSpace: "nowrap",
                     }}
@@ -609,8 +607,7 @@ export default function GradesTab({ courseId, colorTag }: GradesTabProps) {
                 }}>
                   <td className="ios-caption" style={{
                     padding: "10px 10px",
-                    fontWeight: 700,
-                    textTransform: "uppercase",
+                    fontWeight: 700, 
                     letterSpacing: "0.06em",
                     color: "var(--ios-label-2)",
                   }}>
@@ -686,8 +683,7 @@ export default function GradesTab({ courseId, colorTag }: GradesTabProps) {
             <div className="ios-caption" style={{
               padding: "8px 14px",
               fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
+              letterSpacing: "0.08em", 
               color: "var(--ios-label-3)",
               borderBottom: "var(--ios-hair) solid var(--ios-separator)",
             }}>

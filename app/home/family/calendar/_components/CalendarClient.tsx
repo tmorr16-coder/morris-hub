@@ -132,9 +132,9 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
       {view === "month" ? (
         <>
           {/* ── Month grid ── */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 1, background: "var(--ios-separator)", borderRadius: "var(--ios-radius-card)", overflow: "hidden" }}>
+          <div className="cal-month" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 1, background: "var(--ios-separator)", borderRadius: "var(--ios-radius-card)", overflow: "hidden" }}>
             {WEEKDAY_LABELS.map((wd) => (
-              <div key={wd} className="ios-caption" style={{ background: "var(--ios-bg)", padding: "6px 8px", fontWeight: 600, letterSpacing: "0.03em", textTransform: "uppercase", color: "var(--ios-label-2)" }}>
+              <div key={wd} className="ios-caption" style={{ background: "var(--ios-bg)", padding: "6px 4px", textAlign: "center", fontWeight: 600, color: "var(--ios-label-2)" }}>
                 {wd}
               </div>
             ))}
@@ -148,6 +148,8 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
                 <button
                   key={d}
                   onClick={() => setSelectedDate(d)}
+                  aria-pressed={isSelected}
+                  aria-label={`${dayLabel(d)}, ${dayEvents.length === 0 ? "nothing planned" : `${dayEvents.length} planned`}`}
                   style={{
                     background: isSelected ? "var(--ios-fill)" : "var(--ios-cell)",
                     textAlign: "left",
@@ -164,16 +166,16 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
                   }}>
                     {dayNum}
                   </span>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <div className="cal-items">
                     {dayEvents.slice(0, 3).map((e) => (
                       <div key={e.id} className="ios-caption" style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--ios-label-2)", overflow: "hidden" }}>
                         <span style={{ width: 5, height: 5, borderRadius: "50%", background: MODULE_DOT[e.category] ?? MODULE_DOT[e.module] ?? "var(--ios-label-3)", flexShrink: 0 }} />
-                        <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.title}</span>
+                        <span className="cal-title" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.title}</span>
                       </div>
                     ))}
                     {dayEvents.length > 3 && (
-                      <span className="ios-caption" style={{ color: "var(--ios-label-3)" }}>
-                        +{dayEvents.length - 3} more
+                      <span className="ios-caption" style={{ color: "var(--ios-label-2)" }}>
+                        +{dayEvents.length - 3}<span className="cal-title"> more</span>
                       </span>
                     )}
                   </div>
@@ -190,18 +192,18 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
       ) : (
         <>
           {/* ── Week grid ── */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 10 }}>
+          <div className="cal-week">
             {days.map((d) => {
               const isToday = d === todayStr;
               const dayEvents = eventsByDate.get(d) ?? [];
               return (
-                <div key={d} style={{ background: "var(--ios-cell)", boxShadow: isToday ? "inset 0 0 0 1.5px var(--ios-tint)" : undefined, borderRadius: "var(--ios-radius-card)", padding: "8px 10px", minHeight: 160 }}>
+                <div key={d} style={{ background: "var(--ios-cell)", boxShadow: isToday ? "inset 0 0 0 1.5px var(--ios-tint)" : undefined, borderRadius: "var(--ios-radius-card)", padding: "8px 10px" }} className="cal-day">
                   <div className="ios-caption ios-num" style={{ fontWeight: 700, color: isToday ? "var(--ios-tint)" : "var(--ios-label-2)", marginBottom: 6 }}>
                     {new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", day: "numeric" })}
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                     {dayEvents.length === 0 && (
-                      <span className="ios-caption" style={{ color: "var(--ios-label-3)" }}>—</span>
+                      <span className="ios-caption" style={{ color: "var(--ios-label-2)" }}>Nothing planned</span>
                     )}
                     {dayEvents.map((e) => {
                       const dotColor = MODULE_DOT[e.category] ?? MODULE_DOT[e.module] ?? "var(--ios-label-2)";
@@ -210,7 +212,7 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
                         <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
                             <span style={{ width: 5, height: 5, borderRadius: "50%", background: dotColor, flexShrink: 0 }} />
-                            <span className="ios-caption ios-num" style={{ color: "var(--ios-label-3)" }}>{e.timeLabel}</span>
+                            <span className="ios-caption ios-num" style={{ color: "var(--ios-label-2)" }}>{e.timeLabel}</span>
                           </div>
                           <span className="ios-caption" style={{ color: "var(--ios-label)", lineHeight: 1.3 }}>{e.title}</span>
                           {badge && <span style={chip(badge, dotColor)}>{badge}</span>}
@@ -249,7 +251,7 @@ function DayDetail({ date, events }: { date: string; events: CalendarEvent[] }) 
                 <span className="ios-cell-lead ios-caption ios-num" style={{ color: "var(--ios-label-2)", minWidth: 64, justifyContent: "flex-start" }}>{e.timeLabel}</span>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: dotColor, flexShrink: 0 }} />
                 <span className="ios-cell-body"><span className="ios-cell-title ios-subhead">{e.title}</span></span>
-                {badge && <span className="ios-caption" style={{ fontWeight: 600, letterSpacing: "0.03em", textTransform: "uppercase", color: dotColor, flexShrink: 0 }}>{badge}</span>}
+                {badge && <span className="ios-caption" style={{ fontWeight: 600, color: "var(--ios-label-2)", flexShrink: 0 }}>{badge}</span>}
               </>
             );
             return e.href ? (

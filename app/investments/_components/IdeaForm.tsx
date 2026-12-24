@@ -64,8 +64,7 @@ export default function IdeaForm({ onClose, categories }: IdeaFormProps) {
     display: "block",
     fontSize: 13,
     fontWeight: 600,
-    color: "var(--ios-label-2)",
-    textTransform: "uppercase",
+    color: "var(--ios-label-2)", 
     letterSpacing: "0.02em",
     marginBottom: 6,
   };

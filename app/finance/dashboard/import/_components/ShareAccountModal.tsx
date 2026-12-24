@@ -35,8 +35,7 @@ const avatarStyle: React.CSSProperties = {
 };
 
 const sectionLabel: React.CSSProperties = {
-  fontSize: 13, fontWeight: 600, letterSpacing: "0.04em",
-  textTransform: "uppercase", color: "var(--ios-label-2)", padding: "0 0 10px",
+  fontSize: 13, fontWeight: 600, letterSpacing: "0.04em", color: "var(--ios-label-2)", padding: "0 0 10px",
 };
 
 export default function ShareAccountModal({ accountId, accountName, onClose }: ShareAccountModalProps) {

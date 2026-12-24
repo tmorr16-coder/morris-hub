@@ -28,10 +28,8 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="ios-scroll">
-      <LargeTitle title={trip.name} subtitle={trip.destination ?? "Itinerary"} />
-      <div style={{ padding: "0 16px" }}>
+      <LargeTitle title={trip.name} />
         <TripDetailClient trip={trip} segments={segments ?? []} alerts={alerts ?? []} today={new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date())} />
-      </div>
       <div style={{ height: 24 }} />
     </div>
   );

@@ -65,7 +65,7 @@ export default function TaxClient({ snapshot }: { snapshot: TaxSnapshot }) {
     <div>
       {/* Hero — effective / marginal rate */}
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
-        <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+        <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
           Estimated income tax · this year
         </div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 14, marginTop: 4, flexWrap: "wrap" }}>
@@ -81,7 +81,7 @@ export default function TaxClient({ snapshot }: { snapshot: TaxSnapshot }) {
 
       {/* Tax-location mix */}
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
-        <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 10 }}>
+        <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  marginBottom: 10 }}>
           Tax diversification
         </div>
         <div style={{ display: "flex", height: 14, borderRadius: 7, overflow: "hidden", background: "var(--ios-fill)" }}>
@@ -108,7 +108,7 @@ export default function TaxClient({ snapshot }: { snapshot: TaxSnapshot }) {
       {/* Deductions — standard vs itemized */}
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
             Deductions
           </div>
           <div className="ios-subhead" style={{ color: snapshot.deduction.usingItemized ? "var(--ios-green)" : "var(--ios-label-2)", fontWeight: 600 }}>

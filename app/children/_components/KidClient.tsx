@@ -524,7 +524,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
                 the family opens this on. */}
             {hasCloud && (
               <div>
-                <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ios-label-3)", margin: "10px 0 4px" }}>MAI voices</div>
+                <div style={{ fontSize: 12, fontWeight: 700,  color: "var(--ios-label-3)", margin: "10px 0 4px" }}>MAI voices</div>
                 {cloudTrouble && (
                   <div role="status" style={{ fontSize: 14, lineHeight: "19px", color: "var(--ios-orange, #ff9500)", background: "var(--ios-fill)", borderRadius: 10, padding: "8px 10px", margin: "4px 0 8px" }}>
                     {cloudTrouble}
@@ -547,7 +547,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
                     </div>
                   );
                 })}
-                <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ios-label-3)", margin: "14px 0 4px" }}>On this device</div>
+                <div style={{ fontSize: 12, fontWeight: 700,  color: "var(--ios-label-3)", margin: "14px 0 4px" }}>On this device</div>
               </div>
             )}
 
@@ -557,7 +557,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
               if (list.length === 0) return null;
               return (
                 <div key={group}>
-                  <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ios-label-3)", margin: "10px 0 4px" }}>{group === "en-US" ? "US English" : "Other English"}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700,  color: "var(--ios-label-3)", margin: "10px 0 4px" }}>{group === "en-US" ? "US English" : "Other English"}</div>
                   {list.map((v) => {
                     const q = /\bpremium\b/i.test(v.name) ? "Premium" : /\benhanced\b/i.test(v.name) ? "Enhanced" : CLASSIC.test(v.name) ? "Classic" : null;
                     return (

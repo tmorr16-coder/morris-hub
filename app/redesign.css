@@ -80,8 +80,8 @@
 [data-ui="ios"] .inline-form .btn2 { min-height: 48px; }
 [data-ui="ios"] .inline-form .field-lg + .btn2 { min-height: 56px; }
 [data-ui="ios"] .page-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 10px var(--ios-gutter) 0; border-bottom: 1px solid var(--pf-rule-2); }
-[data-ui="ios"] .page-tabs a { display: grid; place-items: center; min-height: 44px; font-size: 16px; color: var(--ios-label-2); }
-[data-ui="ios"] .page-tabs a[aria-current="page"] { color: var(--ios-label); font-weight: 600; box-shadow: inset 0 -3px 0 var(--section, var(--ios-tint)); }
+[data-ui="ios"] .page-tabs a, [data-ui="ios"] .page-tabs button { display: grid; place-items: center; min-height: 44px; font-size: 16px; color: var(--ios-label-2); }
+[data-ui="ios"] .page-tabs a[aria-current="page"], [data-ui="ios"] .page-tabs button[aria-current="page"] { color: var(--ios-label); font-weight: 600; box-shadow: inset 0 -3px 0 var(--section, var(--ios-tint)); }
 [data-ui="ios"] .num-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; }
 [data-ui="ios"] .num-grid button { min-height: 46px; border-radius: 12px; border: 1px solid var(--pf-rule-2); background: var(--ios-bg-elevated); font-size: 16px; font-weight: 500; }
 [data-ui="ios"] .tile { display: flex; flex-direction: column; gap: 2px; min-height: 66px; padding: 12px 14px; border-radius: 16px; font-size: 14px; line-height: 18px; }
@@ -178,3 +178,13 @@ body:not([data-back="true"]) [data-ui="ios"] .ios-title-block { padding-top: 20p
 [data-ui="ios"] .check-row input, [data-ui="ios"] .line input[type="checkbox"] { flex: none; width: 24px; height: 24px; accent-color: var(--section, var(--ios-tint)); }
 [data-ui="ios"] .field-lg--sm select, [data-ui="ios"] .field-lg--sm textarea { font-size: 16px; }
 [data-ui="ios"] .page-tabs--5 { grid-auto-columns: auto; justify-content: space-between; } [data-ui="ios"] .page-tabs--5 a { font-size: 15px; padding: 0 4px; }
+[data-ui="ios"] .tick { flex: none; width: 44px; height: 44px; margin-left: -9px; display: grid; place-items: center; }
+[data-ui="ios"] .tick i { width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--ios-label-3); } [data-ui="ios"] .tick:active i, [data-ui="ios"] .tick:hover i { border-color: var(--ios-tint); background: color-mix(in srgb, var(--ios-tint) 20%, transparent); }
+/* Family calendar: titles where there's room, dots on a phone; the week reads top to bottom on one. */
+[data-ui="ios"] .cal-items { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+[data-ui="ios"] .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; } [data-ui="ios"] .cal-day { min-height: 160px; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  [data-ui="ios"] .cal-month button { align-items: center; min-height: 58px !important; } [data-ui="ios"] .cal-items { flex-direction: row; } [data-ui="ios"] .cal-month .cal-title { display: none; }
+  [data-ui="ios"] .cal-week { grid-template-columns: minmax(0, 1fr); } [data-ui="ios"] .cal-day { min-height: 0; } [data-ui="ios"] .cal-day .ios-caption { font-size: 15px; line-height: 20px; }
+}
+[data-ui="ios"] .rows > div + div { border-top: 1px solid var(--ios-separator); }

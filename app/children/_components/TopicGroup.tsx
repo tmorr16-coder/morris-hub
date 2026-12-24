@@ -64,7 +64,7 @@ export function TopicGroup({
         <span
           className="ios-caption"
           style={{
-            flex: 1, minWidth: 0, color: "var(--ios-label-2)", textTransform: "uppercase",
+            flex: 1, minWidth: 0, color: "var(--ios-label-2)", 
             letterSpacing: "0.06em", fontWeight: 700,
             overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
           }}

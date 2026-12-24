@@ -62,7 +62,7 @@ function fmtLarge(n: number): string {
 // ── Styles (iOS) ────────────────────────────────────────────────────────────
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", textTransform: "uppercase",
+  fontSize: 13, fontWeight: 400, letterSpacing: "0.02em", 
   color: "var(--ios-label-2)", display: "block", marginBottom: 6,
 };
 const inputStyle: React.CSSProperties = {
@@ -76,7 +76,7 @@ const selectStyle: React.CSSProperties = { ...inputStyle };
 function Pill({ children, color }: { children: React.ReactNode; color: string }) {
   return (
     <span style={{
-      fontSize: 11, fontWeight: 600, letterSpacing: "0.03em", textTransform: "uppercase",
+      fontSize: 11, fontWeight: 600, letterSpacing: "0.03em", 
       color, background: "var(--ios-fill)", padding: "2px 7px", borderRadius: 6,
     }}>
       {children}
@@ -340,7 +340,7 @@ export default function AccountsTab({
       {/* Summary hero */}
       <div className="ios-list" style={{ margin: "0 0 8px", padding: 18, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
         <div style={{ minWidth: 0 }}>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Total portfolio</div>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>Total portfolio</div>
           <div className="ios-num" style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.01em", marginTop: 2 }}>{fmtLarge(totalPortfolio)}</div>
           {accounts.length > 0 && (
             <div className="ios-subhead ios-num" style={{ marginTop: 2, color: "var(--ios-green)" }}>

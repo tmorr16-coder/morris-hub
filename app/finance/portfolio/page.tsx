@@ -178,7 +178,7 @@ export default async function PortfolioPage() {
       {allocItems.length > 0 && (
         <>
           <div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
-            <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
               Total invested
             </div>
             <div className="ios-num" style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.01em", marginTop: 2 }}>

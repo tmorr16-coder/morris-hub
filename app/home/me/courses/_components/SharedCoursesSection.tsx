@@ -28,9 +28,9 @@ export default function SharedCoursesSection({
   return (
     <section>
       <div style={{ padding: "0 4px 6px" }}>
-        <h2 className="ios-title-3" style={{ margin: "0 0 2px" }}>Shared with Me</h2>
+        <h2 className="sec-title">Shared with you</h2>
         <p className="ios-footnote" style={{ color: "var(--ios-label-2)", margin: 0 }}>
-          Read-only access to courses shared by family members
+          You can look but not change them
         </p>
       </div>
 
@@ -50,7 +50,7 @@ export default function SharedCoursesSection({
               subtitle={
                 <>
                   Shared by {s.ownerName}
-                  {c.instructor && ` · ${c.instructor}`}
+                  {c.instructor && `, ${c.instructor}`}
                 </>
               }
               trailing={
