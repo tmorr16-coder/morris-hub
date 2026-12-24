@@ -24,7 +24,6 @@ export default async function HealthAdvisorPage() {
   return (
     <IOSScreen>
       <LargeTitle
-        brand
         title="Advisor"
         subtitle="Your last 30 days, and what to do about them"
       />

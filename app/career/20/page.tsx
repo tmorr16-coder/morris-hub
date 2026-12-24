@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { LargeTitle } from "@/components/ios";
+import { CareerTabs } from "../_components/CareerTabs";
 import RelationshipsPageClient from "./_components/RelationshipsPageClient";
 
 const RELATIONSHIP_TYPES = ["mentor", "coach", "peer", "sponsor", "community"];
@@ -76,10 +77,8 @@ export default async function TwentyPercentPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle
-        title="20% · Relationships"
-        subtitle="Mentors, peers, coaches & sponsors who develop you"
-      />
+      <LargeTitle title="Career" />
+      <CareerTabs current="People" />
 
       {/* Stats */}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", padding: "8px 16px 20px" }}>

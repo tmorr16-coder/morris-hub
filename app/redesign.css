@@ -1,0 +1,176 @@
+/* The 2027 redesign.
+
+   Loaded last, over app/ios.css and app/platform.css. Those two own the palette
+   and the structure and are unchanged. This file does two things: it makes the
+   shared type readable (labels were 10px capitals in a monospace face), and it
+   adds the few pieces the new screens share. Removing the import in
+   app/layout.tsx restores the previous look. */
+
+/* ── Type: the app's own face, sizes people can read ─────────────────────── */
+[data-ui="ios"] { --ios-font: var(--font-geist), -apple-system, BlinkMacSystemFont, system-ui, sans-serif; --ios-radius-card: 16px; }
+.pf [data-ui="ios"]:not([data-theme]) .ios-title-sub {
+  font-family: inherit; font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ios-label-2);
+}
+.pf [data-ui="ios"]:not([data-theme]) .ios-group-header {
+  font-family: inherit; font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; text-transform: none; color: var(--ios-label);
+}
+.pf [data-ui="ios"]:not([data-theme]) .ios-tile-label { font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.pf [data-ui="ios"]:not([data-theme]) .ios-chip { font-family: inherit; font-size: 15px; letter-spacing: 0; min-height: 44px; padding: 0 14px; color: var(--ios-label); }
+.pf [data-ui="ios"]:not([data-theme]) .ios-chip--sm { font-size: 14px; min-height: 40px; }
+.pf [data-ui="ios"]:not([data-theme]) .ios-chip[aria-pressed="true"],
+.pf [data-ui="ios"]:not([data-theme]) .ios-chip.is-selected { color: var(--ios-on-tint); border-color: transparent; }
+[data-ui="ios"] .ios-cell-title { font-size: 16px; }
+[data-ui="ios"] .ios-cell-sub { font-size: 14px; line-height: 19px; }
+[data-ui="ios"] .ios-tile-sub { font-size: 14px; }
+[data-ui="ios"] .ios-caption { font-size: 13px; }
+[data-ui="ios"] .ios-sev { font-size: 13px; letter-spacing: 0; text-transform: none; }
+[data-ui="ios"] .ios-segmented button { min-height: 40px; font-size: 15px; }
+
+/* ── Surfaces: solid cards on the ground, one hairline ───────────────────── */
+.pf [data-ui="ios"]:not([data-theme]) .ios-list { background: var(--ios-bg-elevated); border-radius: 16px; }
+/* A group is a heading and its card. It was drawn as a card around a card. */
+.pf [data-ui="ios"]:not([data-theme]) .ios-group { background: none; border: 0; border-radius: 0; }
+
+/* ── Bottom bar ──────────────────────────────────────────────────────────── */
+.ios-tabbar { height: calc(62px + env(safe-area-inset-bottom, 0px)); background: var(--ios-bg-elevated); }
+.ios-tab { font-size: 13px; }
+.ios-tab svg { width: 23px; height: 23px; }
+.ios-tab[aria-current="page"] { font-weight: 600; }
+[data-ui="ios"] .ios-tab--quick > span {
+  display: grid; place-items: center; min-width: 66px; min-height: 44px; padding: 0 12px; border-radius: 22px;
+  background: var(--ios-tint); color: var(--ios-on-tint); font-size: 15px; font-weight: 600;
+}
+.active-workout-bar { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+
+/* ── Shared pieces ───────────────────────────────────────────────────────── */
+[data-ui="ios"] .page-pad { padding: 14px var(--ios-gutter) 28px; max-width: 680px; margin: 0 auto; width: 100%; }
+[data-ui="ios"] .stack { display: flex; flex-direction: column; gap: 14px; }
+[data-ui="ios"] .stack--lg { gap: 24px; }
+[data-ui="ios"] .sec-title { font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; }
+[data-ui="ios"] .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+[data-ui="ios"] .two-up { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+[data-ui="ios"] .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-ui="ios"] .chip-scroll { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(var(--ios-gutter) * -1); padding: 2px var(--ios-gutter); scrollbar-width: none; }
+[data-ui="ios"] .chip-scroll > * { flex: none; }
+[data-ui="ios"] .btn2 {
+  display: inline-flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 0 16px; border-radius: 14px;
+  font-size: 16px; font-weight: 600; background: color-mix(in srgb, var(--ios-tint) 13%, transparent); color: var(--ios-tint);
+}
+[data-ui="ios"] .btn2--primary { background: var(--ios-tint); color: var(--ios-on-tint); }
+[data-ui="ios"] .btn2--danger { background: var(--danger); color: light-dark(#fff, #0B1114); }
+[data-ui="ios"] .btn2--sm { min-height: 44px; padding: 0 14px; font-size: 15px; flex: none; }
+[data-ui="ios"] .btn2:disabled { opacity: 0.5; cursor: default; }
+[data-ui="ios"] .text-btn { min-height: 44px; font-size: 16px; font-weight: 500; color: var(--ios-tint); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+[data-ui="ios"] .text-btn--start { justify-content: flex-start; align-self: flex-start; }
+/* The status red is too light to carry small text on paper. */
+[data-ui="ios"] { --danger: light-dark(#A33A12, #FF9A80); }
+[data-ui="ios"] .text-btn--danger { color: var(--danger); }
+[data-ui="ios"] .err { color: var(--danger); font-size: 15px; line-height: 21px; }
+[data-ui="ios"] .field, [data-ui="ios"] .field-lg input, [data-ui="ios"] .field-lg textarea, [data-ui="ios"] .field-lg select {
+  width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; font-size: 16px; font-weight: 400;
+  border: 1px solid var(--pf-rule-2); background: var(--ios-bg-elevated); color: var(--ios-label);
+}
+[data-ui="ios"] .field--big { min-height: 56px; font-size: 18px; }
+[data-ui="ios"] .field-lg { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 19px; font-weight: 600; }
+[data-ui="ios"] .field-lg input { min-height: 56px; font-size: 18px; border: 2px solid var(--section, var(--ios-tint)); }
+[data-ui="ios"] .field-lg--sm { font-size: 16px; }
+[data-ui="ios"] .field-lg--sm input { min-height: 48px; font-size: 16px; border: 1px solid var(--pf-rule-2); }
+[data-ui="ios"] .field-lg textarea { padding: 12px 14px; line-height: 1.55; resize: vertical; }
+[data-ui="ios"] .inline-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+[data-ui="ios"] .inline-form .btn2 { min-height: 48px; }
+[data-ui="ios"] .inline-form .field-lg + .btn2 { min-height: 56px; }
+[data-ui="ios"] .page-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 10px var(--ios-gutter) 0; border-bottom: 1px solid var(--pf-rule-2); }
+[data-ui="ios"] .page-tabs a { display: grid; place-items: center; min-height: 44px; font-size: 16px; color: var(--ios-label-2); }
+[data-ui="ios"] .page-tabs a[aria-current="page"] { color: var(--ios-label); font-weight: 600; box-shadow: inset 0 -3px 0 var(--section, var(--ios-tint)); }
+[data-ui="ios"] .num-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; }
+[data-ui="ios"] .num-grid button { min-height: 46px; border-radius: 12px; border: 1px solid var(--pf-rule-2); background: var(--ios-bg-elevated); font-size: 16px; font-weight: 500; }
+[data-ui="ios"] .tile { display: flex; flex-direction: column; gap: 2px; min-height: 66px; padding: 12px 14px; border-radius: 16px; font-size: 14px; line-height: 18px; }
+[data-ui="ios"] .tile b { font-size: 16px; line-height: 21px; font-weight: 600; }
+[data-ui="ios"] .tile--news { background: light-dark(#FBE6D8, #3A2114); color: light-dark(#4A2208, #FFD9C2); }
+[data-ui="ios"] .tile--panel { background: light-dark(#DCECEE, #10353B); color: light-dark(#0B3F48, #C5EEF4); }
+[data-ui="ios"] .tile--bible { background: light-dark(#E4E6FF, #23285A); color: light-dark(#232A6B, #D9DDFF); }
+[data-ui="ios"] .hero { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 20px; background: var(--hero, #0B3F48); color: #fff; }
+[data-ui="ios"] .hero p { font-size: 15px; line-height: 21px; color: rgba(255, 255, 255, 0.86); }
+[data-ui="ios"] .hero strong { display: block; font-size: 22px; line-height: 28px; font-weight: 600; }
+[data-ui="ios"] .hero .hero-num { font-size: 36px; line-height: 42px; font-variant-numeric: tabular-nums; }
+[data-ui="ios"] .hero .btn2 { background: #fff; color: var(--hero, #0B3F48); }
+[data-ui="ios"] .hero .btn2--ghost { background: none; color: #fff; border: 1px solid rgba(255, 255, 255, 0.55); }
+[data-ui="ios"] .hero--bible { --hero: #232A6B; } [data-ui="ios"] .hero--news { --hero: #4A2208; } [data-ui="ios"] .hero--money { --hero: #4A3100; }
+[data-ui="ios"] .hero--career { --hero: #0A4238; } [data-ui="ios"] .hero--travel { --hero: #073F4B; }
+[data-ui="ios"] .scripture { font-family: Georgia, "Times New Roman", serif; font-size: 17px; line-height: 1.6; color: var(--ios-label); }
+[data-ui="ios"] .scripture--clamp { font-size: 15px; line-height: 21px; color: var(--ios-label-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+[data-ui="ios"] .ref-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+[data-ui="ios"] .passage-row { align-items: flex-start; }
+[data-ui="ios"] .dock-bar { flex: none; background: var(--ios-bg-elevated); border-top: 1px solid var(--pf-rule); padding: 12px var(--ios-gutter); display: flex; flex-direction: column; gap: 12px; }
+[data-ui="ios"] .meter { position: relative; height: 10px; border-radius: 5px; background: var(--ios-fill); }
+[data-ui="ios"] .meter > i { display: block; height: 100%; border-radius: 5px; background: var(--section, var(--ios-tint)); }
+[data-ui="ios"] .meter > u { position: absolute; top: -4px; width: 3px; height: 18px; margin-left: -1px; border-radius: 2px; background: var(--ios-label); }
+[data-ui="ios"] .story { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-top: 1px solid var(--ios-separator); }
+[data-ui="ios"] .story:first-child { border-top: 0; }
+[data-ui="ios"] .story > a { color: var(--ios-label); font-size: 17px; line-height: 23px; font-weight: 600; }
+[data-ui="ios"] .story--lead > a { font-size: 22px; line-height: 28px; }
+[data-ui="ios"] .story p { font-size: 15px; line-height: 21px; }
+[data-ui="ios"] .verse-target { background: color-mix(in srgb, var(--ios-bible) 20%, transparent) !important; scroll-margin: 120px; }
+/* Room for the floating back button on screens that don't open with a large title block. */
+body[data-back="true"] .under-back { padding-top: 48px; }
+body[data-back="true"] .pc-head { padding-top: 46px; }
+[data-ui="ios"] .bible-section { --section: #4A55C4; }
+
+/* ── One quiet ground ────────────────────────────────────────────────────── */
+.pf [data-ui="ios"]:not([data-theme]) .ios-scroll { background: var(--pf-ground); }
+.pf [data-ui="ios"]:not([data-theme]) .ios-scroll:not(.ios-scroll .ios-scroll)::before { content: none; }
+.pf [data-ui="ios"]:not([data-theme]) .ios-tile { background: var(--ios-bg-elevated); }
+/* Icons keep their colour as a hint of where you are, not as a solid block. */
+.pf [data-ui="ios"]:not([data-theme]) .ios-icon, [data-ui="ios"] .ios-icon {
+  background: color-mix(in srgb, var(--c, var(--ios-tint)) 15%, transparent);
+  color: light-dark(color-mix(in srgb, var(--c, var(--ios-tint)) 68%, #000), color-mix(in srgb, var(--c, var(--ios-tint)) 78%, #fff));
+}
+
+/* ── Today, Family and Health ────────────────────────────────────────────── */
+[data-ui="ios"] .muted { color: var(--ios-label-2); }
+[data-ui="ios"] .today { padding-top: 20px; }
+[data-ui="ios"] .today-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+[data-ui="ios"] .today-head p { font-size: 15px; color: var(--ios-label-2); }
+[data-ui="ios"] .today-head .ios-large-title { font-size: clamp(30px, 8.4vw, 40px); line-height: 1.08; }
+[data-ui="ios"] .today-avatar { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-weight: 600; background: var(--ios-label); color: var(--pf-ground); }
+[data-ui="ios"] .hero .hero-lead { font-size: 18px; line-height: 26px; color: #fff; }
+[data-ui="ios"] .hero-weather { margin-top: 6px; } [data-ui="ios"] .hero-weather a { color: inherit; }
+[data-ui="ios"] .hero--family { --hero: #3B1A5E; } [data-ui="ios"] .hero--health { --hero: #123F26; }
+[data-ui="ios"] .plain-card { background: var(--ios-bg-elevated); border: 1px solid var(--pf-rule); border-radius: 16px; padding: 2px 16px; }
+[data-ui="ios"] .line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 9px 0; text-align: left; color: var(--ios-label); border-top: 1px solid var(--ios-separator); }
+[data-ui="ios"] .line:first-child { border-top: 0; }
+[data-ui="ios"] .line-main { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; text-align: left; color: var(--ios-label); }
+[data-ui="ios"] .line b { font-size: 16px; line-height: 21px; font-weight: 600; overflow-wrap: anywhere; }
+[data-ui="ios"] .line small { font-size: 14px; line-height: 19px; color: var(--ios-label-2); }
+[data-ui="ios"] .line-num { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ios-tint); }
+[data-ui="ios"] .day-list { display: flex; flex-direction: column; }
+[data-ui="ios"] .day-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 44px; text-align: left; font-size: 16px; line-height: 21px; color: var(--ios-label); }
+[data-ui="ios"] .day-time { font-size: 15px; color: var(--ios-label-2); font-variant-numeric: tabular-nums; }
+[data-ui="ios"] .day-row small { display: block; font-size: 14px; color: var(--ios-label-2); }
+[data-ui="ios"] .day-row em { font-style: normal; color: var(--danger); } [data-ui="ios"] .is-clash .day-time { color: var(--danger); font-weight: 600; }
+[data-ui="ios"] .day-row.is-past > span { color: var(--ios-label-2); }
+[data-ui="ios"] .fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 12px; }
+[data-ui="ios"] .fam-grid a { min-height: 44px; color: var(--ios-label); min-width: 0; } [data-ui="ios"] .fam-grid b { display: block; font-weight: 600; }
+[data-ui="ios"] .fam-grid small { display: block; font-size: 14px; line-height: 18px; color: var(--ios-label-2); overflow-wrap: anywhere; }
+/* Older blocks carry their own side margins; let them reach the same edges. */
+[data-ui="ios"] .bleed { margin: 0 calc(var(--ios-gutter) * -1); }
+[data-ui="ios"] .bleed:empty { display: none; }
+[data-ui="ios"] .tile--plain { background: var(--ios-bg-elevated); border: 1px solid var(--pf-rule); color: var(--ios-label); } [data-ui="ios"] .tile--plain span { color: var(--ios-label-2); }
+[data-ui="ios"] .undo-bar { position: fixed !important; z-index: 90; left: 16px; right: 16px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); max-width: 648px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 16px; border-radius: 14px; background: #0F1719; color: #fff; }
+[data-ui="ios"] .undo-bar button { min-height: 44px; padding: 0 4px; font-weight: 600; color: #8FDCE6; }
+[data-ui="ios"] .sticky-cta { position: sticky; bottom: -16px; z-index: 5; margin: 0 calc(var(--ios-gutter) * -1); padding: 12px var(--ios-gutter); background: var(--ios-bg-elevated); border-top: 1px solid var(--pf-rule); display: grid; }
+/* Body map */
+[data-ui="ios"] .figs { display: flex; justify-content: center; gap: 18px; font-size: 14px; text-align: center; color: var(--ios-label-2); }
+[data-ui="ios"] .figs figure { margin: 0; } [data-ui="ios"] .figs svg { display: block; margin-bottom: 4px; }
+[data-ui="ios"] .fig-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 14px; } [data-ui="ios"] .fig-key i { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; }
+[data-ui="ios"] .coach > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; color: var(--ios-tint); cursor: pointer; }
+.pf [data-ui="ios"]:not([data-theme]) .ios-chip.is-avoid, .pf [data-ui="ios"]:not([data-theme]) .ios-chip.is-avoid[aria-pressed="true"] { background: light-dark(#FBE9E1, #44201A); color: light-dark(#8A2F0D, #FFC2B0); border: 1px solid var(--danger); }
+[data-ui="ios"] .muscle-chips { border-top: 1px solid var(--pf-rule); padding-top: 14px; }
+[data-ui="ios"] .figs figcaption { color: var(--ios-label-2); }
+.pf [data-ui="ios"]:not([data-theme]) .ios-chip:not([aria-pressed="true"]):not(.is-selected):not(.is-avoid) { background: var(--ios-bg-elevated); border: 1px solid var(--pf-rule-2); }
+body:not([data-back="true"]) [data-ui="ios"] .ios-title-block { padding-top: 20px; }
+[data-ui="ios"] .pin-input { font-size: 24px !important; letter-spacing: 0.35em; text-align: center; min-height: 60px !important; }
+[data-ui="ios"] .age-range { display: block; width: 100%; height: 44px; accent-color: var(--ios-tint); touch-action: pan-y; }
+[data-ui="ios"] .series-key { display: grid; grid-template-columns: 1fr; }
+[data-ui="ios"] .series-key button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; text-align: left; font-size: 15px; border-top: 1px solid var(--ios-separator); }
+[data-ui="ios"] .series-key button:first-child { border-top: 0; } [data-ui="ios"] .series-key [aria-pressed="false"] { color: var(--ios-label-2); } [data-ui="ios"] .series-key [aria-pressed="false"] svg { opacity: 0.3; }

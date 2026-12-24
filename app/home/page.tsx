@@ -6,15 +6,15 @@ import { redirect } from "next/navigation";
 import { getAllUpcomingReminders, getAssignedReminders } from "@/lib/reminders";
 import { findConflicts, type TimelineItem } from "./_components/timelineConflicts";
 import { getFamilyCalendarEvents } from "@/lib/familyCalendar";
+import { clockLabel, daySortKey, minsInTz, minsOfClock } from "@/lib/day-brief";
 import type { Todo } from "./actions";
 import { Suspense } from "react";
 import { getPreferences } from "@/lib/prefs";
 import { getUserTimezone } from "@/lib/timezone";
 import HomeClient from "./HomeClient";
-import QuickActions from "./_components/QuickActions";
 import SetupChecklist, { type SetupItem } from "./_components/SetupChecklist";
 import TodayMarkets from "./_components/TodayMarkets";
-import TodayNews from "./_components/TodayNews";
+import { financeLocked } from "@/lib/finance/pin";
 import MoneyGlanceValue from "./_components/MoneyGlanceValue";
 import { TodayWeatherValue, TodayWeatherSub } from "./_components/TodayWeatherGlance";
 import { PinnedChildCard } from "./_components/PinnedChildCard";
@@ -103,22 +103,8 @@ export default async function HomePage() {
 
   const prefsPinP = Promise.all([
     getPreferences(user.id).catch(() => null),
-    // When a finance PIN is set, the money glance must not reveal anything (even
-    // the trend %) in the clear — mirror the PIN that guards the finance section.
-    (async () => {
-      try {
-        const { data: financePinRow } = await service
-          .schema("hub")
-          .from("preferences")
-          .select("finance_pin")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return !!((financePinRow as any)?.finance_pin);
-      } catch {
-        return false; // finance_pin column not present / query failed — leave unlocked
-      }
-    })(),
+    // Nothing about money reaches this screen while it is locked, not even the trend.
+    financeLocked(user.id),
   ]);
 
   // Started, not awaited. The onboarding gate below needs nothing from it, and
@@ -151,7 +137,7 @@ export default async function HomePage() {
   // row getPreferences already fetches, so it costs no request of its own.
   // redirect() throws NEXT_REDIRECT, so it stays outside any try/catch — a
   // catch would swallow it and the redirect would silently never happen.
-  const [homePrefs, financeLocked] = await prefsPinP;
+  const [homePrefs, moneyLocked] = await prefsPinP;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   if ((homePrefs as any)?.onboarding_completed === false) redirect("/onboarding");
 
@@ -242,7 +228,7 @@ export default async function HomePage() {
     return "Good evening";
   })();
   const todayDisplay = today.toLocaleDateString("en-US", {
-    weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: userTz,
+    weekday: "long", month: "long", day: "numeric", timeZone: userTz,
   });
   // todayStr already computed above before queries
 
@@ -273,6 +259,9 @@ export default async function HomePage() {
   // schedule conflicts can be detected and surfaced as an attention item.
   const todayDueTodos = todos.filter((t) => !t.completed && t.due_date === todayStr);
 
+  // One clock for everything on the day: the person's. These mixed UTC instants
+  // with local times, so the order and the overlaps could both be wrong.
+  const localKey = (iso: string) => daySortKey(todayStr, minsInTz(iso, userTz));
   const timelineItems: TimelineItem[] = [
     // Reminders (cross-module via source_app: hub, health, finance, student-success, etc.)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -283,7 +272,7 @@ export default async function HomePage() {
       })
       .map((r) => ({
         id: `rem-${r.id}`,
-        sortKey: r.due_at,
+        sortKey: localKey(r.due_at),
         timeLabel: new Date(r.due_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: userTz }),
         label: r.title,
         module: (r.source_app ?? "hub") as string,
@@ -293,10 +282,10 @@ export default async function HomePage() {
     // Scheduled workouts from the health module
     ...scheduledWorkouts.map((w) => ({
       id: `wkt-${w.id}`,
-      sortKey: w.scheduled_time ? `${todayStr}T${w.scheduled_time}` : `${todayStr}T23:00`,
-      timeLabel: w.scheduled_time
-        ? new Date(`${todayStr}T${w.scheduled_time}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: userTz })
-        : "Today",
+      // scheduled_time is already the person's own clock. Reading it as the
+      // server's and converting showed a 7 AM workout at 2 AM.
+      sortKey: daySortKey(todayStr, w.scheduled_time ? minsOfClock(w.scheduled_time) : null),
+      timeLabel: w.scheduled_time ? clockLabel(minsOfClock(w.scheduled_time)) : "Any time",
       label: w.label || "Workout",
       module: "health",
       category: "workout",
@@ -320,7 +309,7 @@ export default async function HomePage() {
       })
       .map((r) => ({
         id: `assigned-${r.id}`,
-        sortKey: r.due_at,
+        sortKey: localKey(r.due_at),
         timeLabel: new Date(r.due_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: userTz }),
         label: `${r.title} — assigned to you`,
         module: "family",
@@ -338,7 +327,7 @@ export default async function HomePage() {
         const owner = circleMembers.find((m) => m.id === r.user_id);
         return {
           id: `family-hw-${r.id}`,
-          sortKey: r.due_at,
+          sortKey: localKey(r.due_at),
           timeLabel: new Date(r.due_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: userTz }),
           label: r.title,
           module: "family",
@@ -408,7 +397,7 @@ export default async function HomePage() {
         id: `course-${c.id}`,
         severity: (isOverdue ? "Today" : "This week") as "Today" | "This week",
         title: `${childName ? `${childName}’s` : "Your"} ${c.courses?.name ? `${c.courses.name} ` : ""}${(COURSE_TYPE_LABEL[c.type] ?? "assignment").toLowerCase()}`,
-        context: `${COURSE_TYPE_LABEL[c.type] ?? "Assignment"} · ${isOverdue ? "was due" : "due"} ${fmtDueDate(c.due_date)}`,
+        context: `${COURSE_TYPE_LABEL[c.type] ?? "Assignment"} ${isOverdue ? "was due" : "due"} ${fmtDueDate(c.due_date)}`,
         who: childName ?? "You",
         person: (isMine ? "me" : c.user_id) as string,
         // Only the user's own course reminders can be completed via RLS.
@@ -423,7 +412,7 @@ export default async function HomePage() {
       id: `missed-workout-${w.id}`,
       severity: "Urgent" as const,
       title: `Missed ${w.label || "workout"}`,
-      context: `Workout · was scheduled ${fmtDueDate(w.scheduled_date)}`,
+      context: `Was scheduled ${fmtDueDate(w.scheduled_date)}`,
       who: "You",
       person: "me",
       kind: "workout" as const,
@@ -436,7 +425,7 @@ export default async function HomePage() {
       id: `unowned-${item.id}`,
       severity: "This week" as const,
       title: item.title,
-      context: `Household ${CATEGORY_CONTEXT[item.category] ?? "task"} · not yet assigned to anyone`,
+      context: "For the household, nobody has it yet",
       who: "Family",
       // Household items may belong to another member — keep as a link-only "Assign".
       kind: "other" as const,
@@ -448,7 +437,7 @@ export default async function HomePage() {
       id: `t-overdue-${t.id}`,
       severity: "Urgent" as const,
       title: t.title,
-      context: `Overdue task · was due ${fmtDueDate(t.due_date!)}`,
+      context: `Overdue, was due ${fmtDueDate(t.due_date!)}`,
       who: "You",
       kind: "todo" as const,
       actionId: t.id,
@@ -460,7 +449,7 @@ export default async function HomePage() {
       id: `r-bill-${r.id}`,
       severity: "Today" as const,
       title: r.title,
-      context: `Payment due today · ${new Date(r.due_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: userTz })}`,
+      context: `Due today, ${new Date(r.due_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: userTz })}`,
       who: "You",
       kind: "reminder" as const,
       actionId: r.id as string,
@@ -472,7 +461,7 @@ export default async function HomePage() {
       id: `r-overdue-${r.id}`,
       severity: "Today" as const,
       title: r.title,
-      context: `${CATEGORY_CONTEXT[r.category] ?? "Reminder"} · was due ${fmtDueDate(new Date(r.due_at).toLocaleDateString("sv", { timeZone: userTz }))}`,
+      context: `${CATEGORY_CONTEXT[r.category] ?? "Reminder"}, was due ${fmtDueDate(new Date(r.due_at).toLocaleDateString("sv", { timeZone: userTz }))}`,
       who: "You",
       kind: "reminder" as const,
       actionId: r.id as string,
@@ -483,7 +472,7 @@ export default async function HomePage() {
       id: `t-urgent-${t.id}`,
       severity: (t.due_date === todayStr ? "Today" : "This week") as "Today" | "This week",
       title: t.title,
-      context: `High priority${t.due_date ? ` · due ${fmtDueDate(t.due_date)}` : ""}`,
+      context: t.due_date === todayStr ? "High priority, due today" : t.due_date ? `High priority, due ${fmtDueDate(t.due_date)}` : "High priority",
       who: "You",
       kind: "todo" as const,
       actionId: t.id,
@@ -512,8 +501,9 @@ export default async function HomePage() {
     if (dateStr === tomorrowStr) return "tomorrow";
     return fmtDueDate(dateStr);
   }
+  const nowClock = daySortKey("", minsInTz(today.toISOString(), userTz)).slice(1);
   const familyStatusRows = [{ id: "me", label: firstName }, ...circleMembers].map((m) => {
-    const events = (eventsByPerson.get(m.id) ?? []).slice().sort((a, b) => {
+    const events = (eventsByPerson.get(m.id) ?? []).filter((e) => e.date > todayStr || !e.time || e.time.slice(0, 5) >= nowClock).slice().sort((a, b) => {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       if (!a.time && !b.time) return 0;
       if (!a.time) return 1;
@@ -548,7 +538,8 @@ export default async function HomePage() {
   const iosAttention = sortedAttentionItems.slice(0, 6).map((a) => ({
     id: a.id, severity: iosSev(a.severity), title: a.title,
     context: a.context, category: attnCat(a.primaryAction.href), href: a.primaryAction.href,
-    kind: a.kind, actionId: a.actionId,
+    kind: a.kind, actionId: a.actionId, action: a.primaryAction.label,
+    bill: a.id.startsWith("r-bill-") || a.context.startsWith("Bill,"),
   }));
   // Derive the actionable kind + underlying row id from the timeline item id prefix.
   // (rem-/assigned-/family-hw- → hub.reminders; todo- → hub.todos; wkt- → workout.)
@@ -560,7 +551,8 @@ export default async function HomePage() {
   const tlActionId = (id: string): string => id.replace(/^(rem-|assigned-|family-hw-|todo-|wkt-)/, "");
   const iosTimeline = timelineItems.map((t) => ({
     id: t.id, time: t.timeLabel, label: t.label, category: t.category,
-    kind: tlKind(t.id), actionId: tlActionId(t.id), href: t.href,
+    kind: tlKind(t.id), actionId: tlActionId(t.id), href: t.href, person: t.personLabel,
+    mins: t.sortKey.endsWith("T99:99") ? null : minsOfClock(t.sortKey.slice(11)),
   }));
   const iosPriorities = [
     ...todos.filter((t) => !t.completed).map((t) => ({ id: t.id, title: t.title, done: false, flag: t.priority === "high" ? "High priority" : undefined })),
@@ -569,8 +561,8 @@ export default async function HomePage() {
   const IOS_FAM_COLORS = ["var(--ios-tint)", "#B565A7", "#E8607A", "#34A56F", "#C97A3A", "#5E5CE6"];
   const iosFamily = familyStatusRows.map((r, i) => ({
     id: r.id,
-    name: r.id === "me" ? `${r.name} (you)` : r.name,
-    status: r.nextEvent ? `${r.nextEvent.title} · ${r.nextEvent.timeLabel}` : (r.status ?? "All clear"),
+    name: r.id === "me" ? "You" : r.name,
+    status: r.nextEvent ? `${r.nextEvent.title}, ${r.nextEvent.timeLabel}` : (r.status ?? "Nothing planned"),
     color: IOS_FAM_COLORS[i % IOS_FAM_COLORS.length],
     initial: (r.name?.[0] ?? "?").toUpperCase(),
     href: r.id === "me" ? "/home/me" : "/home/family",
@@ -638,12 +630,12 @@ export default async function HomePage() {
     reminders: iosUpcoming.length > 0
       ? { value: `${iosUpcoming.length} due`, sub: iosUpcoming[0].title as string, badge: iosUpcoming.length, href: "/home/tasks" }
       : { value: "None", sub: "All caught up", href: "/home/tasks" },
-    health: { value: stepsToday > 0 ? Math.round(stepsToday).toLocaleString() : "—", sub: stepsToday > 0 ? (stepsIsToday ? "steps today" : `steps · ${stepsDayShort}`) : "Connect a device", href: "/health" },
+    health: { value: stepsToday > 0 ? Math.round(stepsToday).toLocaleString() : "—", sub: stepsToday > 0 ? (stepsIsToday ? "Today so far" : stepsDayShort) : "Connect a device to see them", href: "/health" },
     ...(netWorth != null
       ? {
           money: {
-            value: <MoneyGlanceValue pct={netPct} locked={financeLocked} />,
-            sub: "net worth trend",
+            value: moneyLocked ? "Locked" : <MoneyGlanceValue pct={netPct} />,
+            sub: moneyLocked ? "Enter your PIN to see it" : "Net worth, last 30 readings",
             href: "/finance/dashboard",
           },
         }
@@ -669,6 +661,7 @@ export default async function HomePage() {
       setupChecklist={<SetupChecklist items={setupItems} />}
       dateLabel={todayDisplay}
       greeting={greeting}
+      nowMins={minsInTz(today.toISOString(), userTz)}
       glance={iosGlance}
       attention={iosAttention}
       timeline={iosTimeline}
@@ -676,7 +669,6 @@ export default async function HomePage() {
       family={iosFamily}
       members={circleMembers.map((m) => ({ id: m.id, label: m.label }))}
       currentUserId={user.id}
-      quickActions={<QuickActions />}
       pinnedChild={
         // Streamed. A pinned child costs a handful of queries against the
         // learning tables, and Today should not wait on them to paint.
@@ -685,10 +677,7 @@ export default async function HomePage() {
           : null
       }
       slot={
-        <>
-          <Suspense fallback={null}><TodayMarkets ticker={homePrefs?.employer_ticker ?? null} /></Suspense>
-          <Suspense fallback={null}><TodayNews sources={homePrefs?.news_sources ?? []} topics={homePrefs?.news_topics ?? []} /></Suspense>
-        </>
+        <Suspense fallback={null}><TodayMarkets ticker={homePrefs?.employer_ticker ?? null} /></Suspense>
       }
     />
   );

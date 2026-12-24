@@ -1,5 +1,7 @@
 "use client";
 
+import { BOOKS } from "@/lib/scripture";
+import { loadBook } from "@/lib/scripture-text";
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { SVGProps } from "react";
 import { useRouter } from "next/navigation";
@@ -60,6 +62,17 @@ const BookmarkIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...strokeSvg(p)}><path d="M6.5 4h11a1 1 0 0 1 1 1v15l-6.5-4-6.5 4V5a1 1 0 0 1 1-1Z" /></svg>
 );
 
+/** The King James text that ships with the app. */
+async function builtInKjv(book: { id: string; name: string }, chapter: number): Promise<BibleChapter | null> {
+  const verses = (await loadBook(BOOKS.findIndex((x) => x.id === book.id))).t[chapter - 1];
+  if (!verses) return null;
+  const base = `${book.id}.${chapter}`;
+  return {
+    id: base, bookId: book.id, number: String(chapter), reference: `${book.name} ${chapter}`,
+    verses: verses.map((text, i) => ({ id: `${base}.${i + 1}`, reference: `${book.name} ${chapter}:${i + 1}`, number: i + 1, text })),
+  };
+}
+
 export default function ChapterReader({
   book: bookProp, chapterNum: chapterNumProp, chapterData: chapterDataProp, version, allVersions,
   prevChapter, nextChapter, userId, initialHighlights, initialBookmarks, initialNotes, bibleId,
@@ -107,6 +120,34 @@ export default function ChapterReader({
 
   useEffect(() => () => { readingGeneration.current++; }, []);
 
+  // The text service can be down, or the translation not licensed here. The King
+  // James text ships with the app, so show that rather than an empty page.
+  const [fellBack, setFellBack] = useState(false);
+  const fellBackRef = useRef(false);
+  useEffect(() => {
+    if (chapterDataProp) return;
+    let live = true;
+    builtInKjv(bookProp, chapterNumProp).then((data) => {
+      if (!live || !data) return;
+      chapterDataRef.current = data; fellBackRef.current = true; setChapterData(data); setFellBack(true);
+    }, () => { /* offline too: the message below stays */ });
+    return () => { live = false; };
+  }, [chapterDataProp, bookProp, chapterNumProp]);
+
+  // "/bible/read/ROM/8#v28" opens at the verse. The browser can't do this by
+  // itself: the text arrives after the page, and it scrolls inside a container.
+  // That verse, or the last one tapped or heard, is where reading aloud begins.
+  const [startVerse, setStartVerse] = useState<number | null>(null);
+  const loadedId = chapterData?.id;
+  useEffect(() => {
+    const m = window.location.hash.match(/^#v(\d{1,3})$/);
+    if (!loadedId || !m) return;
+    document.getElementById(`v${m[1]}`)?.scrollIntoView({ block: "center" });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the server never sees the part after #
+    setStartVerse(Number(m[1]));
+  }, [loadedId]);
+  const startIdx = Math.max(0, chapterData?.verses.findIndex((v) => v.number === startVerse) ?? 0);
+
   const speakFrom = useCallback((startIdx: number) => {
     const data = chapterDataRef.current;
     if (!data) return;
@@ -115,15 +156,25 @@ export default function ChapterReader({
     setAdvancing(false);
     const parts = data.verses.slice(startIdx).map((v, i) => ({ text: v.text, index: startIdx + i }));
     // The chapter label is separate from scripture, never inserted into a verse.
-    parts.unshift({ text: `${bookRef.current.name} chapter ${chapterNumRef.current}.`, index: startIdx });
-    setActiveReadingSession({ bookId: bookRef.current.id, chapter: chapterNumRef.current, bibleId, label: `${bookRef.current.name} ${chapterNumRef.current}` });
-    audio.speakParts(parts, setReadingVerseIdx, () => {
+    const from = data.verses[startIdx]?.number ?? 1;
+    const title = bookRef.current.id === "PSA" ? `Psalm ${chapterNumRef.current}` : `${bookRef.current.name} chapter ${chapterNumRef.current}`;
+    parts.unshift({ text: from > 1 ? `${title}, verse ${from}.` : `${title}.`, index: startIdx });
+    const session = { bookId: bookRef.current.id, chapter: chapterNumRef.current, bibleId, label: `${bookRef.current.name} ${chapterNumRef.current}` };
+    const heard = (idx: number) => {
+      setReadingVerseIdx(idx);
+      const n = data.verses[idx]?.number ?? 1;
+      setStartVerse(n); // stopping, or changing translation, carries on from here
+      setActiveReadingSession({ ...session, label: `${session.label}:${n}`, verse: n });
+    };
+    heard(startIdx);
+    audio.speakParts(parts, heard, () => {
       const queueIndex = queueIdxRef.current;
       const next = upcomingReadings[queueIndex];
       if (!next) { setReadingVerseIdx(null); clearActiveReadingSession(); return; }
       setAdvancing(true);
-      fetch(`/api/bible/chapter?bibleId=${encodeURIComponent(bibleId)}&bookId=${encodeURIComponent(next.bookId)}&chapter=${next.chapter}`)
-        .then((r) => r.ok ? r.json() : null)
+      // Already on the built-in King James: stay on it rather than change voice mid-passage.
+      (fellBackRef.current ? builtInKjv(bookById(next.bookId) ?? bookRef.current, next.chapter) : fetch(`/api/bible/chapter?bibleId=${encodeURIComponent(bibleId)}&bookId=${encodeURIComponent(next.bookId)}&chapter=${next.chapter}`)
+        .then((r) => r.ok ? r.json() : null))
         .then((nextData: BibleChapter | null) => {
           if (gen !== readingGeneration.current) return;
           setAdvancing(false);
@@ -133,7 +184,7 @@ export default function ChapterReader({
           bookRef.current = nextBook;
           chapterNumRef.current = next.chapter;
           chapterDataRef.current = nextData;
-          setBook(nextBook); setChapterNum(next.chapter); setChapterData(nextData);
+          setBook(nextBook); setChapterNum(next.chapter); setChapterData(nextData); setStartVerse(null);
           window.history.replaceState(null, "", `/bible/read/${next.bookId}/${next.chapter}?v=${encodeURIComponent(bibleId)}`);
           speakFromRef.current(0);
         })
@@ -152,6 +203,17 @@ export default function ChapterReader({
     readingGeneration.current++;
     audio.stop(); setAdvancing(false); setReadingVerseIdx(null);
     clearActiveReadingSession();
+  };
+
+  // Keep the place, the plan and the verse; change only the words.
+  const chooseVersion = (id: string) => {
+    stopSpeaking();
+    const q = new URLSearchParams(window.location.search);
+    q.delete("bibleId"); q.set("v", id);
+    router.push(`/bible/read/${book.id}/${chapterNum}?${q}${startVerse ? `#v${startVerse}` : ""}`);
+    // Remembered, so the next verse opened from a sermon or a search uses it too.
+    void db.schema("bible").from("user_preferences").upsert({ user_id: userId, preferred_bible_id: id, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+      .then(({ error }: { error: { code?: string } | null }) => { if (error) console.error("[bible] translation not remembered", error.code); });
   };
 
   // ── Highlight ─────────────────────────────────────────────
@@ -226,7 +288,7 @@ export default function ChapterReader({
     <div style={{ maxWidth: "var(--reader-width)", margin: "0 auto", padding: "24px 16px 120px" }}>
 
       {/* ── Header ── */}
-      <div style={{ marginBottom: 24 }}>
+      <div className="under-back" style={{ marginBottom: 24 }}>
         <div className="ios-caption" style={{
           color: "var(--ios-label-2)", fontWeight: 600,
           textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4,
@@ -244,7 +306,7 @@ export default function ChapterReader({
             {/* Version */}
             <select
               value={bibleId}
-              onChange={(e) => router.push(`/bible/read/${book.id}/${chapterNum}?v=${e.target.value}`)}
+              onChange={(e) => chooseVersion(e.target.value)}
               aria-label="Bible version"
               style={{
                 height: 38, padding: "0 12px", borderRadius: 10, border: "none",
@@ -273,9 +335,12 @@ export default function ChapterReader({
                 so there's no dead control under the "Unable to load" panel. */}
             {chapterData && chapterData.verses.length > 0 && (
               !speaking ? (
-                <button onClick={() => speakFrom(0)} style={pillBtn}>
-                  <PlayIcon style={{ fontSize: 14 }} /> Read aloud
-                </button>
+                <>
+                  <button onClick={() => speakFrom(startIdx)} style={pillBtn}>
+                    <PlayIcon style={{ fontSize: 14 }} /> {startIdx > 0 ? `Read from verse ${startVerse}` : "Read aloud"}
+                  </button>
+                  {startIdx > 0 && <button type="button" className="text-btn" onClick={() => speakFrom(0)}>From the start</button>}
+                </>
               ) : (
                 <div style={{ display: "flex", gap: 6 }}>
                   <button onClick={pauseResume} style={pillBtn}>
@@ -358,8 +423,14 @@ export default function ChapterReader({
             </svg>
           </div>
           <div className="ios-headline" style={{ color: "var(--ios-label)" }}>Unable to load this chapter</div>
-          <div className="ios-footnote" style={{ marginTop: 4 }}>Set BIBLE_API_KEY for all versions, or choose KJV / ASV / WEB.</div>
+          <div className="ios-footnote" style={{ marginTop: 4 }}>Check your connection, then try again.</div>
         </div>
+      )}
+
+      {fellBack && version?.abbreviation !== "KJV" && (
+        <p className="ios-subhead" role="status" style={{ margin: "0 0 12px", color: "var(--ios-label-2)" }}>
+          {version?.abbreviation ?? "That translation"} isn’t available right now, so this is the King James Version.
+        </p>
       )}
 
       {/* ── Verse text — one verse per row ── */}
@@ -375,6 +446,7 @@ export default function ChapterReader({
             return (
               <div
                 key={verse.id}
+                id={`v${verse.number}`}
                 style={{
                   display: "flex",
                   alignItems: "flex-start",
@@ -385,6 +457,8 @@ export default function ChapterReader({
                     ? "color-mix(in srgb, var(--ios-tint) 12%, transparent)"
                     : isSelected
                     ? "var(--ios-fill)"
+                    : startVerse === verse.number && !speaking && !hlDef
+                    ? "color-mix(in srgb, var(--ios-bible) 18%, transparent)"
                     : hlDef
                     ? hlDef.bg
                     : "transparent",
@@ -394,28 +468,27 @@ export default function ChapterReader({
                   cursor: "pointer",
                   transition: "background 120ms",
                 }}
-                onClick={() => setSelectedVerse(isSelected ? null : verse)}
+                onClick={() => { setSelectedVerse(isSelected ? null : verse); if (!speaking) setStartVerse(verse.number); }}
               >
-                {/* Left: play button (verse number hidden) */}
+                {/* Left: verse number, then play */}
                 <div style={{
                   display: "flex", flexDirection: "column", alignItems: "center",
-                  gap: 4, flexShrink: 0, paddingTop: 2,
+                  gap: 4, flexShrink: 0, paddingTop: 2, minWidth: 24,
                 }}>
+                  <span className="ios-num" style={{ fontSize: 14, fontWeight: 600, color: "var(--ios-label-2)", lineHeight: "28px" }}>{verse.number}</span>
                   <button
                     onClick={(e) => { e.stopPropagation(); speakFrom(idx); }}
                     title={`Read from verse ${verse.number}`}
                     aria-label={`Read from verse ${verse.number}`}
                     style={{
                       background: isReading ? "var(--ios-tint)" : "transparent",
-                      border: "none", cursor: "pointer", padding: "3px 5px",
-                      borderRadius: 6, fontSize: 9,
-                      color: isReading ? "var(--ios-on-tint)" : "var(--ios-label-3)",
-                      opacity: isReading ? 1 : 0.6,
+                      border: "none", cursor: "pointer", minWidth: 40, minHeight: 36,
+                      borderRadius: 10, fontSize: 13,
+                      color: isReading ? "var(--ios-on-tint)" : "var(--ios-label-2)",
+                      opacity: 1,
                       transition: "opacity 120ms",
                       display: "flex", alignItems: "center", justifyContent: "center",
                     }}
-                    onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.opacity = "1"; }}
-                    onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.opacity = isReading ? "1" : "0.6"; }}
                   >
                     <PlayIcon />
                   </button>
@@ -498,7 +571,7 @@ export default function ChapterReader({
                 fontSize: 16, fontWeight: 600, cursor: "pointer", marginBottom: 18,
               }}
             >
-              <PlayIcon style={{ fontSize: 14 }} /> Read from here
+              <PlayIcon style={{ fontSize: 14 }} /> Read from here in {fellBack ? "KJV" : version.abbreviation}
             </button>
 
             {/* Highlight colors */}

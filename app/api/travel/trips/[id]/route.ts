@@ -41,10 +41,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params;
   const ctx = await owner(id);
   if (ctx.error) return ctx.error;
-  const { db, user } = ctx;
+  const { db, user, trip } = ctx;
 
   let body: any;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid request" }, { status: 400 }); }
+
+  if (body.check) {
+    const { key, done } = body.check;
+    if (typeof key !== "string" || !/^[\w-]{1,60}$/.test(key)) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    const checklist = { ...(trip!.checklist ?? {}), [key]: !!done };
+    const { error } = await db.schema("travel").from("trips").update({ checklist }).eq("id", id).eq("user_id", user!.id);
+    if (error) return NextResponse.json({ error: "That didn’t save. Try again." }, { status: 500 });
+    return NextResponse.json({ checklist });
+  }
 
   if (body.segment) {
     const s = body.segment;
@@ -58,11 +67,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       startTz = airportZone ?? startTz;
       startAt = zonedTimeToUtc(s.start_local, startTz ?? "UTC");
     }
+    // A hotel's check-out, or a landing, on the clock of the place it happens.
+    const endTz = zoneForAirport(s.destination) ?? startTz;
+    const endAt = s.end_local ? zonedTimeToUtc(s.end_local, endTz ?? "UTC") : s.end_at || null;
+    if (startAt && endAt && Date.parse(endAt) <= Date.parse(startAt)) return NextResponse.json({ error: "The end has to be after the start." }, { status: 400 });
     const { data: row, error } = await db.schema("travel").from("trip_segments").insert({
       trip_id: id, user_id: user!.id,
       kind: s.kind ?? "note", title: s.title ?? null, confirmation_code: s.confirmation_code ?? null,
-      start_at: startAt, end_at: s.end_at || null,
-      start_tz: startTz, end_tz: isValidZone(s.end_tz) ? s.end_tz : zoneForAirport(s.destination),
+      start_at: startAt, end_at: endAt,
+      start_tz: startTz, end_tz: isValidZone(s.end_tz) ? s.end_tz : endTz,
       origin: s.origin ?? null, destination: s.destination ?? null, location: s.location ?? null,
       carrier: s.carrier ?? null, number: s.number ?? null, seat: s.seat ?? null, terminal: s.terminal ?? null,
       notes: s.notes ?? null, source: "manual",
@@ -80,9 +93,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   for (const k of ["name", "origin", "destination", "depart_date", "return_date", "travelers", "status", "notes"]) {
     if (k in body) patch[k] = body[k];
   }
-  const { data: trip, error } = await db.schema("travel").from("trips").update(patch).eq("id", id).eq("user_id", user!.id).select().single();
+  const { data: updated, error } = await db.schema("travel").from("trips").update(patch).eq("id", id).eq("user_id", user!.id).select().single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ trip });
+  return NextResponse.json({ trip: updated });
 }
 
 /** Delete the trip, or one segment of it (?segment=<id>). */

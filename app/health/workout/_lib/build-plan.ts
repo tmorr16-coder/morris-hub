@@ -1,5 +1,5 @@
 import type { MuscleGroup } from '../../_components/Body';
-import type { Exercise } from '../exercise-library';
+import { EXERCISE_TEMPLATES, type Exercise } from '../exercise-library';
 
 export type { MuscleGroup };
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
@@ -82,7 +82,8 @@ const LIB: Partial<Record<MuscleGroup, LibraryExercise[]>> = {
 
 // Score every candidate: # selected primary + 0.5 × # selected secondary.
 // Dedupe by name, greedily cover all selected groups, cap at 6 exercises.
-export function buildPlan(selected: MuscleGroup[]): PlannedExercise[] {
+// An exercise that leans on a muscle to avoid, even as a helper, is left out.
+export function buildPlan(selected: MuscleGroup[], avoid: MuscleGroup[] = []): PlannedExercise[] {
   if (!selected.length) return [];
   const sel = new Set(selected);
 
@@ -90,6 +91,7 @@ export function buildPlan(selected: MuscleGroup[]): PlannedExercise[] {
   for (const [group, list] of Object.entries(LIB) as [MuscleGroup, LibraryExercise[]][]) {
     if (!sel.has(group)) continue;
     for (const ex of list) {
+      if ([...ex.primary, ...ex.secondary].some((m) => avoid.includes(m))) continue;
       const score =
         ex.primary.filter((m) => sel.has(m)).length +
         0.5 * ex.secondary.filter((m) => sel.has(m)).length;
@@ -134,6 +136,32 @@ export function applyLevel(plan: PlannedExercise[], difficulty: Difficulty): Pla
     sets: Math.max(2, Math.round(ex.sets * m.sMul)),
     reps: Math.max(3, Math.round(ex.reps * m.rMul)),
   }));
+}
+
+/** Drops the least useful exercises until the plan fits, but never below two. */
+export function fitToTime(plan: PlannedExercise[], minutes: number | null): PlannedExercise[] {
+  if (minutes === null) return plan;
+  const out = [...plan];
+  while (out.length > 2 && estimateDuration(out) > minutes) out.pop();
+  return out;
+}
+
+// The exercise library names muscles in words; the drawing has fourteen groups.
+const WORD_GROUPS: [RegExp, MuscleGroup][] = [
+  [/chest/i, 'chest'], [/delt|shoulder|rotator/i, 'shoulders'], [/trap/i, 'traps'], [/lats|rhomboid/i, 'lats'], [/lower back/i, 'back'],
+  [/bicep|brachialis/i, 'biceps'], [/tricep/i, 'triceps'], [/forearm/i, 'forearms'], [/abs|core/i, 'abs'], [/oblique/i, 'obliques'],
+  [/quad/i, 'quads'], [/hamstring/i, 'hamstrings'], [/glute/i, 'glutes'], [/cal(f|ves)/i, 'calves'],
+];
+export const groupsFromWords = (words: string[]): MuscleGroup[] =>
+  [...new Set(words.flatMap((w) => (/full body/i.test(w) ? (['chest', 'lats', 'quads', 'glutes', 'abs'] as MuscleGroup[]) : WORD_GROUPS.filter(([re]) => re.test(w)).map(([, g]) => g))))];
+
+/** The main muscles an exercise works, whichever list it came from. */
+export function groupsForExercise(name: string): MuscleGroup[] {
+  const key = name.trim().toLowerCase();
+  const mine = Object.values(LIB).flat().find((e) => e!.name.toLowerCase() === key);
+  if (mine) return mine.primary;
+  const t = EXERCISE_TEMPLATES.find((e) => e.name.toLowerCase() === key);
+  return t ? groupsFromWords(t.muscles) : [];
 }
 
 // ~2.5 min per set including rest

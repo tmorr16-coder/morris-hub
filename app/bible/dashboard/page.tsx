@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
-import { BIBLE_BOOKS } from "@/lib/bible-api";
-import { LargeTitle, Group, Cell, IconBadge, AskMorrisPill, HeatStrip, Icons } from "@/components/ios";
+import { LargeTitle, Group, Cell, IconBadge, HeatStrip, Icons } from "@/components/ios";
 import ResumeReadingButton from "./_components/ResumeReadingButton";
+import { BibleTabs } from "../_components/BibleTabs";
+import { ScriptureFinder } from "@/components/scripture/ScriptureFinder";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -42,27 +43,27 @@ export default async function DashboardPage() {
   const challenges = [...(platformChallengesRes.data ?? []), ...(familyChallengesRes.data ?? [])].slice(0, 3) as any[];
 
   const firstName = (user.user_metadata?.full_name ?? user.email ?? "friend").split(" ")[0];
-  const dateLabel = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  const todayBook = BIBLE_BOOKS[Math.floor(new Date().getTime() / 86_400_000) % BIBLE_BOOKS.length];
 
   return (
     <div className="ios-scroll">
-      <LargeTitle brand title="Bible" subtitle={`Good ${getTimeOfDay()}, ${firstName} · ${dateLabel}`} avatarInitial={firstName[0]?.toUpperCase()} />
+      <LargeTitle title="Bible" avatarInitial={firstName[0]?.toUpperCase()} />
+      <BibleTabs current="Read" />
+
+      {/* First, because a sermon starts with a passage. */}
+      <div className="page-pad" style={{ paddingBottom: 0 }}><ScriptureFinder /></div>
 
       {/* Quick access to reading — first thing in the module. */}
-      <Group header="Start reading">
+      <Group header="Keep reading">
         <ResumeReadingButton />
         <Cell lead={<IconBadge color="var(--ios-tint)"><Icons.BookIcon /></IconBadge>} title="Continue where I left off" href="/bible/read" />
-        <Cell lead={<IconBadge color="#3B5C7F"><Icons.BookIcon /></IconBadge>} title={`${todayBook.name} 1`} subtitle="Today's book" href={`/bible/read/${todayBook.id}/1`} />
-        <Cell lead={<IconBadge color="#6B5B95"><Icons.BookIcon /></IconBadge>} title="John 3" href="/bible/read/JHN/3" />
-        <Cell lead={<IconBadge color="#8B6A47"><Icons.BookIcon /></IconBadge>} title="Psalms 23" href="/bible/read/PSA/23" />
+        <Cell lead={<IconBadge color="var(--ios-bible)"><Icons.BookIcon /></IconBadge>} title="Today’s proverb" subtitle={`Proverbs ${new Date().getDate()}`} href={`/bible/read/PRO/${new Date().getDate()}`} />
       </Group>
 
       {/* Streak hero — number + 10-week heatmap */}
       <div className="ios-list" style={{ margin: "8px 16px 0", padding: "16px 0 8px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px" }}>
           <div>
-            <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Reading streak</div>
+            <div className="ios-footnote" style={{ color: "var(--ios-label-2)", }}>Reading streak</div>
             <div className="ios-num" style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.05, marginTop: 2, color: "var(--ios-orange)" }}>{streak} {streak === 1 ? "day" : "days"}</div>
           </div>
           <Icons.SparkleIcon aria-hidden style={{ width: 30, height: 30, color: "var(--ios-orange)" }} />
@@ -104,13 +105,9 @@ export default async function DashboardPage() {
         </Group>
       )}
 
-      <Group header="Study">
-        <Cell lead={<IconBadge color="var(--ios-tint)"><Icons.SparkleIcon /></IconBadge>} title="Ask about a passage" subtitle="AI study companion" href="/bible/chat" />
-        <Cell lead={<IconBadge color="#8B6A47"><Icons.BookIcon /></IconBadge>} title="Search Scripture" href="/bible/search" />
-        <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Settings" href="/bible/settings" />
+      <Group header="More">
+        <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Bible settings" subtitle="Translation, text size and voice" href="/bible/settings" />
       </Group>
-
-      <AskMorrisPill placeholder="Ask about today's reading…" href="/bible/chat" />
 
       <div style={{ height: 12 }} />
     </div>
@@ -132,9 +129,3 @@ function computeStreak(completions: { completed_at: string }[]): number {
   return streak;
 }
 
-function getTimeOfDay() {
-  const h = new Date().getHours();
-  if (h < 12) return "morning";
-  if (h < 17) return "afternoon";
-  return "evening";
-}

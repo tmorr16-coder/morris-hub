@@ -15,6 +15,8 @@ import "./ios.css";
 // After ios.css and globals.css on purpose: the skin overrides both by
 // specificity where it can and by order where the weights tie.
 import "./platform.css";
+// The 2027 redesign: readable type and the shared pieces of the new screens.
+import "./redesign.css";
 
 /**
  * One user's persona, cached across requests for five minutes.

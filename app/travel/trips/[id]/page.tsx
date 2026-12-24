@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { notFound, redirect } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
+import { getUserTimezone } from "@/lib/timezone";
 import { LargeTitle } from "@/components/ios";
 import TripDetailClient from "../../_components/TripDetailClient";
 
@@ -27,9 +28,9 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="ios-scroll">
-      <LargeTitle brand title={trip.name} subtitle={trip.destination ?? "Itinerary"} />
+      <LargeTitle title={trip.name} subtitle={trip.destination ?? "Itinerary"} />
       <div style={{ padding: "0 16px" }}>
-        <TripDetailClient trip={trip} segments={segments ?? []} alerts={alerts ?? []} />
+        <TripDetailClient trip={trip} segments={segments ?? []} alerts={alerts ?? []} today={new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date())} />
       </div>
       <div style={{ height: 24 }} />
     </div>

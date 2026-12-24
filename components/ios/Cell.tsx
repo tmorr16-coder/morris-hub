@@ -76,7 +76,7 @@ export function Cell({
 /** Rounded SF-symbol-style leading icon badge. */
 export function IconBadge({ color, children }: { color: string; children: ReactNode }) {
   return (
-    <span className="ios-icon" style={{ background: color }}>
+    <span className="ios-icon" style={{ "--c": color } as React.CSSProperties}>
       {children}
     </span>
   );

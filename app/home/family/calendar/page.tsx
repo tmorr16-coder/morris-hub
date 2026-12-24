@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getFamilyCalendarEvents, getMonthGridRange, getWeekRange } from "@/lib/familyCalendar";
 import { getUserTimezone } from "@/lib/timezone";
-import { IOSScreen, LargeTitle, TabBar, Icons } from "@/components/ios";
+import { IOSScreen, LargeTitle, TabBar } from "@/components/ios";
+import { FamilyTabs } from "../_components/FamilyTabs";
 import CalendarClient from "./_components/CalendarClient";
 
 export default async function FamilyCalendarPage({
@@ -26,13 +27,11 @@ export default async function FamilyCalendarPage({
   const { events, members } = await getFamilyCalendarEvents(user.id, start, end, userTz);
 
   return (
-    <IOSScreen>      <LargeTitle
-        title="Calendar"
-        subtitle="Reminders, tasks & kids' assignments across your circle"
-        trailing={<Icons.CalendarIcon style={{ width: 26, height: 26, color: "var(--ios-label-2)" }} />}
-      />
+    <IOSScreen>
+      <LargeTitle title="Family" />
+      <FamilyTabs current="Calendar" />
 
-      <div style={{ padding: "0 16px" }}>
+      <div style={{ padding: "14px 16px 0" }}>
         <CalendarClient
           view={view}
           anchorDate={anchorDate}

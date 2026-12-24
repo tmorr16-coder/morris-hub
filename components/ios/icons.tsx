@@ -99,3 +99,6 @@ export const TrendUpIcon = (p: P) => (
 export const MoonIcon = (p: P) => (
   <svg {...base(p)}><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" /></svg>
 );
+export const GridIcon = (p: P) => (
+  <svg {...base(p)}><rect x="4" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" /></svg>
+);

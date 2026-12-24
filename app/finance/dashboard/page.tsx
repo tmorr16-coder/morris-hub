@@ -3,13 +3,15 @@ export const revalidate = 1800; // cache for 30 minutes
 
 import { createServiceClient } from "@/lib/supabase/server";
 import { requireFinanceAccess } from "@/lib/finance/access";
-import { getUserTimezone, formatTodayHeader, greetingForTz } from "@/lib/timezone";
+import { getUserTimezone, formatTodayHeader } from "@/lib/timezone";
 import type { SharedWithMe } from "./settings/share-actions";
 import { LargeTitle, Group, Cell, IconBadge, Sparkline, Icons } from "@/components/ios";
 import SyncNowButton from "./_components/SyncNowButton";
 import ImportedAccounts from "./_components/ImportedAccounts";
 import SimpleFinConnect from "./_components/SimpleFinConnect";
 import { summariseCashflow, monthsOfRunway } from "@/lib/finance/spending";
+import { freeToSpend } from "@/lib/finance/free-to-spend";
+import type { InsightTx } from "@/lib/finance/insights";
 
 /* This dashboard reads many finance-schema tables through the service-role
    client, which is untyped — `as any` casts are used throughout the data layer. */
@@ -344,6 +346,17 @@ export default async function DashboardPage() {
   // and discarding it.
   const cashflow = summariseCashflow(transactions, 3);
   const cashTotal = accountsByBucket.cash.reduce((sum, a) => sum + (a.current_balance ?? 0), 0);
+  // Checking only: savings are not for spending. An account the bank didn't
+  // label counts unless it is plainly savings.
+  const checking = accountsByBucket.cash.filter((a) => (a.subtype ? a.subtype === "checking" : !/sav|money market|\bcd\b/i.test(a.name)));
+  const spendDay = new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date());
+  const free = checking.length > 0 ? freeToSpend({
+    checking: checking.reduce((s, a) => s + (a.current_balance ?? 0), 0),
+    cashAccountIds: new Set(checking.map((a) => a.id)),
+    txns: transactions as unknown as InsightTx[],
+    today: spendDay,
+  }) : null;
+  const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   const runwayMonths = monthsOfRunway(cashTotal, cashflow.monthlySpending);
 
   // Employer stock is the concentration that matters here: the plan already
@@ -498,18 +511,44 @@ export default async function DashboardPage() {
 
   // Use the user's saved timezone so the date agrees with every other module.
   const userTz = getUserTimezone(user.user_metadata);
-  const greeting = greetingForTz(userTz);
   const todayDisplay = formatTodayHeader(userTz);
   return (
     <div className="ios-scroll">
-      <LargeTitle brand title="Money" subtitle={`${todayDisplay} · ${greeting}`} avatarInitial={(name || "T")[0]?.toUpperCase()} />
+      <LargeTitle title="Money" subtitle={todayDisplay} avatarInitial={(name || "T")[0]?.toUpperCase()} />
+
+      <nav className="page-tabs" aria-label="Money" style={{ "--section": "#8A5A00" } as React.CSSProperties}>
+        <a href="/finance/dashboard" aria-current="page">Overview</a>
+        <a href="/finance/dashboard/settings">Accounts</a>
+        <a href="/finance/dashboard/insights">Spending</a>
+        <a href="/finance/retirement">Plan</a>
+      </nav>
+
+      {free && (
+        <div className="page-pad stack" style={{ paddingBottom: 0 }}>
+          <div className="hero hero--money">
+            <div>
+              <p>{free.payday ? `Free to spend until payday, ${shortDate(free.payday)}` : "Free to spend for the next two weeks"}</p>
+              <strong className="hero-num">{fmtMoney(free.free)}</strong>
+              <p>{fmtMoney(free.checking)} in checking, minus {fmtMoney(free.dueTotal)} expected to come out first</p>
+            </div>
+          </div>
+          {free.due.length > 0 && (
+            <section className="stack"><h2 className="sec-title">{free.payday ? "Before payday" : "Next two weeks"}</h2>
+              <div className="ios-list" style={{ margin: 0 }}>
+                {free.due.map((d) => <Cell key={`${d.name}${d.date}`} title={d.name} subtitle={`${d.date < spendDay ? "Expected" : "Due about"} ${shortDate(d.date)}`} trailing={<span className="ios-num">{d.estimated ? "About " : ""}{fmtMoney(d.amount)}</span>} />)}
+              </div>
+            </section>
+          )}
+          <p className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>Worked out from your past transactions. A new bill won’t show here until it has come out at least twice.</p>
+        </div>
+      )}
 
       {/* Net position hero — hidden for brand-new users (no accounts) so they
           don't see a $0 net worth above the "Get started" card. */}
       {accounts.length + manualAccounts.length > 0 && (
       <div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Net position</div>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>Net position</div>
           <SyncNowButton />
         </div>
         <div className="ios-num ios-hero-num" style={{ fontSize: 36, marginTop: 4 }}>
@@ -603,7 +642,7 @@ export default async function DashboardPage() {
           which is the number that actually moves the retirement projection. */}
       {cashflow.spending > 0 && (
         <div className="ios-list" style={{ margin: "12px 16px 0", padding: 16 }}>
-          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>
+          <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginBottom: 8 }}>
             Cash flow · last {cashflow.months} months
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>

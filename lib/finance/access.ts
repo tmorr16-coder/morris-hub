@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getPreferences } from "@/lib/prefs";
+import { financeLocked } from "./pin";
 
 export interface FinanceMenuUser {
   name: string | null;
@@ -12,7 +13,10 @@ export interface FinanceMenuUser {
 /**
  * Gate a finance page on auth + per-app access.
  * Redirects to "/" if not signed in, "/no-access" if missing finance access.
- * Admins always pass. Legacy users with no app_access array also pass.
+ * Then on the finance PIN: a locked person is sent to enter it. Every finance
+ * page and server action comes through here, which is what makes the PIN hold;
+ * API routes use lockedResponse() for the same check.
+ * Admins always pass the access check, not the PIN. Legacy users with no app_access array also pass.
  */
 export async function requireFinanceAccess(): Promise<{
   user: NonNullable<Awaited<ReturnType<Awaited<ReturnType<typeof createClient>>["auth"]["getUser"]>>["data"]["user"]>;
@@ -43,6 +47,7 @@ export async function requireFinanceAccess(): Promise<{
     (Array.isArray(prefsAccess) && prefsAccess.includes("finance"));
 
   if (!hasFinance) redirect("/finance/no-access");
+  if (await financeLocked(user.id)) redirect("/money-lock");
 
   return {
     user,

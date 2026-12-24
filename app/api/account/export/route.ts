@@ -5,6 +5,7 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+import { lockedResponse } from "@/lib/finance/pin";
 import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/supabase/auth-utils";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -31,6 +32,9 @@ const USER_ID_TABLES: [string, string][] = [
 export async function GET() {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  // The file includes every account and transaction, so it needs the PIN too.
+  const locked = await lockedResponse(userId);
+  if (locked) return locked;
 
   const svc = createServiceClient() as any;
   const out: Record<string, unknown> = {
@@ -44,7 +48,7 @@ export async function GET() {
   for (const [schema, table] of USER_ID_TABLES) {
     try {
       const { data, error } = await svc.schema(schema).from(table).select("*").eq("user_id", userId);
-      if (!error && data && data.length) out[`${schema}.${table}`] = data;
+      if (!error && data && data.length) out[`${schema}.${table}`] = data.map(({ finance_pin: _pin, ...row }: Record<string, unknown>) => row);
     } catch { /* table may not exist in this project */ }
   }
 

@@ -2,9 +2,9 @@
 
 import { useState, useMemo, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import Body, { MUSCLE_LABELS, type MuscleGroup } from '../../../_components/Body';
+import { BodyPair, MUSCLE_COLORS, MUSCLE_LABELS, type MuscleGroup, type MuscleState } from '../../../_components/Body';
 import {
-  buildPlan, applyLevel, estimateDuration, LEVELS,
+  buildPlan, applyLevel, estimateDuration, fitToTime, groupsFromWords, LEVELS,
   type PlannedExercise, type Difficulty,
 } from '../../_lib/build-plan';
 import { scheduleWorkout } from '../../actions';
@@ -128,7 +128,10 @@ function decodePlan(planEncoded: string): DecodedPlan | null {
   }
 }
 
-export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorkout | null }) {
+const ALL = Object.keys(MUSCLE_LABELS) as MuscleGroup[];
+const LENGTHS: (number | null)[] = [null, 20, 30, 45, 60];
+
+export default function BuilderClient({ lastWorkout, recent, initialMode }: { lastWorkout?: LastWorkout | null; recent: MuscleGroup[]; initialMode: WorkoutMode }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [repeatPending, startRepeatTransition] = useTransition();
@@ -141,16 +144,18 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
   const handleRepeatLast = () => {
     if (!lastWorkout) return;
     startRepeatTransition(() => {
-      router.push(`/health/workout?plan=${lastWorkout.planEncoded}`);
+      router.push(`/health/workout?plan=${encodeURIComponent(lastWorkout.planEncoded)}`);
     });
   };
 
   const [step, setStep]           = useState<'select' | 'review'>('select');
-  const [view, setView]           = useState<'front' | 'back'>('front');
+  const [avoid, setAvoid]         = useState<MuscleGroup[]>([]);
+  const [marking, setMarking]     = useState<'work' | 'avoid'>('work');
+  const [minutes, setMinutes]     = useState<number | null>(null);
   const [selected, setSelected]   = useState<MuscleGroup[]>([]);
   const [difficulty, setDifficulty] = useState<Difficulty>('intermediate');
   const [editedPlan, setEditedPlan] = useState<PlannedExercise[] | null>(null);
-  const [mode, setMode] = useState<WorkoutMode>('strength');
+  const [mode, setMode] = useState<WorkoutMode>(initialMode);
 
   // Exercise search (review step)
   const [exSearch, setExSearch] = useState('');
@@ -237,20 +242,23 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
       ? Boolean(parseInt(cardioRounds, 10) && parseInt(cardioWork, 10))
       : Boolean(parseInt(cardioDuration, 10));
 
-  const toggle = (g: MuscleGroup) =>
-    setSelected((prev) =>
-      prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g]
-    );
+  // A muscle is one or the other: marking it to avoid takes it out of the work.
+  const toggle = (g: MuscleGroup) => {
+    const flip = (prev: MuscleGroup[]) => prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g];
+    const drop = (prev: MuscleGroup[]) => prev.filter((x) => x !== g);
+    if (marking === 'work') { setSelected(flip); setAvoid(drop); } else { setAvoid(flip); setSelected(drop); }
+  };
+  const pick = (groups: MuscleGroup[]) => { setMarking('work'); setSelected(groups.filter((g) => !avoid.includes(g))); };
+  const rested = ALL.filter((g) => !recent.includes(g));
+  const bodyState: Partial<Record<MuscleGroup, MuscleState>> = {};
+  recent.forEach((g) => { bodyState[g] = 'recent'; });
+  selected.forEach((g) => { bodyState[g] = 'work'; });
+  avoid.forEach((g) => { bodyState[g] = 'avoid'; });
 
   // Exercises picked by hand from the library during selection (distinct from
   // the auto-generated plan) — merged into basePlan so they carry through to review.
   const [manualAdditions, setManualAdditions] = useState<PlannedExercise[]>([]);
   const [libSearch, setLibSearch] = useState('');
-
-  const selectedMuscleLabels = useMemo(
-    () => new Set(selected.map((g) => MUSCLE_LABELS[g])),
-    [selected]
-  );
 
   const libResults = useMemo(() => {
     const q = libSearch.trim().toLowerCase();
@@ -259,9 +267,12 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
         (t) => t.name.toLowerCase().includes(q) || t.muscles.some((m) => m.toLowerCase().includes(q))
       ).slice(0, 10);
     }
-    if (selectedMuscleLabels.size === 0) return [];
-    return EXERCISE_TEMPLATES.filter((t) => t.muscles.some((m) => selectedMuscleLabels.has(m))).slice(0, 10);
-  }, [libSearch, selectedMuscleLabels]);
+    if (selected.length === 0) return [];
+    return EXERCISE_TEMPLATES.filter((t) => {
+      const g = groupsFromWords(t.muscles);
+      return g.some((m) => selected.includes(m)) && !groupsFromWords([...t.muscles, ...(t.secondary ?? [])]).some((m) => avoid.includes(m));
+    }).slice(0, 10);
+  }, [libSearch, selected, avoid]);
 
   const addManualExercise = (t: ExerciseTemplate) => {
     const ex = templateToExercise(t);
@@ -276,8 +287,8 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
     setManualAdditions((prev) => prev.filter((e) => e.name !== name));
 
   const basePlan = useMemo(
-    () => [...applyLevel(buildPlan(selected), difficulty), ...manualAdditions],
-    [selected, difficulty, manualAdditions]
+    () => [...fitToTime(applyLevel(buildPlan(selected, avoid), difficulty), minutes), ...manualAdditions],
+    [selected, avoid, difficulty, minutes, manualAdditions]
   );
   const plan     = editedPlan ?? basePlan;
   const duration = estimateDuration(plan);
@@ -290,6 +301,7 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
     }
     setEditedPlan(basePlan.map((ex) => ({ ...ex })));
     setStep('review');
+    document.querySelector('.ios-scroll')?.scrollTo(0, 0);
   };
 
   const adjustField = (i: number, key: 'sets' | 'reps', delta: number) =>
@@ -331,7 +343,7 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
 
   const handleStart = () => {
     startTransition(() => {
-      router.push(`/health/workout?plan=${buildEncoded()}`);
+      router.push(`/health/workout?plan=${encodeURIComponent(buildEncoded())}`);
     });
   };
 
@@ -352,6 +364,8 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
     setShowSchedule(false);
   };
 
+  // Say so when time or an avoided muscle leaves out something that was picked.
+  const leftOut = selected.filter((g) => !plan.some((ex) => ex.primary.includes(g)));
   const strengthMode = mode === 'strength' || mode === 'mixed';
 
   // ── Reusable cardio form (activity · intensity · duration/distance or intervals) ──
@@ -403,7 +417,7 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
   const mobilityList = STRETCH_MOVEMENTS.filter((m) => m.kind === mobilityKind);
   const mobilitySectionEl = (
     <>
-      <SectionLabel>Mobility &amp; stretching · optional</SectionLabel>
+      <SectionLabel>Mobility (optional)</SectionLabel>
       <Segmented
         options={(Object.keys(STRETCH_KIND_LABELS) as StretchKind[]).map((k) => ({ value: k, label: STRETCH_KIND_LABELS[k].split(' ')[0] }))}
         value={mobilityKind}
@@ -461,27 +475,13 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
         </button>
 
         <p className="ios-footnote" style={{ color: 'var(--ios-label-2)', padding: `6px ${GUT}px 0` }}>
-          <span className="ios-num">{plan.length}</span> exercises · ~<span className="ios-num">{duration}</span> min · {selected.length} muscle groups
+          <span className="ios-num">{plan.length}</span> exercises, about <span className="ios-num">{duration}</span> minutes
         </p>
 
-        {/* Body summary */}
-        <div className="ios-list" style={{ margin: '14px 16px 0', padding: 14, display: 'flex', alignItems: 'center', gap: 14 }}>
-          <Body primary={selected} size={104} view={view} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-              {selected.map((g) => <Chip key={g} small selected>{MUSCLE_LABELS[g]}</Chip>)}
-            </div>
-            <Segmented
-              options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]}
-              value={view}
-              onChange={setView}
-              style={{ margin: 0, maxWidth: 170 }}
-            />
-          </div>
-        </div>
+        {selected.length > 0 && <div style={{ padding: '14px 16px 0' }}><BodyPair size={84} state={Object.fromEntries(selected.map((g) => [g, 'work'])) as typeof bodyState} /></div>}
 
         {/* Editable exercise list */}
-        <SectionLabel>Exercises · tap −/+ to adjust</SectionLabel>
+        <SectionLabel>Exercises</SectionLabel>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {plan.map((ex, i) => (
             <div key={i} className="ios-list" style={{ margin: '0 16px' }}>
@@ -501,7 +501,7 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
         </div>
 
         {/* Add exercise from library */}
-        <SectionLabel>Add from library · 120+ exercises</SectionLabel>
+        <SectionLabel>Add an exercise</SectionLabel>
         <div style={{ position: 'relative', margin: '0 16px' }}>
           <input
             value={exSearch}
@@ -535,11 +535,11 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
           <>
             <SectionLabel>Extras</SectionLabel>
             <div className="ios-list" style={{ margin: '0 16px' }}>
-              {stretchBefore && <Cell chevron={false} title="🧘 Warm-up stretching" subtitle="Before" />}
+              {stretchBefore && <Cell chevron={false} title="Warm-up stretching" subtitle="Before" />}
               {reviewCardio && (
                 <Cell
                   chevron={false}
-                  title={`🏃 ${reviewCardio.type}`}
+                  title={`${reviewCardio.type}`}
                   subtitle={`${reviewCardio.durationMin} min${reviewCardio.distanceMiles ? ` · ${reviewCardio.distanceMiles} mi` : ''}`}
                 />
               )}
@@ -547,11 +547,11 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
                 <Cell
                   key={s.name}
                   chevron={false}
-                  title={`🧘 ${s.name}`}
+                  title={`${s.name}`}
                   subtitle={`${STRETCH_KIND_LABELS[s.kind]} · ${s.holdSec > 0 ? `${s.holdSec}s × ${s.rounds}` : `${s.rounds} reps`}`}
                 />
               ))}
-              {stretchAfter && <Cell chevron={false} title="🧘 Cool-down stretching" subtitle="After" />}
+              {stretchAfter && <Cell chevron={false} title="Cool-down stretching" subtitle="After" />}
             </div>
           </>
         )}
@@ -632,73 +632,53 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
         </div>
       )}
 
-      {/* Workout type */}
-      <SectionLabel>Workout type</SectionLabel>
       <Segmented
-        options={[{ value: 'strength', label: 'Strength' }, { value: 'cardio', label: 'Cardio' }, { value: 'mixed', label: 'Mixed' }]}
+        ariaLabel="Workout type"
+        options={[{ value: 'strength', label: 'Strength' }, { value: 'cardio', label: 'Cardio' }, { value: 'mixed', label: 'Both' }]}
         value={mode}
         onChange={setMode}
-        style={{ marginTop: 0 }}
+        style={{ marginTop: 14 }}
       />
 
-      {/* Experience level */}
       {strengthMode && (
-        <>
-          <SectionLabel>Experience level</SectionLabel>
+        <div className="page-pad stack" id="body-picker" style={{ paddingBottom: 0, scrollMarginTop: 16 }}>
           <Segmented
+            ariaLabel="What a tap does"
+            options={[{ value: 'work', label: 'Work these' }, { value: 'avoid', label: 'Avoid these' }]}
+            value={marking}
+            onChange={setMarking}
+            style={{ margin: 0 }}
+          />
+          <BodyPair state={bodyState} onMuscleClick={toggle} />
+          <div className="fig-key">
+            <span><i style={{ background: MUSCLE_COLORS.work }} />Work</span>
+            {recent.length > 0 && <span><i style={{ background: MUSCLE_COLORS.recent }} />Trained in the last 2 days</span>}
+            <span><i style={{ background: MUSCLE_COLORS.avoid }} />Avoid</span>
+          </div>
+          <div className="chip-row" role="group" aria-label="Splits">
+            {PRESETS.map((p) => {
+              const want = p.groups.filter((g) => !avoid.includes(g));
+              return <button type="button" key={p.label} className="ios-chip" aria-pressed={n > 0 && want.length === n && want.every((g) => selected.includes(g))} onClick={() => pick(p.groups)}>{p.label}</button>;
+            })}
+            <button type="button" className="ios-chip" onClick={() => pick(ALL)}>Full body</button>
+            {recent.length > 0 && rested.length > 0 && <button type="button" className="ios-chip" onClick={() => pick(rested)}>What’s rested</button>}
+          </div>
+          <div className="chip-row muscle-chips" role="group" aria-label={marking === 'work' ? 'Muscles to work' : 'Muscles to avoid'}>
+            {ALL.map((g) => <button type="button" key={g} className={`ios-chip${avoid.includes(g) ? ' is-avoid' : ''}`} aria-pressed={(marking === 'work' ? selected : avoid).includes(g)} onClick={() => toggle(g)}>{MUSCLE_LABELS[g]}{avoid.includes(g) && marking === 'work' ? ', avoid' : ''}</button>)}
+          </div>
+          <h2 className="sec-title" style={{ marginTop: 8 }}>How long?</h2>
+          <div className="chip-row" role="group" aria-label="How long">
+            {LENGTHS.map((m) => <button type="button" key={m ?? 0} className="ios-chip" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m ? `${m} min` : 'Any'}</button>)}
+          </div>
+          <h2 className="sec-title" style={{ marginTop: 8 }}>Your level</h2>
+          <Segmented
+            ariaLabel="Your level"
             options={(Object.entries(LEVELS) as [Difficulty, (typeof LEVELS)[Difficulty]][]).map(([k, v]) => ({ value: k, label: v.label }))}
             value={difficulty}
             onChange={setDifficulty}
-            style={{ marginTop: 0 }}
+            style={{ margin: 0 }}
           />
-          <p className="ios-footnote" style={{ color: 'var(--ios-label-2)', padding: '7px 16px 0' }}>{LEVELS[difficulty].hint}</p>
-        </>
-      )}
-
-      {/* Body diagram */}
-      {strengthMode && (
-        <>
-          <SectionLabel>Tap muscles to train</SectionLabel>
-          <div id="body-picker" className="ios-list" style={{ margin: '0 16px', padding: '16px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative', scrollMarginTop: 16 }}>
-            <Segmented
-              options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]}
-              value={view}
-              onChange={setView}
-              style={{ margin: 0, position: 'absolute', top: 14, right: 14, width: 150 }}
-            />
-            <Body primary={selected} view={view} size={240} onMuscleClick={toggle} />
-            {!n && (
-              <p className="ios-footnote" style={{ color: 'var(--ios-label-3)', marginTop: 8 }}>Tap chest, quads, lats… any muscle group.</p>
-            )}
-          </div>
-        </>
-      )}
-
-      {/* Selected pills */}
-      {strengthMode && n > 0 && (
-        <>
-          <SectionLabel>Selected · {n}</SectionLabel>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '0 16px' }}>
-            {selected.map((g) => (
-              <Chip key={g} small selected onClick={() => toggle(g)}>{MUSCLE_LABELS[g]} ✕</Chip>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* Preset splits */}
-      {strengthMode && (
-        <>
-          <SectionLabel>Or pick a split</SectionLabel>
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', padding: '0 16px' }}>
-            {PRESETS.map((p) => {
-              const active = p.groups.length === n && p.groups.every((g) => selected.includes(g));
-              return (
-                <Chip key={p.label} selected={active} onClick={() => setSelected(p.groups)}>{p.label}</Chip>
-              );
-            })}
-          </div>
-        </>
+        </div>
       )}
 
       {/* Cardio activity (cardio-only mode — mixed uses the add-on toggle below) */}
@@ -712,7 +692,7 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
       {/* Live plan preview */}
       {strengthMode && (n > 0 || manualAdditions.length > 0) && (
         <>
-          <SectionLabel>Plan preview · ~{duration} min</SectionLabel>
+          <SectionLabel>Your workout, about {duration} minutes</SectionLabel>
           <div className="ios-list" style={{ margin: '0 16px' }}>
             {plan.map((ex, i) => (
               <div key={i} className="ios-cell">
@@ -728,7 +708,7 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
       {/* Exercise library */}
       {strengthMode && (
         <>
-          <SectionLabel>Exercise library · 120+{n > 0 && !libSearch ? ' · for your selection' : ''}</SectionLabel>
+          <SectionLabel>Add an exercise</SectionLabel>
           <div style={{ margin: '0 16px' }}>
             <input
               value={libSearch}
@@ -764,10 +744,10 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
       )}
 
       {/* Stretching — quick warm-up / cool-down toggles */}
-      <SectionLabel>Stretching · optional</SectionLabel>
+      <SectionLabel>Stretching (optional)</SectionLabel>
       <div style={{ display: 'flex', gap: 10, padding: '0 16px' }}>
-        <Chip selected={stretchBefore} onClick={() => setStretchBefore((v) => !v)}>🧘 Before</Chip>
-        <Chip selected={stretchAfter} onClick={() => setStretchAfter((v) => !v)}>🧘 After</Chip>
+        <Chip selected={stretchBefore} onClick={() => setStretchBefore((v) => !v)}>Before</Chip>
+        <Chip selected={stretchAfter} onClick={() => setStretchAfter((v) => !v)}>After</Chip>
       </div>
 
       {/* Mobility / stretching movement picker */}
@@ -776,7 +756,7 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
       {/* Cardio add-on (strength/mixed only) */}
       {strengthMode && (
         <>
-          <SectionLabel>Cardio · optional</SectionLabel>
+          <SectionLabel>Cardio (optional)</SectionLabel>
           <div style={{ padding: '0 16px' }}>
             <Chip selected={addCardio} onClick={() => setAddCardio((v) => !v)}>{addCardio ? 'Remove cardio' : '+ Add cardio'}</Chip>
           </div>
@@ -784,19 +764,14 @@ export default function BuilderClient({ lastWorkout }: { lastWorkout?: LastWorko
         </>
       )}
 
-      {/* CTA */}
-      <div style={{ marginTop: 24 }}>
-        <button
-          onClick={enterReview}
-          disabled={mode === 'cardio' ? !cardioReady : !n && manualAdditions.length === 0}
-          className="ios-btn ios-btn--primary"
-          style={{ ...primaryBtn, opacity: (mode === 'cardio' ? cardioReady : n || manualAdditions.length > 0) ? 1 : 0.4 }}
-        >
-          {mode === 'cardio' ? 'Start cardio' : `Review plan${n > 0 ? ` · ${plan.length} exercises` : ''}`}
+      {leftOut.length > 0 && plan.length > 0 && <p className="ios-subhead" style={{ padding: '14px 16px 0' }}>This doesn’t reach {leftOut.map((g) => MUSCLE_LABELS[g].toLowerCase()).join(', ')}.{minutes ? ' Give it more time to fit everything.' : ''}</p>}
+      {avoid.length > 0 && n > 0 && plan.length === 0 && <p className="err" style={{ padding: '14px 16px 0' }}>Every exercise for those muscles also uses one you’re avoiding. Change a muscle, or add an exercise yourself.</p>}
+
+      <div className="sticky-cta" style={{ margin: '24px 0 0' }}>
+        <button type="button" onClick={enterReview} className="btn2 btn2--primary" disabled={mode === 'cardio' ? !cardioReady : plan.length === 0}>
+          {mode === 'cardio' ? 'Start cardio' : plan.length ? `Build it, ${plan.length} ${plan.length === 1 ? 'exercise' : 'exercises'}` : 'Pick a muscle to start'}
         </button>
       </div>
-
-      <div style={{ height: 24 }} />
     </div>
   );
 }

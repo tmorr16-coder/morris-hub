@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { LargeTitle } from "@/components/ios";
+import { CareerTabs } from "../_components/CareerTabs";
 import ExperiencesPageClient from "./_components/ExperiencesPageClient";
 
 function formatDate(dateStr: string | null): string {
@@ -79,10 +80,8 @@ export default async function SeventyPercentPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle
-        title="70% · Experiences"
-        subtitle="Growth through challenging on-the-job experiences"
-      />
+      <LargeTitle title="Career" />
+      <CareerTabs current="Wins" />
 
       {/* Stats row */}
       <div

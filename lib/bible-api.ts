@@ -14,7 +14,7 @@ function absHeaders() {
 }
 
 // bible-api.com only serves public-domain translations. Map our version IDs to
-// its translation slugs; anything else falls back to KJV.
+// its translation slugs.
 const FALLBACK_TRANSLATIONS: Record<string, string> = {
   "de4e12af7f28f599-02": "kjv",
   "685d1470fe4d5c3b-01": "asv",
@@ -89,6 +89,10 @@ export const KNOWN_VERSIONS: BibleVersion[] = [
 ];
 
 export const DEFAULT_VERSION_ID = "de4e12af7f28f599-02"; // KJV — always available
+
+/** Translations worth offering: without an api.bible key only the free ones load. */
+export const offeredVersions = (): BibleVersion[] =>
+  process.env.BIBLE_API_KEY ? KNOWN_VERSIONS : KNOWN_VERSIONS.filter((v) => v.id in FALLBACK_TRANSLATIONS);
 
 // ─── Book metadata ────────────────────────────────────────────────────────────
 export const BIBLE_BOOKS: { id: string; name: string; chapters: number; testament: "OT" | "NT" }[] = [
@@ -189,16 +193,9 @@ export async function fetchChapter(
       if (res.ok) {
         const json = await res.json();
         const data = json.data;
-        // ABS returns content as HTML/JSON — parse verses from items array
-        const verses: BibleVerse[] = (data.content ?? [])
-          .filter((item: any) => item.type === "verse" || item.verseId)
-          .map((item: any, idx: number) => ({
-            id: item.id ?? `${chapterId}.${idx + 1}`,
-            reference: item.reference ?? `${bookId} ${chapterNum}:${idx + 1}`,
-            number: parseInt(item.number ?? String(idx + 1)),
-            text: extractText(item),
-          }));
-        return {
+        const verses = parseAbsContent(data.content, book.name, chapterId);
+        // A reply we can't read is no better than none: try the other sources.
+        if (verses.length) return {
           id: chapterId,
           bookId,
           number: String(chapterNum),
@@ -271,7 +268,9 @@ async function fetchChapterFallback(
 ): Promise<BibleChapter> {
   const book = bookById(bookId);
   const bookName = book?.name ?? bookId;
-  const translation = FALLBACK_TRANSLATIONS[bibleId] ?? "kjv";
+  // Never another translation under this one's name.
+  const translation = FALLBACK_TRANSLATIONS[bibleId];
+  if (!translation) throw new Error("This translation is not available");
   const ref = encodeURIComponent(`${bookName} ${chapterNum}`);
   const url = `${FALLBACK_BASE}/${ref}?translation=${translation}&verse_numbers=true`;
   const res = await fetch(url, { next: { revalidate: 86400 }, signal: AbortSignal.timeout(6000) });
@@ -292,12 +291,29 @@ async function fetchChapterFallback(
   };
 }
 
-function extractText(item: any): string {
-  if (typeof item.text === "string") return item.text.trim();
-  if (Array.isArray(item.content)) {
-    return item.content.map((c: any) => (typeof c === "string" ? c : c.text ?? "")).join("").trim();
-  }
-  return "";
+/**
+ * Verses from api.bible's JSON: paragraphs holding verse-number tags and the
+ * text that follows each. One verse can run across paragraphs, and headings
+ * and notes sit among them, so the tree is walked in order.
+ */
+export function parseAbsContent(content: unknown, bookName: string, chapterId: string): BibleVerse[] {
+  type Node = { name?: string; text?: string; attrs?: { style?: string; number?: string; verseId?: string }; items?: Node[] };
+  const text = new Map<number, string>();
+  let current = 0;
+  const walk = (nodes: Node[]) => {
+    for (const n of nodes) {
+      if (n.name === "verse") { current = parseInt(n.attrs?.number ?? "", 10) || current; continue; } // its child is just the number
+      if (n.name === "note" || (n.name === "para" && /^(s\d?|ms\d?|mr|sr|r|cl|cp|cd)$/.test(n.attrs?.style ?? ""))) continue;
+      if (typeof n.text === "string") {
+        const at = parseInt(n.attrs?.verseId?.split(".").pop() ?? "", 10) || current;
+        if (at) text.set(at, (text.get(at) ?? "") + n.text);
+      }
+      if (Array.isArray(n.items)) { walk(n.items); if (n.name === "para" && current) text.set(current, (text.get(current) ?? "") + " "); }
+    }
+  };
+  if (Array.isArray(content)) walk(content as Node[]);
+  return [...text].map(([number, t]) => ({ id: `${chapterId}.${number}`, reference: `${bookName} ${chapterId.split(".")[1]}:${number}`, number, text: cleanVerseText(t) }))
+    .filter((v) => v.text).sort((a, b) => a.number - b.number);
 }
 
 export interface VerseResult {

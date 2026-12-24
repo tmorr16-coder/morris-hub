@@ -40,7 +40,7 @@ export default async function ChildrenPage() {
   if (cards.length > 0) {
     return (
       <IOSScreen>
-        <LargeTitle brand title="Student Success" subtitle="Support each of your kids, at every age" avatarInitial={(user.user_metadata?.full_name ?? "T")[0]?.toUpperCase()} />
+        <LargeTitle title="Student Success" subtitle="Support each of your kids, at every age" avatarInitial={(user.user_metadata?.full_name ?? "T")[0]?.toUpperCase()} />
 
         <Group header={`Kids · ${cards.length}`} footer="Tap a child to open their workspace.">
           {cards.map((c, i) => (
@@ -83,7 +83,7 @@ export default async function ChildrenPage() {
 
   return (
     <IOSScreen>
-      <LargeTitle brand title="Student Success" avatarInitial={(user.user_metadata?.full_name ?? "T")[0]?.toUpperCase()} />
+      <LargeTitle title="Student Success" avatarInitial={(user.user_metadata?.full_name ?? "T")[0]?.toUpperCase()} />
 
       <Group
         header="No children yet"

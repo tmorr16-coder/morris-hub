@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
-import { fetchChapter, bookById, BIBLE_BOOKS, KNOWN_VERSIONS, DEFAULT_VERSION_ID } from "@/lib/bible-api";
+import { fetchChapter, bookById, BIBLE_BOOKS, KNOWN_VERSIONS, DEFAULT_VERSION_ID, offeredVersions } from "@/lib/bible-api";
 import ChapterReader from "./ChapterReader";
 
 interface Props {
@@ -37,7 +37,16 @@ export default async function ChapterPage({ params, searchParams }: Props) {
   const chapterNum = parseInt(chapter);
   if (isNaN(chapterNum) || chapterNum < 1 || chapterNum > book.chapters) notFound();
 
-  const bibleId = v ?? bibleIdParam ?? DEFAULT_VERSION_ID;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = createServiceClient() as any;
+  // The translation in the link, else the one they last chose. Links from a
+  // sermon, a plan or the finder don't name one, and used to mean King James.
+  const known = (id: string | null | undefined) => KNOWN_VERSIONS.some((x) => x.id === id) ? id! : null;
+  let bibleId = known(v) ?? known(bibleIdParam);
+  if (!bibleId) {
+    const { data: pref } = await db.schema("bible").from("user_preferences").select("preferred_bible_id").eq("user_id", user.id).maybeSingle();
+    bibleId = known(pref?.preferred_bible_id) ?? DEFAULT_VERSION_ID;
+  }
 
   let chapterData;
   try {
@@ -46,8 +55,6 @@ export default async function ChapterPage({ params, searchParams }: Props) {
     chapterData = null;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = createServiceClient() as any;
   const [{ data: highlights }, { data: bookmarks }, { data: notes }] = await Promise.all([
     db.schema("bible").from("highlights").select("*").eq("user_id", user.id).eq("bible_id", bibleId).like("verse_id", `${book.id}.${chapterNum}.%`),
     db.schema("bible").from("bookmarks").select("*").eq("user_id", user.id).eq("bible_id", bibleId).eq("book_id", book.id).eq("chapter_num", chapterNum),
@@ -132,12 +139,15 @@ export default async function ChapterPage({ params, searchParams }: Props) {
 
   return (
     <div className="ios-scroll">
+      {/* Keyed: the reader holds its chapter in state, so without this a new
+          translation changed the menu and left the old words on screen, and in the voice. */}
       <ChapterReader
+        key={`${bibleId}:${book.id}:${chapterNum}`}
         book={book}
         chapterNum={chapterNum}
         chapterData={chapterData}
         version={version}
-        allVersions={KNOWN_VERSIONS}
+        allVersions={KNOWN_VERSIONS.filter((x) => x.id === bibleId || offeredVersions().includes(x))}
         prevChapter={prevChapter}
         nextChapter={nextChapter}
         userId={user.id}

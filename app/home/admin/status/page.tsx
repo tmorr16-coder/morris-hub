@@ -217,7 +217,6 @@ export default async function StatusPage() {
   return (
     <IOSScreen>
       <LargeTitle
-        brand
         title="Platform status"
         subtitle={
           brokenConnections.length + eventGroups.length === 0

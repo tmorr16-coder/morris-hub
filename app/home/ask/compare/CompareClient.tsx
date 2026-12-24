@@ -52,6 +52,8 @@ interface Thread {
   at: number;                 // last activity
   models: string[];
   web: boolean;
+  /** Kept for quick reference: listed first, shown in Quick, never aged out. */
+  pinned?: boolean;
   turns: Turn[];
   /**
    * Files the thread carries. Attached once and re-sent on every turn, so a
@@ -253,10 +255,16 @@ async function downscaleImage(file: File, maxEdge = 1280, quality = 0.82): Promi
   }
 }
 
-export default function CompareClient({ connected, pricing, newest = [] }: { connected: boolean; pricing: Pricing; newest?: CatalogModel[] }) {
-  const [question, setQuestion] = useState("");
+/** Pinned conversations survive the cap; the rest are kept newest first. */
+function capped(list: Thread[]): Thread[] {
+  const rest = list.filter((t) => !t.pinned).slice(0, MAX_ENTRIES);
+  return list.filter((t) => t.pinned || rest.includes(t));
+}
+
+export default function CompareClient({ connected, pricing, newest = [], initialQuestion = "", initialThread = null }: { connected: boolean; pricing: Pricing; newest?: CatalogModel[]; initialQuestion?: string; initialThread?: number | null }) {
+  const [question, setQuestion] = useState(initialQuestion);
   const [selected, setSelected] = useState<string[]>(COMPARE_MODELS.map((m) => m.id));
-  const [synthesize, setSynthesize] = useState(false);
+  const [synthesize, setSynthesize] = useState(true); // the bottom line, above the separate answers
   const [web, setWeb] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -518,8 +526,9 @@ export default function CompareClient({ connected, pricing, newest = [] }: { con
         }
       } catch { /* ignore */ }
     }
-    if (!saved.length) return;
-    setThreads(saved);
+    // Carry on with nothing saved here: this may be a new device, and the
+    // conversations are on the server. Returning early hid all of them.
+    if (saved.length) setThreads(saved);
 
     // Then reconcile with the server, so a conversation started elsewhere shows
     // up here. Local wins on a tie: it is the copy with this browser's
@@ -533,11 +542,16 @@ export default function CompareClient({ connected, pricing, newest = [] }: { con
         const byId = new Map<number, Thread>();
         for (const t of remote as Thread[]) if (t?.id) byId.set(t.id, t);
         for (const t of saved) if (t?.id) byId.set(t.id, t);
-        const merged = [...byId.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, MAX_ENTRIES);
+        const merged = capped([...byId.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)));
         setThreads(merged);
+        const wanted = initialThread != null && merged.find((t) => t.id === initialThread);
+        if (wanted && !saved.some((t) => t.id === initialThread)) open(wanted);
       } catch { /* keep the local list */ }
     })();
-    if (saved[0].turns.some((t) => t.results)) open(saved[0]);
+    // Arriving with a question or for one conversation beats resuming the last.
+    const wanted = initialThread != null ? saved.find((t) => t.id === initialThread) : undefined;
+    if (wanted) open(wanted);
+    else if (initialThread == null && !initialQuestion && saved[0]?.turns.some((t) => t.results)) open(saved[0]);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -577,7 +591,7 @@ export default function CompareClient({ connected, pricing, newest = [] }: { con
   }
 
   function persistThreads(next: Thread[]) {
-    let list = next.slice(0, MAX_ENTRIES);
+    let list = capped(next);
     // Shed old images first, then drop the oldest threads until it fits.
     if (JSON.stringify(list).length > MAX_BYTES) list = shedOldImages(list);
     while (list.length > 1 && JSON.stringify(list).length > MAX_BYTES) list = list.slice(0, -1);
@@ -600,6 +614,14 @@ export default function CompareClient({ connected, pricing, newest = [] }: { con
     try { localStorage.removeItem(RUNS_KEY); localStorage.removeItem(LEGACY_KEY); } catch { /* ignore */ }
   }
 
+  function togglePin(t: Thread) {
+    const changed = { ...t, pinned: !t.pinned };
+    persistThreads(threads.map((x) => (x.id === t.id ? changed : x)));
+    if (thread?.id === t.id) setThread(changed);
+    syncThread(changed);
+    setNotice(changed.pinned ? "Pinned. It’s also under Quick." : "Unpinned.");
+  }
+
   function removeThread(id: number) {
     fetch(`/api/ask/compare/threads?id=${id}`, { method: "DELETE" }).catch(() => { /* best effort */ });
     persistThreads(threads.filter((t) => t.id !== id));
@@ -613,7 +635,7 @@ export default function CompareClient({ connected, pricing, newest = [] }: { con
     setThread(t);
     setQuestion("");
     setWeb(t.web);
-    setSynthesize(answered.some((x) => x.synthesis));
+    setSynthesize(answered.some((x) => x.synthesis) || answered.length === 0);
     if (t.models.length) setSelected(t.models.slice(0, 4));
     // Reopening a conversation brings its files back with it, so a follow-up
     // asked days later still lands with the document attached.
@@ -905,6 +927,11 @@ export default function CompareClient({ connected, pricing, newest = [] }: { con
             <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0 2px" }}>
               <span className="pc-meta">{ago(turn.at)}</span>
               <span style={{ flex: 1 }} />
+              {idx === 0 && thread && !isLive && (
+                <button onClick={() => togglePin(thread)} className="pc-link" aria-pressed={!!thread.pinned}>
+                  {thread.pinned ? "Unpin" : "Pin"}
+                </button>
+              )}
               {hasBody && (
                 <button onClick={() => toggleCollapse(turn.at)} className="pc-link">
                   {isCollapsed ? "Show answers" : "Hide"}
@@ -920,7 +947,7 @@ export default function CompareClient({ connected, pricing, newest = [] }: { con
 
             {!isCollapsed && turn.synthesis && (
               <div className="pc-synth">
-                <div className="pc-synth-h"><Icon d={P.sparkle} size={14} fill /> Merged answer</div>
+                <div className="pc-synth-h"><Icon d={P.sparkle} size={14} fill /> Bottom line</div>
                 <Scroller maxHeight="min(64vh, 620px)">
                   <div className="pc-prose" dangerouslySetInnerHTML={{ __html: md(turn.synthesis) }} />
                 </Scroller>
@@ -1262,7 +1289,7 @@ export default function CompareClient({ connected, pricing, newest = [] }: { con
                     <div className="pc-recent-q">{t.turns[0].q}</div>
                     <div className="pc-recent-sub">
                       {answers
-                        ? `${qs} question${qs === 1 ? "" : "s"} · ${answers} saved answer${answers === 1 ? "" : "s"} · ${ago(t.at)}${cost > 0 ? ` · ${fmtCost(cost)}` : ""}`
+                        ? `${t.pinned ? "Pinned · " : ""}${qs} question${qs === 1 ? "" : "s"} · ${answers} saved answer${answers === 1 ? "" : "s"} · ${ago(t.at)}${cost > 0 ? ` · ${fmtCost(cost)}` : ""}`
                         : "tap to ask again"}
                     </div>
                   </button>

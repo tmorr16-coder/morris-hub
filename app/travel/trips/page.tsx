@@ -31,7 +31,7 @@ export default async function TripsPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle brand title="Trips" subtitle="Upcoming and active travel" />
+      <LargeTitle title="Trips" subtitle="Upcoming and active travel" />
       <div style={{ padding: "0 16px" }}>
         {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
         <TripsClient trips={(trips ?? []) as any} segments={segments as any} />

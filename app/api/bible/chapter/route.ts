@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { BIBLE_BOOKS, fetchChapter } from "@/lib/bible-api";
+import { BIBLE_BOOKS, DEFAULT_VERSION_ID, KNOWN_VERSIONS, fetchChapter } from "@/lib/bible-api";
 
-const DEFAULT_BIBLE_ID = "de4e12af7f28f599-02";
-const ALLOWED_BIBLE_IDS = new Set([
-  "de4e12af7f28f599-02",
-  "685d1470fe4d5c3b-01",
-  "9879dbb7cfe39e4d-01",
-  "01b29f4b342acc35-01",
-]);
+// Everything the reader offers. This was four of them, and the rest quietly came
+// back as King James when read-aloud moved on to the next chapter.
+const ALLOWED_BIBLE_IDS = new Set(KNOWN_VERSIONS.map((v) => v.id));
 const ALLOWED_BOOK_IDS = new Set(BIBLE_BOOKS.map((b) => b.id));
 
 export async function GET(req: NextRequest) {
@@ -18,9 +14,8 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const requestedBibleId = searchParams.get("bibleId");
-  const bibleId = requestedBibleId && ALLOWED_BIBLE_IDS.has(requestedBibleId)
-    ? requestedBibleId
-    : DEFAULT_BIBLE_ID;
+  const bibleId = requestedBibleId ?? DEFAULT_VERSION_ID;
+  if (!ALLOWED_BIBLE_IDS.has(bibleId)) return new NextResponse("Unknown translation", { status: 400 });
   const bookId = searchParams.get("bookId");
   const chapter = parseInt(searchParams.get("chapter") ?? "1");
 

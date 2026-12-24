@@ -1,10 +1,12 @@
 export const dynamic = "force-dynamic";
 
+import { requireFinanceAccess } from "@/lib/finance/access";
 import { loadPlan } from "../../retirement/actions";
 import { LargeTitle } from "@/components/ios";
 import TaxEstimatorClient from "./_components/TaxEstimatorClient";
 
 export default async function TaxEstimatePage() {
+  await requireFinanceAccess(); // before the catch below, which would swallow its redirect
   const plan = await loadPlan().catch(() => null);
 
   // Seed filing status + state rate from the retirement plan when available.

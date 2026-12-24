@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { TodayIcon, PeopleIcon, HeartIcon, EllipsisIcon, PlusIcon } from "./icons";
-import { CaptureSheet, type FamilyMember } from "./CaptureSheet";
+import { TodayIcon, PeopleIcon, HeartIcon, GridIcon } from "./icons";
+import { CaptureSheet, type CaptureType, type FamilyMember } from "./CaptureSheet";
+import { QuickSheet } from "./QuickSheet";
 import { useNavMode } from "@/components/NavModeProvider";
 
 type TabKey = "today" | "family" | "health" | "more";
@@ -11,20 +12,20 @@ const ICON: Record<TabKey, (p: { "aria-hidden": true }) => React.ReactNode> = {
   today: TodayIcon,
   family: PeopleIcon,
   health: HeartIcon,
-  more: EllipsisIcon,
+  more: GridIcon,
 };
 
 const DEFAULT_TABS: { key: TabKey; label: string; href: string }[] = [
   { key: "today", label: "Today", href: "/home" },
   { key: "family", label: "Family", href: "/home/family" },
   { key: "health", label: "Health", href: "/health" },
-  { key: "more", label: "More", href: "/home/more" },
+  { key: "more", label: "Apps", href: "/home/more" },
 ];
 
 /**
- * Translucent iOS tab bar with a center + Capture button that opens the
- * Quick Capture sheet. The four tabs optimize for the family's high-use areas;
- * override via `tabs` if needed.
+ * The bar at the bottom of every screen. The button in the middle opens Quick:
+ * one box for a verse or a question, plus the panel, the news and adding a
+ * reminder, so the things reached for most are one tap from anywhere.
  */
 export function TabBar({
   current,
@@ -42,7 +43,8 @@ export function TabBar({
   /** When provided, tabs switch in place (call this) instead of navigating. */
   onSelect?: (key: TabKey) => void;
 }) {
-  const [captureOpen, setCaptureOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [capture, setCapture] = useState<CaptureType | null>(null);
   const { mode } = useNavMode();
   // The Family/Me slot follows the current scope: solo users (and anyone who
   // toggled "Me" on Today) get a "Me" tab → their personal dashboard.
@@ -83,20 +85,26 @@ export function TabBar({
       <nav className="ios-tabbar" aria-label="Primary">
         {left.map(tab)}
         <button
-          className="ios-tab ios-tab--capture"
-          onClick={() => setCaptureOpen(true)}
-          aria-label="Quick capture"
+          type="button"
+          className="ios-tab ios-tab--quick"
+          onClick={() => setQuickOpen(true)}
           aria-haspopup="dialog"
         >
-          <span className="ios-capture-fab">
-            <PlusIcon aria-hidden />
-          </span>
+          <span>Quick</span>
         </button>
         {right.map(tab)}
       </nav>
+      {quickOpen && (
+        <QuickSheet
+          onClose={() => setQuickOpen(false)}
+          onAdd={(type) => { setQuickOpen(false); setCapture(type); }}
+        />
+      )}
       <CaptureSheet
-        open={captureOpen}
-        onClose={() => setCaptureOpen(false)}
+        key={capture ?? "closed"}
+        open={capture !== null}
+        initialType={capture ?? "reminder"}
+        onClose={() => setCapture(null)}
         members={members}
         currentUserId={currentUserId}
         sourceApp={sourceApp}

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { financeLocked } from "@/lib/finance/pin";
 import { redirect } from "next/navigation";
 import { getCurrentUser, createServiceClient } from "@/lib/supabase/server";
 import { getPreferences } from "@/lib/prefs";
@@ -70,7 +71,7 @@ export default async function InvestmentsPage() {
   const stockPlanRows = (manualRows ?? []) as { balance: number | null; unvested_value: number | null }[];
   const stockPlanVested = stockPlanRows.reduce((s, r) => s + (r.balance ?? 0), 0);
   const stockPlanUnvested = stockPlanRows.reduce((s, r) => s + (r.unvested_value ?? 0), 0);
-  const hasStockPlan = stockPlanUnvested > 0;
+  const hasStockPlan = stockPlanUnvested > 0 && !(await financeLocked(user.id));
 
   const equity = account ? Number(account.equity) : null;
   const lastEquity = account ? Number(account.last_equity) : null;

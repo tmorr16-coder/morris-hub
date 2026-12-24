@@ -17,7 +17,7 @@ export default function ResumeReadingButton() {
 
   return (
     <Link
-      href={`/bible/read/${session.bookId}/${session.chapter}?v=${encodeURIComponent(session.bibleId)}`}
+      href={`/bible/read/${session.bookId}/${session.chapter}?v=${encodeURIComponent(session.bibleId)}${session.verse ? `#v${session.verse}` : ""}`}
       style={{
         display: "flex",
         alignItems: "center",

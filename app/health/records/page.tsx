@@ -18,6 +18,7 @@ import {
   type BiomarkerCategory,
   type ResultStatus,
 } from "@/lib/health/biomarkers";
+import { HealthTabs } from "../_components/HealthTabs";
 import { ResultRow, StatusBadge, type LabResultRow } from "./_components/ResultRow";
 
 interface DocumentRow {
@@ -186,34 +187,15 @@ export default async function HealthRecordsPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle
-        title="Health Records"
-        subtitle={
-          latestDate
-            ? `Last results ${formatDate(latestDate)}${latestDoc?.source ? ` · ${latestDoc.source}` : ""}`
-            : "Labs, scans and vitals in one place"
-        }
-      />
-
-      {!hasAnything && (
-        <div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-            <IconBadge color="var(--ios-tint)"><Icons.ChecklistIcon /></IconBadge>
-            <div className="ios-headline">Add your first record</div>
-          </div>
-          <div className="ios-subhead" style={{ color: "var(--ios-label-2)", lineHeight: 1.5, marginBottom: 12 }}>
-            Upload a lab report, a body-composition scan or a visit summary — a photo or PDF works.
-            Every value is read off the document, checked against its reference range, and tracked
-            so you can see which way it&apos;s moving.
-          </div>
-          <Link
-            href="/health/records/import"
-            style={{ display: "inline-block", padding: "10px 16px", borderRadius: 10, background: "var(--ios-tint)", color: "var(--ios-on-tint)", fontWeight: 600, fontSize: 15, textDecoration: "none" }}
-          >
-            Add a record →
-          </Link>
+      <LargeTitle title="Health" />
+      <HealthTabs current="Records" />
+      <div className="page-pad stack" style={{ paddingBottom: 4 }}>
+        <div className="two-up">
+          <Link className="btn2 btn2--primary" href="/health/records/import">Add a report</Link>
+          <Link className="btn2" href="/health/records/vitals">Log vitals</Link>
         </div>
-      )}
+        {!hasAnything && <p className="ios-subhead">Add a lab report, body scan or visit summary as a photo or PDF. Each value is read off it and checked against its range, so you can see which way it’s moving.</p>}
+      </div>
 
       {/* Standing of the most recent draw, in one line of counts. */}
       {latestPanel.length > 0 && (
@@ -384,23 +366,6 @@ export default async function HealthRecordsPage() {
           ))}
         </Group>
       )}
-
-      <div style={{ display: "flex", gap: 10, padding: "18px 16px 0" }}>
-        {[
-          { href: "/health/records/import", label: "Add record", icon: <Icons.PlusIcon /> },
-          { href: "/health/records/vitals", label: "Log vitals", icon: <Icons.HeartIcon /> },
-        ].map((q) => (
-          <Link
-            key={q.label}
-            href={q.href}
-            className="ios-list"
-            style={{ flex: 1, padding: "12px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, margin: 0, color: "var(--ios-tint)" }}
-          >
-            <span style={{ display: "flex", width: 22, height: 22 }}>{q.icon}</span>
-            <span className="ios-caption" style={{ color: "var(--ios-label)" }}>{q.label}</span>
-          </Link>
-        ))}
-      </div>
 
       <p className="ios-caption" style={{ color: "var(--ios-label-2)", padding: "18px 16px 0", lineHeight: 1.5 }}>
         Your records are private to your account and are never shared with family members.

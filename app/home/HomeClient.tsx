@@ -7,7 +7,7 @@
 // production TodayHubIOS presentation inside the iOS scope with the real
 // translucent tab bar + Quick Capture.
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { IOSScreen, TabBar } from "@/components/ios";
 import TodayHubIOS, {
@@ -15,7 +15,7 @@ import TodayHubIOS, {
 } from "./_components/TodayHubIOS";
 import {
   toggleTodo, updateTodo, deleteTodo,
-  completeReminder, completeCourseReminder, snoozeReminder, deleteReminder, updateReminder,
+  completeReminder, completeCourseReminder, reopenItem, snoozeReminder, deleteReminder, updateReminder,
 } from "./actions";
 
 export default function HomeClient({
@@ -54,10 +54,19 @@ export default function HomeClient({
       const res = await action.catch(() => ({ error: "failed" }) as { error?: string });
       if (res?.error) {
         revert();
+        setNote({ text: "That didn’t save. Try again." });
         router.refresh();
       }
     });
   }
+
+  // One line above the bar after something is marked done, with a way back.
+  const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 8000);
+    return () => clearTimeout(t);
+  }, [note]);
 
   const dropByAction = (actionId: string) => {
     setAttention((prev) => prev.filter((a) => a.actionId !== actionId));
@@ -83,6 +92,15 @@ export default function HomeClient({
       : null;
     if (!action) return;
     run(action, revert);
+    const title = snapA.find((a) => a.actionId === actionId)?.title ?? snapT.find((t) => t.actionId === actionId)?.label ?? snapP.find((p) => p.id === actionId)?.title ?? "Done";
+    setNote({
+      text: `${title}: done`,
+      undo: () => {
+        setNote(null); revert();
+        // After the first save lands, or the two could arrive the wrong way round.
+        run(action.then(() => kind === "todo" ? toggleTodo(actionId, false) : reopenItem(kind as "reminder" | "course_reminder", actionId)), () => dropByAction(actionId));
+      },
+    });
   };
 
   const onDeleteItem = (kind: ItemKind, actionId: string) => {
@@ -154,6 +172,12 @@ export default function HomeClient({
           onSnoozeItem={onSnoozeItem}
           onEditItem={onEditItem}
         />
+        {note && (
+          <div className="undo-bar" role="status">
+            <span>{note.text}</span>
+            {note.undo && <button type="button" onClick={note.undo}>Undo</button>}
+          </div>
+        )}
         <TabBar current="today" members={members} currentUserId={currentUserId} sourceApp="hub" />
       </IOSScreen>
     </>

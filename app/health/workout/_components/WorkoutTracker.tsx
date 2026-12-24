@@ -759,7 +759,7 @@ export default function WorkoutTracker({ userId, initialExercises, initialWarmup
           zIndex: 40,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px 12px 56px" }}>
           {/* Session label + volume */}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="ios-subhead" style={{ fontWeight: 600, color: "var(--ios-label)", lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 5 }}>

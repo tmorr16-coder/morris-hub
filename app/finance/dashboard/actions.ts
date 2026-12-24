@@ -1,13 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
+import { requireFinanceAccess } from "@/lib/finance/access";
 import { syncItem } from "@/lib/finance/sync";
 
 export async function syncAll(): Promise<{ ok: boolean; synced?: number; error?: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "not authenticated" };
+  const { user } = await requireFinanceAccess();
 
   const service = createServiceClient();
   const { data: items, error } = await service

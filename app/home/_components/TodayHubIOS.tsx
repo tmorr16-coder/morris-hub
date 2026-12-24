@@ -1,17 +1,16 @@
 "use client";
 
-// Production, props-driven presentation of the iOS-native Today hub. The server
-// /home page maps its real data into these props and renders this inside an
-// <IOSScreen>. The /ios-demo TodayScreen feeds it mock props — so this exact
-// component is what ships. No data fetching here; presentation only.
+// Today. The server page (app/home/page.tsx) maps real data into these props;
+// HomeClient holds the lists so a tap applies at once. Presentation only.
+//
+// Order is the point: the one thing worth knowing, what needs you, the day,
+// then family. Everything that is a shortcut lives in Quick and Apps.
 
 import { useState } from "react";
-import {
-  LargeTitle, Group, Cell, IconBadge,
-  GlanceGrid, GlanceTile, Segmented, SeverityBadge, AskMorrisPill, Icons,
-  type Severity,
-} from "@/components/ios";
+import Link from "next/link";
+import type { Severity } from "@/components/ios";
 import { useNavMode } from "@/components/NavModeProvider";
+import { dayBrief, overlaps } from "@/lib/day-brief";
 import ItemActionSheet, { isActionable, type SheetTarget } from "./ItemActionSheet";
 
 export type ItemKind = "reminder" | "course_reminder" | "todo" | "workout" | "conflict" | "other";
@@ -19,8 +18,8 @@ export type ItemKind = "reminder" | "course_reminder" | "todo" | "workout" | "co
 export type GlanceKey = "weather" | "reminders" | "health" | "money";
 export interface GlanceItem { value: React.ReactNode; sub?: React.ReactNode; badge?: React.ReactNode; href: string; }
 
-export interface AttentionItem { id: string; severity: Severity; title: string; context: React.ReactNode; category: string; href: string; kind: ItemKind; actionId: string; }
-export interface TimelineRow { id: string; time: string; label: string; category: string; kind: ItemKind; actionId: string; href?: string; }
+export interface AttentionItem { id: string; severity: Severity; title: string; context: React.ReactNode; category: string; href: string; kind: ItemKind; actionId: string; /** Label for items that open somewhere instead of being ticked off. */ action?: string; bill?: boolean; }
+export interface TimelineRow { id: string; time: string; label: string; category: string; kind: ItemKind; actionId: string; href?: string; mins?: number | null; person?: string; }
 export interface PriorityRow { id: string; title: string; done?: boolean; flag?: string; }
 export interface FamilyRow { id: string; name: string; status: string; color: string; initial: string; href: string; }
 
@@ -28,6 +27,8 @@ export interface TodayHubProps {
   firstName: string;
   dateLabel: string;
   greeting: string;
+  /** Minutes after local midnight when the page was made. */
+  nowMins?: number;
   glance: Partial<Record<GlanceKey, GlanceItem>>;
   attention: AttentionItem[];
   timeline: TimelineRow[];
@@ -45,8 +46,6 @@ export interface TodayHubProps {
   onSnoozeItem?: (actionId: string, until: string) => void;
   /** Edit an item's title and/or due date. */
   onEditItem?: (kind: ItemKind, actionId: string, patch: { title?: string; due?: string | null }) => void;
-  /** Quick-actions row rendered under the glance grid. */
-  quickActions?: React.ReactNode;
   /** Setup/activation checklist, shown near the top until setup is complete. */
   setupChecklist?: React.ReactNode;
   /** The one child pinned to this user's Today, under the glance grid. */
@@ -55,209 +54,143 @@ export interface TodayHubProps {
   slot?: React.ReactNode;
 }
 
-// category → SF-symbol-style icon + accent color
-const CAT: Record<string, { icon: React.ReactNode; color: string }> = {
-  workout: { icon: <Icons.DumbbellIcon />, color: "var(--ios-green)" },
-  health: { icon: <Icons.HeartIcon />, color: "var(--ios-green)" },
-  medication: { icon: <Icons.PillIcon />, color: "var(--ios-green)" },
-  bill: { icon: <Icons.WalletIcon />, color: "var(--ios-finance)" },
-  finance: { icon: <Icons.WalletIcon />, color: "var(--ios-finance)" },
-  appointment: { icon: <Icons.CalendarIcon />, color: "var(--ios-orange)" },
-  calendar: { icon: <Icons.CalendarIcon />, color: "var(--ios-orange)" },
-  family: { icon: <Icons.PeopleIcon />, color: "var(--ios-orange)" },
-  work: { icon: <Icons.BriefcaseIcon />, color: "var(--ios-tint)" },
-  course: { icon: <Icons.BookIcon />, color: "var(--ios-tint)" },
-  todo: { icon: <Icons.ChecklistIcon />, color: "var(--ios-tint)" },
-  general: { icon: <Icons.BellIcon />, color: "var(--ios-tint)" },
-};
-const cat = (k: string) => CAT[k] ?? CAT.general;
-
-const SunIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-  </svg>
-);
-
-const GLANCE_META: Record<GlanceKey, { label: string; accent: string; icon: React.ReactNode }> = {
-  weather: { label: "Weather", accent: "var(--ios-travel)", icon: <SunIcon /> },
-  reminders: { label: "Reminders", accent: "var(--ios-orange)", icon: <Icons.BellIcon /> },
-  health: { label: "Health", accent: "var(--ios-health)", icon: <Icons.HeartIcon /> },
-  money: { label: "Money", accent: "var(--ios-money)", icon: <Icons.WalletIcon /> },
-};
-const GLANCE_ORDER: GlanceKey[] = ["weather", "reminders", "health", "money"];
+const NEEDS_SHOWN = 4;
 
 export default function TodayHubIOS({
-  firstName, dateLabel, greeting, glance, attention, timeline, priorities, family,
+  firstName, dateLabel, greeting, nowMins = 0, glance, attention, timeline, priorities, family,
   onOpenMoney, onOpenAsk, onToggleTodo,
   onCompleteItem, onDeleteItem, onSnoozeItem, onEditItem,
-  quickActions, setupChecklist, pinnedChild, slot,
+  setupChecklist, pinnedChild, slot,
 }: TodayHubProps) {
-  // Scope lives in the shared nav context so toggling here also updates the
-  // footer's Family/Me tab (and vice-versa), and persists across screens.
   const { personal, mode, setMode } = useNavMode();
-  const glanceKeys = GLANCE_ORDER.filter((k) => glance[k]);
-
-  // "Next up" — surface the single most immediate item (top attention item, else
-  // the next scheduled plan row) as a prominent card, and drop it from the list
-  // below so it isn't shown twice.
-  const nextUp = attention[0] ?? null;
-  const attentionRest = nextUp ? attention.slice(1) : attention;
-
-  // Which item's action sheet is open (null = closed).
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  // The overlap is what the card at the top is for; it isn't also a chore.
+  const needs = attention.filter((a) => a.kind !== "conflict");
+  const shown = showAll ? needs : needs.slice(0, NEEDS_SHOWN);
+  const waiting = new Set(needs.map((a) => a.actionId).filter(Boolean));
+  const day = timeline.filter((t) => (t.mins ?? null) !== null || !waiting.has(t.actionId));
+  const items = day.map((t) => ({ id: t.id, label: t.label, time: t.time, mins: t.mins ?? null }));
+  const brief = dayBrief(items, needs, nowMins);
+  const clash = new Set(overlaps(items).flat().map((d) => d.id));
+
+  const openSheet = (i: { kind: ItemKind; actionId: string; href?: string }, title: string) => setSheet({ kind: i.kind, actionId: i.actionId, title, href: i.href });
+  const briefItem = brief.kind === "item" ? needs.find((a) => a.id === brief.id) : null;
+  const briefRow = brief.kind === "overlap" ? day.find((t) => t.id === brief.ids[1]) : brief.kind === "next" ? day.find((t) => t.id === brief.id) : null;
+  const briefAct = briefItem && isActionable(briefItem.kind)
+    ? <button type="button" className="btn2" onClick={() => onCompleteItem?.(briefItem.kind, briefItem.actionId)}>Mark done</button>
+    : briefItem ? <Link className="btn2" href={briefItem.href}>{briefItem.action ?? "Open"}</Link>
+    : briefRow && isActionable(briefRow.kind) ? <button type="button" className="btn2" onClick={() => openSheet(briefRow, briefRow.label)}>{brief.kind === "overlap" ? "Change time" : "Open"}</button>
+    : briefRow?.href ? <Link className="btn2" href={briefRow.href}>Open</Link> : null;
 
   return (
-    <>
-      <LargeTitle
-        brand
-        title="Today"
-        subtitle={`${dateLabel} · ${greeting}, ${firstName}`}
-        avatarInitial={firstName[0]?.toUpperCase()}
-        onCompose={onOpenAsk}
-        composeLabel="Ask Morris"
-        composeIcon={<Icons.SparkleIcon aria-hidden style={{ width: 24, height: 24 }} />}
-      />
+    <div className="page-pad stack stack--lg today">
+      <header className="today-head">
+        <div>
+          <p>{dateLabel}</p>
+          <h1 className="ios-large-title">{greeting}, {firstName}</h1>
+        </div>
+        <Link href="/settings" className="today-avatar" aria-label="Settings">{firstName[0]?.toUpperCase()}</Link>
+      </header>
 
-      {/* Solo users have no "family" scope — hide the toggle and show only their own view. */}
-      {!personal && (
-        <Segmented
-          ariaLabel="Scope"
-          value={mode}
-          onChange={setMode}
-          options={[{ value: "family", label: "Family" }, { value: "personal", label: "Me" }]}
-        />
-      )}
+      <div className="stack">
+        <section className="hero" aria-label="Your day in a sentence">
+          <div>
+            <p className="hero-lead">{brief.text}</p>
+            {glance.weather && <p className="hero-weather"><Link href={glance.weather.href}>{glance.weather.value} <span>{glance.weather.sub}</span></Link></p>}
+          </div>
+          <div className="two-up">
+            {briefAct}
+            <button type="button" className={briefAct ? "btn2 btn2--ghost" : "btn2"} onClick={onOpenAsk}>Ask Morris</button>
+          </div>
+        </section>
+        <div className="two-up">
+          <Link className="tile tile--news" href="/news"><b>News</b><span>Today’s stories</span></Link>
+          <Link className="tile tile--panel" href="/home/ask/compare"><b>Panel</b><span>Ask several AIs</span></Link>
+        </div>
+      </div>
 
-      {setupChecklist}
+      <section className="stack" id="needs-attention">
+        <div className="row-between"><h2 className="sec-title">Needs you</h2><span className="ios-subhead muted">{needs.length ? `${needs.length} left` : "All clear"}</span></div>
+        {needs.length > 0 && (
+          <div className="plain-card">
+            {shown.map((a) => {
+              const act = a.actionId && isActionable(a.kind);
+              const text = <><b>{a.title}</b><small>{a.context}</small></>;
+              return (
+                <div className="line" key={a.id}>
+                  {act ? <button type="button" className="line-main" onClick={() => openSheet(a, a.title)}>{text}</button> : <Link className="line-main" href={a.href}>{text}</Link>}
+                  {act
+                    ? <button type="button" className="btn2 btn2--sm" aria-label={`${a.bill ? "Paid" : "Done"}: ${a.title}`} onClick={() => onCompleteItem?.(a.kind, a.actionId)}>{a.bill ? "Paid" : "Done"}</button>
+                    : <Link className="btn2 btn2--sm" aria-label={`${a.action ?? "Open"}: ${a.title}`} href={a.href}>{a.action && a.action.length < 9 ? a.action : "Open"}</Link>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {needs.length > NEEDS_SHOWN && <button type="button" className="text-btn text-btn--start" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show ${needs.length - NEEDS_SHOWN} more`}</button>}
+      </section>
 
-      {glanceKeys.length > 0 && (
-        <GlanceGrid>
-          {glanceKeys.map((k) => {
-            const g = glance[k]!;
-            const meta = GLANCE_META[k];
-            return (
-              <GlanceTile
-                key={k}
-                label={meta.label}
-                accent={meta.accent}
-                icon={g.badge == null ? meta.icon : undefined}
-                badge={g.badge}
-                value={g.value}
-                sub={g.sub}
-                href={g.href}
-                onClick={k === "money" ? onOpenMoney : undefined}
-              />
-            );
-          })}
-        </GlanceGrid>
-      )}
+      <section className="stack" id="today-plan">
+        <div className="row-between"><h2 className="sec-title">The day</h2><Link className="text-btn" href="/home/family/calendar">Calendar</Link></div>
+        {day.length === 0 ? <p className="ios-subhead muted">Nothing on the calendar today.</p> : (
+          <div className="day-list">
+            {day.map((t) => {
+              const text = <><span className="day-time">{t.time}</span><span>{t.label}{t.person ? <small>{t.person}</small> : null}{clash.has(t.id) ? <em> overlaps</em> : null}</span></>;
+              const cls = `day-row${clash.has(t.id) ? " is-clash" : ""}${t.mins != null && t.mins < nowMins ? " is-past" : ""}`;
+              return t.actionId && isActionable(t.kind)
+                ? <button type="button" key={t.id} className={cls} onClick={() => openSheet(t, t.label)}>{text}</button>
+                : t.href ? <Link key={t.id} className={cls} href={t.href}>{text}</Link> : <div key={t.id} className={cls}>{text}</div>;
+            })}
+          </div>
+        )}
+      </section>
 
-      {pinnedChild}
-
-      {nextUp && (() => {
-        const c = cat(nextUp.category);
-        const act = nextUp.actionId && isActionable(nextUp.kind);
-        const open = act
-          ? () => setSheet({ kind: nextUp.kind, actionId: nextUp.actionId, title: nextUp.title, href: nextUp.href })
-          : undefined;
-        const inner = (
-          <>
-            <div className="ios-caption" style={{ color: "var(--ios-label-2)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>Next up</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <IconBadge color={c.color}>{c.icon}</IconBadge>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="ios-headline" style={{ color: "var(--ios-label)" }}>{nextUp.title}</div>
-                <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginTop: 1 }}><SeverityBadge level={nextUp.severity} /> · {nextUp.context}</div>
+      {(mode === "personal" || personal) && priorities.length > 0 && (
+        <section className="stack">
+          <div className="row-between"><h2 className="sec-title">To do</h2><Link className="text-btn" href="/home/tasks">All</Link></div>
+          <div className="plain-card">
+            {priorities.slice(0, 6).map((p) => (
+              <div className="line" key={p.id}>
+                <TodoCircle checked={p.done} onClick={onToggleTodo ? () => onToggleTodo(p.id, !p.done) : undefined} />
+                <button type="button" className="line-main" onClick={() => setSheet({ kind: "todo", actionId: p.id, title: p.title, href: "/home/tasks" })}>
+                  <b>{p.done ? <s>{p.title}</s> : p.title}</b>{p.flag && <small>{p.flag}</small>}
+                </button>
               </div>
-              <span className="ios-chevron" aria-hidden><Icons.ChevronRight /></span>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!personal && (
+        <section className="stack" id="family">
+          <div className="row-between">
+            <h2 className="sec-title">Family</h2>
+            <button type="button" className="text-btn" onClick={() => setMode(mode === "personal" ? "family" : "personal")}>{mode === "personal" ? "Show family" : "Just me"}</button>
+          </div>
+          {mode === "family" && (
+            <div className="fam-grid">
+              {family.map((m) => <Link key={m.id} href={m.href}><b>{m.name}</b><small>{m.status}</small></Link>)}
             </div>
-          </>
-        );
-        const style: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", background: "var(--ios-cell)", borderRadius: "var(--ios-radius-card)", padding: 16, margin: "4px 16px 0", border: "none", cursor: "pointer" };
-        return act
-          ? <button onClick={open} style={style}>{inner}</button>
-          : <a href={nextUp.href} style={{ ...style, textDecoration: "none" }}>{inner}</a>;
-      })()}
-
-      {quickActions}
-
-      <AskMorrisPill onClick={onOpenAsk} />
-
-      {slot}
-
-      {attentionRest.length > 0 && (
-        <Group header="Needs attention" id="needs-attention">
-          {attentionRest.map((a) => {
-            const c = cat(a.category);
-            const act = a.actionId && isActionable(a.kind);
-            return (
-              <Cell
-                key={a.id}
-                lead={<IconBadge color={c.color}>{c.icon}</IconBadge>}
-                title={a.title}
-                subtitle={<><SeverityBadge level={a.severity} /> · {a.context}</>}
-                {...(act
-                  ? { onClick: () => setSheet({ kind: a.kind, actionId: a.actionId, title: a.title, href: a.href }) }
-                  : { href: a.href })}
-              />
-            );
-          })}
-        </Group>
+          )}
+        </section>
       )}
 
-      {timeline.length > 0 && (
-        <Group header="Today's plan" id="today-plan">
-          {timeline.map((t) => {
-            const c = cat(t.category);
-            const act = t.actionId && isActionable(t.kind);
-            return (
-              <Cell
-                key={t.id}
-                insetSeparator
-                lead={<span className="ios-num ios-footnote" style={{ width: 62, color: "var(--ios-label-2)" }}>{t.time}</span>}
-                title={t.label}
-                trailing={<IconBadge color={c.color}>{c.icon}</IconBadge>}
-                chevron={false}
-                {...(act
-                  ? { onClick: () => setSheet({ kind: t.kind, actionId: t.actionId, title: t.label, href: t.href }) }
-                  : {})}
-              />
-            );
-          })}
-        </Group>
+      {pinnedChild && <div className="bleed">{pinnedChild}</div>}
+
+      {(glance.health || glance.money) && (
+        <section className="stack">
+          <h2 className="sec-title">At a glance</h2>
+          <div className="plain-card">
+            {glance.health && <Link className="line" href={glance.health.href}><span className="line-main"><b>Steps</b><small>{glance.health.sub}</small></span><span className="line-num">{glance.health.value}</span></Link>}
+            {glance.money && <button type="button" className="line" onClick={onOpenMoney}><span className="line-main"><b>Money</b><small>{glance.money.sub}</small></span><span className="line-num">{glance.money.value}</span></button>}
+          </div>
+        </section>
       )}
 
-      {mode === "personal" && priorities.length > 0 && (
-        <Group header="My priorities" footer="Tap a task to edit or delete it.">
-          {priorities.map((p) => (
-            <Cell
-              key={p.id}
-              onClick={() => setSheet({ kind: "todo", actionId: p.id, title: p.title, href: "/home/tasks" })}
-              chevron={false}
-              lead={<TodoCircle checked={p.done} onClick={onToggleTodo ? () => onToggleTodo(p.id, !p.done) : undefined} />}
-              title={p.done ? <s style={{ color: "var(--ios-label-2)" }}>{p.title}</s> : p.title}
-              subtitle={p.flag ? <span style={{ color: "var(--ios-red)" }}>{p.flag}</span> : undefined}
-            />
-          ))}
-        </Group>
-      )}
-
-      {mode === "family" && family.length > 0 && (
-        <Group header="Family" id="family">
-          {family.map((m) => (
-            <Cell
-              key={m.id}
-              lead={<span aria-hidden style={{ width: 30, height: 30, borderRadius: "50%", background: m.color, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 600, boxShadow: "inset 0 0.5px 0 rgba(255,255,255,0.25), 0 1px 2px rgba(16,24,40,0.14)" }}>{m.initial}</span>}
-              title={m.name}
-              subtitle={m.status}
-              href={m.href}
-            />
-          ))}
-        </Group>
-      )}
-
-      <div style={{ height: 12 }} />
+      {slot && <div className="bleed">{slot}</div>}
+      {setupChecklist && <div className="bleed">{setupChecklist}</div>}
 
       {sheet && (
         <ItemActionSheet
@@ -270,7 +203,7 @@ export default function TodayHubIOS({
           onEdit={(kind, id, patch) => onEditItem?.(kind, id, patch)}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -288,22 +221,9 @@ function TodoCircle({ checked, onClick }: { checked?: boolean; onClick?: () => v
       {checked && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L19 7" /></svg>}
     </span>
   );
-  // Rendered as role="button" (not a <button>) because the surrounding priority
-  // row is itself a <button> that opens the action sheet — nesting real buttons
-  // is invalid DOM. stopPropagation keeps a circle tap from opening the sheet.
-  if (onClick) return (
-    <span
-      role="button"
-      tabIndex={0}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick(); }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onClick(); }
-      }}
-      aria-label={checked ? "Mark incomplete" : "Mark complete"}
-      style={{ display: "flex" }}
-    >
+  return onClick ? (
+    <button type="button" onClick={onClick} aria-label={checked ? "Mark incomplete" : "Mark complete"} style={{ display: "grid", placeItems: "center", width: 44, height: 44, marginLeft: -11, flex: "none" }}>
       {dot}
-    </span>
-  );
-  return dot;
+    </button>
+  ) : dot;
 }

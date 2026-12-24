@@ -6,6 +6,8 @@ import type { BibleVersion } from "@/lib/bible-api";
 import { Segmented, Chip, Group, List, Cell, IconBadge, Icons } from "@/components/ios";
 import MarkdownMessage from "@/components/MarkdownMessage";
 import { useChatHistory } from "@/hooks/useChatHistory";
+import { parsePassage, passageHref, passageLabel, type Passage } from "@/lib/scripture";
+import { PassageList } from "@/components/scripture/PassageCard";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -27,6 +29,8 @@ interface Props {
   defaultBibleId: string;
   initialTab: "search" | "ask";
   firstName: string;
+  initialQuery?: string;
+  passages?: Passage[];
 }
 
 // ── Local inline icons (shared stroke style) ─────────────────────────────────
@@ -65,38 +69,16 @@ const ASK_STARTERS = [
   "What does the Bible say about anxiety?",
 ];
 
-// ── Book reference lookup ────────────────────────────────────────────────────
-
-const BOOKS: Record<string, { id: string; chapters: number }> = {
-  genesis: { id: "GEN", chapters: 50 }, gen: { id: "GEN", chapters: 50 },
-  exodus: { id: "EXO", chapters: 40 }, exo: { id: "EXO", chapters: 40 },
-  psalms: { id: "PSA", chapters: 150 }, psalm: { id: "PSA", chapters: 150 }, psa: { id: "PSA", chapters: 150 },
-  proverbs: { id: "PRO", chapters: 31 }, prov: { id: "PRO", chapters: 31 },
-  isaiah: { id: "ISA", chapters: 66 }, isa: { id: "ISA", chapters: 66 },
-  matthew: { id: "MAT", chapters: 28 }, mat: { id: "MAT", chapters: 28 },
-  mark: { id: "MRK", chapters: 16 }, mrk: { id: "MRK", chapters: 16 },
-  luke: { id: "LUK", chapters: 24 }, luk: { id: "LUK", chapters: 24 },
-  john: { id: "JHN", chapters: 21 }, jhn: { id: "JHN", chapters: 21 },
-  acts: { id: "ACT", chapters: 28 }, act: { id: "ACT", chapters: 28 },
-  romans: { id: "ROM", chapters: 16 }, rom: { id: "ROM", chapters: 16 },
-  galatians: { id: "GAL", chapters: 6 }, gal: { id: "GAL", chapters: 6 },
-  ephesians: { id: "EPH", chapters: 6 }, eph: { id: "EPH", chapters: 6 },
-  philippians: { id: "PHP", chapters: 4 }, php: { id: "PHP", chapters: 4 },
-  hebrews: { id: "HEB", chapters: 13 }, heb: { id: "HEB", chapters: 13 },
-  james: { id: "JAS", chapters: 5 }, jas: { id: "JAS", chapters: 5 },
-  revelation: { id: "REV", chapters: 22 }, rev: { id: "REV", chapters: 22 },
-};
-
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function SearchAndAsk({ versions, defaultBibleId, initialTab, firstName }: Props) {
+export default function SearchAndAsk({ versions, defaultBibleId, initialTab, firstName, initialQuery = "", passages = [] }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<"search" | "ask">(initialTab);
 
   // Search state
   const [bibleId, setBibleId] = useState(defaultBibleId);
   const safeBibleId = versions.some((v) => v.id === bibleId) ? bibleId : defaultBibleId;
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -135,16 +117,28 @@ export default function SearchAndAsk({ versions, defaultBibleId, initialTab, fir
 
   function handleGoTo(e: React.FormEvent) {
     e.preventDefault();
-    const raw = goTo.trim();
-    const match = raw.match(/^(.+?)\s+(\d+)(?::(\d+))?$/i);
-    if (!match) { setGoToError("Try: John 3:16 or Psalms 23"); return; }
-    const [, bookInput, chStr, verseStr] = match;
-    const found = BOOKS[bookInput.toLowerCase()];
-    if (!found) { setGoToError(`Book not recognised: "${bookInput}"`); return; }
-    const ch = Math.min(parseInt(chStr), found.chapters);
-    const hash = verseStr ? `#v${verseStr}` : "";
-    router.push(`/bible/read/${found.id}/${ch}?bibleId=${bibleId}${hash}`);
+    const p = parsePassage(goTo);
+    if (!p) { setGoToError("Try something like “rom 8 28” or “ps 23”."); return; }
+    const [path, hash] = passageHref(p).split("#");
+    router.push(`${path}?bibleId=${encodeURIComponent(safeBibleId)}${hash ? `#${hash}` : ""}`);
   }
+
+  // Arriving with words to look for ("See all" in the finder) runs the search.
+  const ran = useRef(false);
+  useEffect(() => {
+    if (ran.current || !initialQuery.trim()) return;
+    ran.current = true;
+    void search(initialQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per arrival
+  }, []);
+
+  const study = passages.map(passageLabel).join("; ");
+  const STUDY_ASKS = [
+    ...(passages.length > 1 ? [`How do these fit together: ${study}?`] : []),
+    `Explain ${study} simply.`,
+    `What was going on when ${study} was written?`,
+    `How do Christians read ${study} differently?`,
+  ];
 
   function resultHref(r: SearchResult): string {
     if (!r.id) return "#";
@@ -222,7 +216,7 @@ export default function SearchAndAsk({ versions, defaultBibleId, initialTab, fir
           ariaLabel="Search Scripture or Ask Morris"
           options={[
             { value: "search", label: "Search" },
-            { value: "ask", label: "Ask Morris" },
+            { value: "ask", label: "Ask" },
           ]}
           value={tab}
           onChange={setTab}
@@ -366,8 +360,15 @@ export default function SearchAndAsk({ versions, defaultBibleId, initialTab, fir
       {/* ── ASK TAB ────────────────────────────────────────────────────── */}
       {tab === "ask" && (
         <div style={{ paddingBottom: 80 }}>
+          {passages.length > 0 && (
+            <div className="stack" style={{ padding: "14px var(--ios-gutter) 0" }}>
+              <PassageList passages={passages} />
+              <div className="chip-row">{STUDY_ASKS.map((q) => <button key={q} type="button" className="ios-chip" style={{ whiteSpace: "normal", textAlign: "left", lineHeight: 1.3, padding: "10px 14px" }} onClick={() => send(q)} disabled={chatLoading}>{q}</button>)}</div>
+            </div>
+          )}
+
           {/* Empty state / starters */}
-          {messages.length === 0 && (
+          {messages.length === 0 && passages.length === 0 && (
             <>
               <p className="ios-subhead" style={{ color: "var(--ios-label-2)", padding: "14px var(--ios-gutter) 4px", margin: 0 }}>
                 {firstName ? `Hi ${firstName}. ` : ""}Ask anything about Scripture, theology, or a specific passage.

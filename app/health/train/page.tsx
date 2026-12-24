@@ -2,7 +2,9 @@ export const dynamic = "force-dynamic";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserId } from "@/lib/health/auth";
-import { LargeTitle, Group, Cell, IconBadge, Icons } from "@/components/ios";
+import Link from "next/link";
+import { LargeTitle, Group, Cell } from "@/components/ios";
+import { HealthTabs } from "../_components/HealthTabs";
 import ChatWidget from "../_components/ChatWidget";
 import WorkoutHistoryClient, { type UnifiedWorkout } from "./_components/WorkoutHistoryClient";
 import ScheduledWorkoutCard, { type ScheduledWorkout } from "./_components/ScheduledWorkoutCard";
@@ -155,7 +157,18 @@ export default async function TrainPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle title="Train" subtitle="Today's session" />
+      <LargeTitle title="Health" />
+      <HealthTabs current="Train" />
+      <div className="page-pad stack" style={{ paddingBottom: 0 }}>
+        <section className="hero hero--health">
+          <div><strong>Build a workout</strong><p>Pick muscles, your time and your level.</p></div>
+          <Link className="btn2" href="/health/workout/builder">Choose body parts</Link>
+        </section>
+        <div className="two-up">
+          <Link className="tile tile--plain" href="/health/workout/builder?mode=cardio"><b>Cardio</b><span>Run, ride, row or walk</span></Link>
+          <Link className="tile tile--plain" href="/health/workout/log"><b>Log a workout</b><span>One you just did</span></Link>
+        </div>
+      </div>
 
       {/* Resume an in-progress workout (localStorage snapshot; client widget) */}
       <div style={{ padding: "8px 16px 0" }}>
@@ -167,27 +180,16 @@ export default async function TrainPage() {
         <ScheduledWorkoutCard workouts={scheduledWorkouts} />
       </div>
 
-      <Group header="Start a session">
-        {/* Custom workout — build the plan first (muscles, cardio, stretching)
-            before ever landing on the tracker; jumps straight to the body-part
-            picker, past the "repeat last workout" shortcut */}
-        <Cell
-          href="/health/workout/builder#body-picker"
-          lead={<IconBadge color="var(--ios-tint)"><Icons.DumbbellIcon /></IconBadge>}
-          title="Custom workout"
-          subtitle="Build a plan — muscles, cardio, stretching"
-        />
-        <Cell
-          href="/health/workout/log"
-          lead={<IconBadge color="var(--ios-green)"><Icons.ChecklistIcon /></IconBadge>}
-          title="Quick log"
-          subtitle="Log today's workout"
-        />
+      <Group header="History, last 30 days">
+        <Cell href="/health/workout/log?past=1" title="Log a past workout" />
       </Group>
+      <div style={{ padding: "10px 16px 0" }}>
+        <WorkoutHistoryClient groups={groups} />
+      </div>
 
-      {/* Workout coach chat — above history */}
-      <Group header="Workout coach">
-        <div style={{ padding: "14px 16px" }}>
+      <div className="page-pad">
+        <details className="coach">
+          <summary>Ask the workout coach</summary>
           <ChatWidget
             coach="training"
             context={workoutHistoryContext}
@@ -195,21 +197,8 @@ export default async function TrainPage() {
             welcomeMessage="Ready to help with your training. What do you want to work on?"
             addProfileContext
           />
-        </div>
-      </Group>
-
-      {/* Unified workout history */}
-      <Group header="History · Last 30 days">
-        <Cell
-          href="/health/workout/log?past=1"
-          lead={<IconBadge color="#8E8E93"><Icons.PlusIcon /></IconBadge>}
-          title="Log past workout"
-        />
-      </Group>
-      <div style={{ padding: "10px 16px 0" }}>
-        <WorkoutHistoryClient groups={groups} />
+        </details>
       </div>
-
     </div>
   );
 }

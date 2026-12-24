@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 import { hasModuleAccess } from "@/lib/module-access";
 import { TabBar } from "@/components/ios";
-import PinGate from "./_components/PinGate";
+import { pinStatus } from "@/lib/finance/pin";
+import KeepOpen from "./_components/KeepOpen";
 
 export const metadata: Metadata = { title: "Money · morrisai.family" };
 
@@ -11,23 +12,16 @@ export default async function FinanceLayout({ children }: { children: React.Reac
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const service = createServiceClient() as any;
-  const [hasFinance, pinResult] = await Promise.all([
-    hasModuleAccess(user.id, "finance"),
-    service.schema("hub").from("preferences").select("finance_pin").eq("user_id", user.id).maybeSingle(),
-  ]);
+  const [hasFinance, pin] = await Promise.all([hasModuleAccess(user.id, "finance"), pinStatus(user.id)]);
 
   if (!hasFinance) redirect("/home");
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const financePin: string | null = (pinResult.data as any)?.finance_pin ?? null;
-
   return (
     <div data-ui="ios">
-      <PinGate enabled={!!financePin} correctPin={financePin ?? ""}>
-        {children}
-      </PinGate>
+      {/* The lock itself is in requireFinanceAccess(), which each page and action
+          calls. A layout isn't re-run on every navigation, so it can't be the gate. */}
+      {children}
+      {pin.left !== null && <KeepOpen left={pin.left} />}
       <TabBar current="more" currentUserId={user.id} sourceApp="finance" />
     </div>
   );

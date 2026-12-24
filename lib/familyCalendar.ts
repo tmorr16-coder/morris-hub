@@ -5,6 +5,7 @@
 // their course/assignment due dates.
 
 import { createServiceClient } from "./supabase/server";
+import { clockLabel, daySortKey, minsInTz, minsOfClock } from "./day-brief";
 
 export interface CalendarEvent {
   id: string;
@@ -34,6 +35,9 @@ const MODULE_HREF: Record<string, string> = {
 function localDateKey(iso: string, tz: string): string {
   return new Date(iso).toLocaleDateString("sv", { timeZone: tz });
 }
+
+/** HH:MM on the person's clock, so events sort by time and evenings can be checked. */
+const localClock = (iso: string, tz: string) => daySortKey("", minsInTz(iso, tz)).slice(1);
 
 function localTimeLabel(iso: string, tz: string): string {
   return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
@@ -77,8 +81,11 @@ export async function getFamilyCalendarEvents(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const service = createServiceClient() as any;
 
-  const rangeStartIso = `${startDate}T00:00:00`;
-  const rangeEndIso = `${endDate}T23:59:59`;
+  // The range is in local days and due_at is an instant, so ask for a day either
+  // side and trim after. Asked for exactly, an evening event on the last day was
+  // already "tomorrow" in UTC and went missing.
+  const rangeStartIso = `${addDays(startDate, -1)}T00:00:00Z`;
+  const rangeEndIso = `${addDays(endDate, 1)}T23:59:59Z`;
 
   const { data: circleData } = await service
     .schema("hub")
@@ -185,7 +192,7 @@ export async function getFamilyCalendarEvents(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const r of (myReminders.data ?? []) as any[]) {
     events.push({
-      id: `rem-${r.id}`, date: localDateKey(r.due_at, tz), time: null,
+      id: `rem-${r.id}`, date: localDateKey(r.due_at, tz), time: localClock(r.due_at, tz),
       timeLabel: localTimeLabel(r.due_at, tz), title: r.title,
       module: r.source_app ?? "hub", category: r.category ?? "general",
       href: MODULE_HREF[r.source_app as string], person: "me",
@@ -194,7 +201,7 @@ export async function getFamilyCalendarEvents(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const r of (householdReminders.data ?? []) as any[]) {
     events.push({
-      id: `hw-rem-${r.id}`, date: localDateKey(r.due_at, tz), time: null,
+      id: `hw-rem-${r.id}`, date: localDateKey(r.due_at, tz), time: localClock(r.due_at, tz),
       timeLabel: localTimeLabel(r.due_at, tz), title: r.title,
       module: "family", category: r.category ?? "general",
       href: "/home/family", person: r.user_id, personLabel: memberLabel(r.user_id),
@@ -203,7 +210,7 @@ export async function getFamilyCalendarEvents(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const r of (assignedReminders.data ?? []) as any[]) {
     events.push({
-      id: `asn-rem-${r.id}`, date: localDateKey(r.due_at, tz), time: null,
+      id: `asn-rem-${r.id}`, date: localDateKey(r.due_at, tz), time: localClock(r.due_at, tz),
       timeLabel: localTimeLabel(r.due_at, tz), title: `${r.title} — assigned to you`,
       module: "family", category: "appointment",
       href: "/home/family", person: "me",
@@ -245,7 +252,7 @@ export async function getFamilyCalendarEvents(
       id: `wkt-${w.id}`, date: w.scheduled_date,
       time: w.scheduled_time,
       timeLabel: w.scheduled_time
-        ? new Date(`${w.scheduled_date}T${w.scheduled_time}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz })
+        ? clockLabel(minsOfClock(w.scheduled_time))
         : "Workout",
       title: w.label || "Workout", module: "health", category: "workout",
       href: "/health/train", person: "me",
@@ -253,7 +260,7 @@ export async function getFamilyCalendarEvents(
   }
   const courseTimeLabel = (dueDate: string, dueTime: string | null) =>
     dueTime
-      ? new Date(`${dueDate}T${dueTime}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz })
+      ? clockLabel(minsOfClock(dueTime))
       : "Due";
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -291,7 +298,7 @@ export async function getFamilyCalendarEvents(
     events.push({
       id: `child-act-${a.id}`,
       date: localDateKey(a.due_at, tz),
-      time: null,
+      time: localClock(a.due_at, tz),
       timeLabel: localTimeLabel(a.due_at, tz),
       title: a.title,
       module: "children",
@@ -310,5 +317,5 @@ export async function getFamilyCalendarEvents(
     return a.time < b.time ? -1 : 1;
   });
 
-  return { events, members };
+  return { events: events.filter((e) => e.date >= startDate && e.date <= endDate), members };
 }

@@ -73,7 +73,7 @@ export default function ResearchLayout({ watchedTickers, brokerageConnected }: R
       {/* Live ticker — only shown when stocks are watched */}
       {localWatched.length > 0 && <TickerBar symbols={localWatched} />}
 
-      <LargeTitle brand title="Stocks" subtitle="Research · watchlist · paper trading" />
+      <LargeTitle title="Stocks" subtitle="Research · watchlist · paper trading" />
 
       {watchError && (
         <div

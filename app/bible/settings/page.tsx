@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
 import { LargeTitle } from "@/components/ios";
 import SettingsClient from "./_components/SettingsClient";
-import { KNOWN_VERSIONS } from "@/lib/bible-api";
+import { offeredVersions } from "@/lib/bible-api";
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
@@ -28,7 +28,7 @@ export default async function SettingsPage() {
       <LargeTitle title="Settings" subtitle="Personalize your reading experience" />
       <div style={{ padding: "0 16px 16px" }}>
         <SettingsClient
-          versions={KNOWN_VERSIONS}
+          versions={offeredVersions()}
           initialPrefs={{
             preferredBibleId: prefs?.preferred_bible_id ?? "de4e12af7f28f599-02",
             reminderTime: prefs?.reminder_time ?? "",

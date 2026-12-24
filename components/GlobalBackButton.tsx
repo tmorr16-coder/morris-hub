@@ -16,6 +16,11 @@ const NO_BACK = new Set<string>([
   "/onboarding",
   "/privacy",
   "/home",       // Today — the app home
+  // The other places on the bottom bar, and the tabs along their tops. Nothing
+  // is "behind" them, and a header that moves between tabs reads as a new screen.
+  "/home/family", "/home/family/together", "/home/family/calendar",
+  "/health", "/health/train", "/health/records",
+  "/home/more",
   "/ios-demo",
 ]);
 

@@ -12,7 +12,7 @@ export default async function ImagePage() {
 
   return (
     <IOSScreen>
-      <LargeTitle brand title="Make an image" subtitle="Describe it · Gemini draws it" />
+      <LargeTitle title="Make an image" subtitle="Describe it · Gemini draws it" />
       <div style={{ padding: "0 16px" }}>
         <ImageClient connected={openrouterConfigured()} />
       </div>

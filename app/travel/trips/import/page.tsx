@@ -11,7 +11,7 @@ export default async function ImportTripPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle brand title="Import a trip" subtitle="Paste a confirmation email or calendar invite" />
+      <LargeTitle title="Import a trip" subtitle="Paste a confirmation email or calendar invite" />
       <div style={{ padding: "0 16px" }}>
         <ImportClient />
       </div>

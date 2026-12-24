@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { STEP_KINDS, kindLabel, missingKinds } from "@/lib/career-steps";
 import { Group, Segmented, Chip, IconBadge, RadialGauge, Icons } from "@/components/ios";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -25,6 +26,8 @@ interface Milestone {
   target_date: string | null;
   completed: boolean;
   completed_at: string | null;
+  /** 70 on the job, 20 people, 10 learning. */
+  kind?: number | null;
 }
 
 interface Note {
@@ -84,6 +87,7 @@ export default function GoalDetailClient({
   const [progress, setProgress] = useState(goal.progress_pct ?? 0);
   const [savingProgress, setSavingProgress] = useState(false);
   const [milestones, setMilestones] = useState<Milestone[]>(initialMilestones);
+  const [stepErr, setStepErr] = useState("");
   const [notes, setNotes] = useState<Note[]>(initialNotes);
   const [refineModal, setRefineModal] = useState<{ open: boolean; content: string | null }>({
     open: false,
@@ -127,11 +131,12 @@ export default function GoalDetailClient({
     }
   }
 
+  const missing = missingKinds(milestones.map((m) => ({ ...m, goal_id: goal.id })));
   const color = goal.color_tag ?? "var(--ios-tint)";
 
   const tabs = [
     { value: "overview", label: "Overview" },
-    { value: "milestones", label: "Milestones" },
+    { value: "milestones", label: "Steps" },
     { value: "notes", label: "Notes" },
     { value: "resources", label: "Resources" },
   ] as const;
@@ -173,11 +178,17 @@ export default function GoalDetailClient({
     setMilestones((prev) =>
       prev.map((m) => (m.id === id ? { ...m, completed, completed_at: completed ? new Date().toISOString() : null } : m))
     );
-    await fetch(`/api/career/milestones/${id}`, {
+    // This used to call /api/career/milestones/:id, which has never existed, so
+    // a step looked done until the next visit and was never saved.
+    const res = await fetch(`/api/career/goals/${goal.id}/milestones`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ completed }),
-    });
+      body: JSON.stringify({ id, completed }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setMilestones((prev) => prev.map((m) => (m.id === id ? { ...m, completed: !completed, completed_at: null } : m)));
+      setStepErr("That didn’t save. Try again.");
+    } else setStepErr("");
   }
 
   async function addMilestone(e: React.FormEvent<HTMLFormElement>) {
@@ -185,12 +196,13 @@ export default function GoalDetailClient({
     const fd = new FormData(e.currentTarget);
     const title = (fd.get("title") as string).trim();
     const target_date = fd.get("target_date") as string;
+    const kind = Number(fd.get("kind"));
     if (!title) return;
 
     const res = await fetch(`/api/career/goals/${goal.id}/milestones`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, target_date: target_date || null }),
+      body: JSON.stringify({ title, target_date: target_date || null, kind }),
     });
     const newM = await res.json();
     if (newM.id) {
@@ -202,7 +214,8 @@ export default function GoalDetailClient({
         })
       );
       (e.target as HTMLFormElement).reset();
-    }
+      setStepErr("");
+    } else setStepErr("That step didn’t save. Try again.");
   }
 
   // ── Notes ─────────────────────────────────────────────────────────────────
@@ -407,11 +420,11 @@ export default function GoalDetailClient({
           {milestones.length === 0 ? (
             <Group>
               <div className="ios-cell" style={{ justifyContent: "center", color: "var(--ios-label-2)" }}>
-                No milestones yet
+                No steps yet. Add the first thing you’ll do.
               </div>
             </Group>
           ) : (
-            <Group header="Milestones">
+            <Group header="Steps">
               {milestones.map((m) => (
                 <div key={m.id} className="ios-cell" style={{ opacity: m.completed ? 0.6 : 1 }}>
                   <span className="ios-cell-lead">
@@ -446,9 +459,10 @@ export default function GoalDetailClient({
                     </span>
                     {m.target_date && (
                       <span className="ios-cell-sub">
-                        {new Date(m.target_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        {[kindLabel(m.kind), new Date(`${m.target_date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })].filter(Boolean).join(", ")}
                       </span>
                     )}
+                    {!m.target_date && m.kind ? <span className="ios-cell-sub">{kindLabel(m.kind)}</span> : null}
                   </span>
                   {m.completed && m.completed_at && (
                     <span className="ios-cell-trail ios-caption" style={{ color: "var(--ios-label-2)" }}>
@@ -460,13 +474,23 @@ export default function GoalDetailClient({
             </Group>
           )}
 
-          {/* Add milestone */}
-          <Group header="Add milestone">
+          {stepErr && <p className="err" role="alert" style={{ padding: "8px 16px 0" }}>{stepErr}</p>}
+          {missing.length > 0 && (
+            <p className="ios-subhead" style={{ padding: "12px 16px 0" }}>
+              <b>Missing:</b> {missing.map((k) => kindLabel(k)!.toLowerCase()).join(" and ")}. A goal moves faster with all three.
+            </p>
+          )}
+
+          {/* Add a step */}
+          <Group header="Add a step">
             <form onSubmit={addMilestone} style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
-              <input name="title" placeholder="Milestone title…" required style={inputStyle} />
-              <input name="target_date" type="date" style={inputStyle} />
+              <input name="title" aria-label="Step" placeholder="What will you do?" required style={inputStyle} />
+              <select name="kind" aria-label="Type of step" defaultValue={missing[0] ?? 70} key={missing[0] ?? 70} style={inputStyle}>
+                {STEP_KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.kind}. {k.label}: {k.hint.toLowerCase()}</option>)}
+              </select>
+              <input name="target_date" type="date" aria-label="By when" style={inputStyle} />
               <button type="submit" className="ios-btn ios-btn--primary">
-                Add milestone
+                Add step
               </button>
             </form>
           </Group>
