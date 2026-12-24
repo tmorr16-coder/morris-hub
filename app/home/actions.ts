@@ -199,6 +199,20 @@ export async function completeReminder(id: string): Promise<{ error?: string }> 
   return {};
 }
 
+/** Undo for a "Done" tapped by mistake on Today. */
+export async function reopenItem(kind: "reminder" | "course_reminder", id: string): Promise<{ error?: string }> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: "Not authenticated" };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const service = createServiceClient() as any;
+  const { error } = kind === "reminder"
+    ? await service.schema("hub").from("reminders").update({ completed_at: null }).eq("id", id).eq("user_id", userId)
+    : await service.schema("student_support").from("course_reminders").update({ is_completed: false, completed_at: null }).eq("id", id).eq("user_id", userId);
+  if (error) return { error: error.message };
+  revalidatePath("/home");
+  return {};
+}
+
 export async function snoozeReminder(id: string, until: string): Promise<{ error?: string }> {
   const userId = await getCurrentUserId();
   if (!userId) return { error: "Not authenticated" };

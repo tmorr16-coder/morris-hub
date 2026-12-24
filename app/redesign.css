@@ -115,3 +115,57 @@
 body[data-back="true"] .under-back { padding-top: 48px; }
 body[data-back="true"] .pc-head { padding-top: 46px; }
 [data-ui="ios"] .bible-section { --section: #4A55C4; }
+
+/* ── One quiet ground ────────────────────────────────────────────────────── */
+.pf [data-ui="ios"]:not([data-theme]) .ios-scroll { background: var(--pf-ground); }
+.pf [data-ui="ios"]:not([data-theme]) .ios-scroll:not(.ios-scroll .ios-scroll)::before { content: none; }
+.pf [data-ui="ios"]:not([data-theme]) .ios-tile { background: var(--ios-bg-elevated); }
+/* Icons keep their colour as a hint of where you are, not as a solid block. */
+.pf [data-ui="ios"]:not([data-theme]) .ios-icon, [data-ui="ios"] .ios-icon {
+  background: color-mix(in srgb, var(--c, var(--ios-tint)) 15%, transparent);
+  color: light-dark(color-mix(in srgb, var(--c, var(--ios-tint)) 68%, #000), color-mix(in srgb, var(--c, var(--ios-tint)) 78%, #fff));
+}
+
+/* ── Today, Family and Health ────────────────────────────────────────────── */
+[data-ui="ios"] .muted { color: var(--ios-label-2); }
+[data-ui="ios"] .today { padding-top: 20px; }
+[data-ui="ios"] .today-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+[data-ui="ios"] .today-head p { font-size: 15px; color: var(--ios-label-2); }
+[data-ui="ios"] .today-head .ios-large-title { font-size: clamp(30px, 8.4vw, 40px); line-height: 1.08; }
+[data-ui="ios"] .today-avatar { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-weight: 600; background: var(--ios-label); color: var(--pf-ground); }
+[data-ui="ios"] .hero .hero-lead { font-size: 18px; line-height: 26px; color: #fff; }
+[data-ui="ios"] .hero-weather { margin-top: 6px; } [data-ui="ios"] .hero-weather a { color: inherit; }
+[data-ui="ios"] .hero--family { --hero: #3B1A5E; } [data-ui="ios"] .hero--health { --hero: #123F26; }
+[data-ui="ios"] .plain-card { background: var(--ios-bg-elevated); border: 1px solid var(--pf-rule); border-radius: 16px; padding: 2px 16px; }
+[data-ui="ios"] .line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 9px 0; text-align: left; color: var(--ios-label); border-top: 1px solid var(--ios-separator); }
+[data-ui="ios"] .line:first-child { border-top: 0; }
+[data-ui="ios"] .line-main { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; text-align: left; color: var(--ios-label); }
+[data-ui="ios"] .line b { font-size: 16px; line-height: 21px; font-weight: 600; overflow-wrap: anywhere; }
+[data-ui="ios"] .line small { font-size: 14px; line-height: 19px; color: var(--ios-label-2); }
+[data-ui="ios"] .line-num { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ios-tint); }
+[data-ui="ios"] .day-list { display: flex; flex-direction: column; }
+[data-ui="ios"] .day-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 44px; text-align: left; font-size: 16px; line-height: 21px; color: var(--ios-label); }
+[data-ui="ios"] .day-time { font-size: 15px; color: var(--ios-label-2); font-variant-numeric: tabular-nums; }
+[data-ui="ios"] .day-row small { display: block; font-size: 14px; color: var(--ios-label-2); }
+[data-ui="ios"] .day-row em { font-style: normal; color: var(--danger); } [data-ui="ios"] .is-clash .day-time { color: var(--danger); font-weight: 600; }
+[data-ui="ios"] .day-row.is-past > span { color: var(--ios-label-2); }
+[data-ui="ios"] .fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 12px; }
+[data-ui="ios"] .fam-grid a { min-height: 44px; color: var(--ios-label); min-width: 0; } [data-ui="ios"] .fam-grid b { display: block; font-weight: 600; }
+[data-ui="ios"] .fam-grid small { display: block; font-size: 14px; line-height: 18px; color: var(--ios-label-2); overflow-wrap: anywhere; }
+/* Older blocks carry their own side margins; let them reach the same edges. */
+[data-ui="ios"] .bleed { margin: 0 calc(var(--ios-gutter) * -1); }
+[data-ui="ios"] .bleed:empty { display: none; }
+[data-ui="ios"] .tile--plain { background: var(--ios-bg-elevated); border: 1px solid var(--pf-rule); color: var(--ios-label); } [data-ui="ios"] .tile--plain span { color: var(--ios-label-2); }
+[data-ui="ios"] .undo-bar { position: fixed !important; z-index: 90; left: 16px; right: 16px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); max-width: 648px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 16px; border-radius: 14px; background: #0F1719; color: #fff; }
+[data-ui="ios"] .undo-bar button { min-height: 44px; padding: 0 4px; font-weight: 600; color: #8FDCE6; }
+[data-ui="ios"] .sticky-cta { position: sticky; bottom: -16px; z-index: 5; margin: 0 calc(var(--ios-gutter) * -1); padding: 12px var(--ios-gutter); background: var(--ios-bg-elevated); border-top: 1px solid var(--pf-rule); display: grid; }
+/* Body map */
+[data-ui="ios"] .figs { display: flex; justify-content: center; gap: 18px; font-size: 14px; text-align: center; color: var(--ios-label-2); }
+[data-ui="ios"] .figs figure { margin: 0; } [data-ui="ios"] .figs svg { display: block; margin-bottom: 4px; }
+[data-ui="ios"] .fig-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 14px; } [data-ui="ios"] .fig-key i { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; }
+[data-ui="ios"] .coach > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; color: var(--ios-tint); cursor: pointer; }
+.pf [data-ui="ios"]:not([data-theme]) .ios-chip.is-avoid, .pf [data-ui="ios"]:not([data-theme]) .ios-chip.is-avoid[aria-pressed="true"] { background: light-dark(#FBE9E1, #44201A); color: light-dark(#8A2F0D, #FFC2B0); border: 1px solid var(--danger); }
+[data-ui="ios"] .muscle-chips { border-top: 1px solid var(--pf-rule); padding-top: 14px; }
+[data-ui="ios"] .figs figcaption { color: var(--ios-label-2); }
+.pf [data-ui="ios"]:not([data-theme]) .ios-chip:not([aria-pressed="true"]):not(.is-selected):not(.is-avoid) { background: var(--ios-bg-elevated); border: 1px solid var(--pf-rule-2); }
+body:not([data-back="true"]) [data-ui="ios"] .ios-title-block { padding-top: 20px; }

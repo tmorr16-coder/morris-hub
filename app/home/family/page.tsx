@@ -4,7 +4,10 @@ import { redirect } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
 import { getFamilyCalendarEvents, getWeekRange } from "@/lib/familyCalendar";
 import { getUserTimezone } from "@/lib/timezone";
+import Link from "next/link";
 import { LargeTitle, Group, Cell, IconBadge, TabBar, WeekStrip, Icons } from "@/components/ios";
+import { FamilyTabs } from "./_components/FamilyTabs";
+import { eveningLabel, isDateNight, openEvenings } from "@/lib/date-nights";
 
 function weekDayLabel(dateStr: string, today: Date, userTz: string): string {
   const d = new Date(`${dateStr}T12:00:00`);
@@ -38,7 +41,8 @@ function Avatar({ color, initial }: { color: string; initial: string }) {
   );
 }
 
-export default async function FamilyPage() {
+export default async function FamilyPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const home = (await searchParams).view === "home";
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -143,8 +147,13 @@ export default async function FamilyPage() {
 
   // ── Embedded week calendar ──────────────────────────────────────────
   const { start: weekStart, end: weekEnd } = getWeekRange(todayStr);
-  const { events: weekCalendarEvents } =
-    await getFamilyCalendarEvents(user.id, weekStart, weekEnd, userTz);
+  // Four weeks, so the open evening below is checked against the real calendar.
+  const horizon = new Date(new Date(`${todayStr}T12:00:00Z`).getTime() + 28 * 86_400_000).toISOString().slice(0, 10);
+  const { events: allEvents } = await getFamilyCalendarEvents(user.id, weekStart, horizon, userTz);
+  const weekCalendarEvents = allEvents.filter((e) => e.date <= weekEnd);
+  const ahead = allEvents.filter((e) => e.date >= todayStr);
+  const freeNight = openEvenings(ahead, todayStr)[0] ?? null;
+  const nextDate = ahead.find((e) => isDateNight(e.title)) ?? null;
 
   const myUserId = user.id;
   function nameForId(id: string): string {
@@ -162,7 +171,9 @@ export default async function FamilyPage() {
     if (!eventsByDate.has(e.date)) eventsByDate.set(e.date, []);
     eventsByDate.get(e.date)!.push(e);
   }
-  const weekDays = [...eventsByDate.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(0, 7);
+  const nextDays = new Map<string, typeof ahead>();
+  for (const e of ahead) nextDays.set(e.date, [...(nextDays.get(e.date) ?? []), e]);
+  const weekDays = [...nextDays.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(0, 5);
 
   // 7-day week strip with per-day event dots
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -185,11 +196,8 @@ export default async function FamilyPage() {
   return (
     <div data-ui="ios">
       <div className="ios-scroll">
-        <LargeTitle title="Family" subtitle="Your circle · this week" avatarInitial={(user.user_metadata?.full_name || user.email || "?")[0]?.toUpperCase()} />
-
-        <div className="ios-list" style={{ margin: "8px 16px 0" }}>
-          <WeekStrip days={weekStripDays} />
-        </div>
+        <LargeTitle title="Family" avatarInitial={(user.user_metadata?.full_name || user.email || "?")[0]?.toUpperCase()} />
+        <FamilyTabs current={home ? "Home" : "Week"} />
 
         {pendingInvites.length > 0 && (
           <Group header="Invitations">
@@ -205,35 +213,39 @@ export default async function FamilyPage() {
           </Group>
         )}
 
-        {weekDays.map(([date, evs]) => (
-          <Group key={date} header={weekDayLabel(date, today, userTz)}>
-            {evs.slice(0, 6).map((e, i) => {
-              const st = evStyle(e.category ?? e.module ?? "general");
-              return (
-                <Cell
-                  key={`${date}-${i}`}
-                  href={e.href || "/home/family/calendar"}
-                  chevron={false}
-                  lead={
-                    <span style={{ display: "flex", alignItems: "center", gap: 8, width: 74 }}>
-                      <span style={{ width: 4, height: 30, borderRadius: 2, background: st.color, flexShrink: 0 }} />
-                      <span className="ios-num ios-footnote" style={{ color: "var(--ios-label-2)" }}>{e.timeLabel || "All day"}</span>
-                    </span>
-                  }
-                  title={e.title}
-                  subtitle={e.personLabel ?? undefined}
-                />
-              );
-            })}
-          </Group>
-        ))}
-
-        {weekDays.length === 0 && (
-          <Group header="This week" footer="Nothing scheduled across your circle this week.">
-            <Cell lead={<IconBadge color="var(--ios-tint)"><Icons.CalendarIcon /></IconBadge>} title="Open the calendar" href="/home/family/calendar" />
-          </Group>
+        {!home && (
+          <div className="page-pad stack stack--lg">
+            <section className="hero hero--family">
+              {nextDate ? (
+                <><div><strong>Date night {eveningLabel(nextDate.date, todayStr).replace(/^Tonight$/, "tonight")}</strong><p>{nextDate.title.replace(/^date night:?\s*/i, "")}, {nextDate.timeLabel}</p></div>
+                <Link className="btn2" href="/home/family/together">See the plan</Link></>
+              ) : freeNight ? (
+                <><div><strong>{eveningLabel(freeNight, todayStr) === "Tonight" ? "Tonight is open" : `${new Date(`${freeNight}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })} is open`}</strong><p>Nothing on the calendar after 5:00.</p></div>
+                <Link className="btn2" href={`/home/family/together?date=${freeNight}`}>Plan a date night</Link></>
+              ) : (
+                <><div><strong>Weekends are full</strong><p>No free Friday or Saturday evening in the next four weeks.</p></div>
+                <Link className="btn2" href="/home/family/together">Pick another night</Link></>
+              )}
+            </section>
+            <div className="ios-list" style={{ margin: 0 }}><WeekStrip days={weekStripDays} /></div>
+            {weekDays.map(([date, evs]) => (
+              <section className="stack" key={date}>
+                <h2 className="sec-title">{weekDayLabel(date, today, userTz)}</h2>
+                <div className="plain-card">
+                  {evs.slice(0, 8).map((e) => (
+                    <Link key={e.id} className="line" href={e.href || "/home/family/calendar"}>
+                      <span className="day-time" style={{ width: 74, flex: "none" }}>{e.timeLabel || "All day"}</span>
+                      <span className="line-main"><b>{e.title}</b><small>{e.person === "me" ? "You" : e.personLabel ?? "Family"}</small></span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ))}
+            {weekDays.length === 0 && <p className="ios-subhead muted">Nothing on the family calendar in the next four weeks.</p>}
+          </div>
         )}
 
+        {home && <>
         <Group header={`Members · ${familyMembers.length + 1}`} footer="Tap a member to see their schedule and tasks.">
           <Cell lead={<Avatar color={MEMBER_COLORS[0]} initial={(user.user_metadata?.full_name || user.email || "?")[0]?.toUpperCase() ?? "?"} />} title="You" href="/home/me" />
           {familyMembers.map((m, i) => (
@@ -260,10 +272,11 @@ export default async function FamilyPage() {
           </Group>
         )}
 
-        <Group header="Family">
-          <Cell lead={<IconBadge color="var(--ios-tint)"><Icons.CalendarIcon /></IconBadge>} title="Full calendar" href="/home/family/calendar" />
+        <Group header="Settings">
           <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Manage circle" href="/home/settings/family" />
         </Group>
+
+        </>}
 
         <div style={{ height: 12 }} />
       </div>

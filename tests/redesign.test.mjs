@@ -132,3 +132,26 @@ test("news keeps only stories whose link the search returned", () => {
   assert.deepEqual(N.readStories(reply, ["https://a.com/x"]).map((s) => s.headline), ["Real"]);
   assert.deepEqual(N.readStories("no json here", ["https://a.com/x"]), []);
 });
+
+test("the day leads with the thing that matters", async () => {
+  const { dayBrief, overlaps, minsInTz, minsOfClock, clockLabel, daySortKey } = await import("../lib/day-brief.ts");
+  const d = (id, label, mins) => ({ id, label, mins, time: mins === null ? "Due today" : clockLabel(mins) });
+  const day = [d("a", "Vendor call", 840), d("b", "School pickup", 860), d("c", "Dinner", 1110), d("t", "Form", null)];
+  assert.equal(overlaps(day).length, 1);
+  assert.equal(dayBrief(day, [], 600).text, "Vendor call at 2:00 PM runs close to School pickup at 2:20 PM.");
+  assert.equal(dayBrief(day, [], 900).text, "Next up: Dinner at 6:30 PM."); // the clash is over
+  assert.equal(dayBrief(day, [{ id: "x", title: "Pay water bill.", severity: "urgent" }], 900).text, "Pay water bill is still waiting.");
+  assert.equal(dayBrief([], [], 0).kind, "clear");
+  assert.equal(minsInTz("2026-12-25T00:30:00Z", "America/Indianapolis"), 19 * 60 + 30);
+  assert.equal(clockLabel(minsOfClock("07:00:00")), "7:00 AM");
+  assert.equal(clockLabel(0), "12:00 AM");
+  assert.ok(daySortKey("2026-12-24", 1439) < daySortKey("2026-12-24", null));
+});
+
+test("open evenings are Fridays and Saturdays with nothing after five", async () => {
+  const { openEvenings, isDateNight, yelpSearch } = await import("../lib/date-nights.ts");
+  const ev = [{ date: "2026-12-25", time: "18:00", title: "Dinner" }, { date: "2026-12-26", time: "10:00", title: "Errand" }, { date: "2027-01-01", time: null, title: "Due" }];
+  assert.deepEqual(openEvenings(ev, "2026-12-24", 2), ["2026-12-26", "2027-01-01", "2027-01-02"]);
+  assert.ok(isDateNight("Date night: Dinner") && !isDateNight("Update nightly"));
+  assert.equal(yelpSearch("Bowling", " Fishers, IN "), "https://www.yelp.com/search?find_desc=Bowling&find_loc=Fishers%2C+IN");
+});

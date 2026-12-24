@@ -8,8 +8,10 @@ import { getCurrentUserId, getCurrentUserName } from "@/lib/health/auth";
 import { type CombinedWorkoutRow } from "./_components/ActivityHistoryCard";
 import { type TrendMetric, type TrendPoint } from "./_components/MetricTrendsCard";
 import Link from "next/link";
-import { LargeTitle, Group, Cell, IconBadge, Icons, RadialGauge, Sparkline } from "@/components/ios";
-import { getUserTimezone, startOfTodayInTz, formatTodayHeader, greetingForTz } from "@/lib/timezone";
+import { LargeTitle, Group, Cell, RadialGauge, Sparkline } from "@/components/ios";
+import { HealthTabs } from "./_components/HealthTabs";
+import { clockLabel, minsOfClock } from "@/lib/day-brief";
+import { getUserTimezone, startOfTodayInTz } from "@/lib/timezone";
 import { evaluateResult } from "@/lib/health/biomarkers";
 
 // latest value + windowed delta for a trend metric
@@ -60,7 +62,8 @@ function toLocalDate(d: Date): string {
 
 // ── page ──────────────────────────────────────────────────────────────────────
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const trends = (await searchParams).view === "trends";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = createAdminClient() as any;
   const [userId, userName] = await Promise.all([getCurrentUserId(), getCurrentUserName()]);
@@ -423,8 +426,11 @@ export default async function DashboardPage() {
     return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   };
 
-  const today = formatTodayHeader(tz);
-  const firstName = (userName ?? "").split(" ")[0];
+  // What's planned for today, for the card at the top.
+  const { data: planned } = await db.from("scheduled_workouts")
+    .select("id, label, scheduled_time, plan_encoded")
+    .eq("user_id", userId).eq("completed", false).eq("scheduled_date", todayKey)
+    .order("scheduled_time", { ascending: true }).limit(1).maybeSingle();
 
   // Empty-state handling: when no device is feeding data, lead with one
   // onboarding card instead of rows of "—" / "No data yet".
@@ -433,40 +439,16 @@ export default async function DashboardPage() {
 
   return (
     <div className="ios-scroll">
-      <LargeTitle brand title="Health" subtitle={`${today} · ${greetingForTz(tz)}${firstName ? `, ${firstName}` : ""}`} avatarInitial={(userName || "T")[0]?.toUpperCase()} />
+      <LargeTitle title="Health" avatarInitial={(userName || "T")[0]?.toUpperCase()} />
+      <HealthTabs current={trends ? "Trends" : "Today"} />
 
-      {/* The advisor leads the screen. It reads every record below it — labs,
-          body composition, vitals, wearables, meals, medications — so the one
-          thing on this page that reasons across all of them should not be found
-          by scrolling past the things it reasons about. */}
-      <Group header="Advisor">
-        <Cell
-          href="/health/advisor"
-          lead={<IconBadge color="#5E5CE6"><Icons.SparkleIcon /></IconBadge>}
-          title="Health advisory"
-          subtitle="Your last 30 days across every record, and what to do about them"
-        />
-      </Group>
-
-      {/* No device connected → one onboarding card instead of empty metric rows. */}
-      {!hasDeviceData && (
-        <div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-            <IconBadge color="var(--ios-green)"><Icons.HeartIcon /></IconBadge>
-            <div className="ios-headline">Connect your health data</div>
-          </div>
-          <div className="ios-subhead" style={{ color: "var(--ios-label-2)", lineHeight: 1.5, marginBottom: 12 }}>
-            Link Apple Health, Oura, or Withings to see your steps, activity, heart rate, sleep and trends here — or log a meal to get started.
-          </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <a href="/health/settings/integrations" style={{ padding: "10px 16px", borderRadius: 10, background: "var(--ios-tint)", color: "var(--ios-on-tint)", fontWeight: 600, fontSize: 15, textDecoration: "none" }}>Connect a device →</a>
-            <a href="/health/nutrition" style={{ padding: "10px 16px", borderRadius: 10, background: "var(--ios-fill)", color: "var(--ios-tint)", fontWeight: 600, fontSize: 15, textDecoration: "none" }}>Log a meal</a>
-          </div>
+      {trends ? <>
+      {!hasAnyScore && trendsWithData.length === 0 && (
+        <div className="page-pad stack">
+          <p className="ios-subhead">Trends appear after a few days of readings from Apple Health, Oura or Withings.</p>
+          <Link className="btn2 btn2--primary" href="/health/settings/integrations">Connect a device</Link>
         </div>
       )}
-
-      {/* Scores hero — radial gauges. Hidden entirely when no real scores exist;
-          any individual missing score renders an empty gauge, never a fake value. */}
       {hasAnyScore && (
         <div className="ios-list" style={{ margin: "8px 16px 0", padding: "18px 8px", display: "flex", justifyContent: "space-around" }}>
           {SCORES.map((s) => (
@@ -480,24 +462,6 @@ export default async function DashboardPage() {
           ))}
         </div>
       )}
-
-      <Group header="Today">
-        {hasDeviceData && (
-          <>
-            <Cell chevron={false} lead={<IconBadge color="var(--ios-green)"><Icons.HeartIcon /></IconBadge>} title="Steps" subtitle={stepsDay && stepsDay.day !== todayKey ? `as of ${dayLabel(stepsDay.day)}` : undefined} trailing={<span className="ios-num">{steps != null ? steps.toLocaleString() : "—"}</span>} />
-            <Cell
-              chevron={false}
-              lead={<IconBadge color="#FA114F"><Icons.DumbbellIcon /></IconBadge>}
-              title="Move"
-              subtitle={activeEnergyCal != null ? `${Math.round((activeEnergyCal / moveGoal) * 100)}% of ${moveGoal.toLocaleString()} cal goal${energyDay && energyDay.day !== todayKey ? ` · as of ${dayLabel(energyDay.day)}` : ""}` : `Goal ${moveGoal.toLocaleString()} cal`}
-              trailing={<span className="ios-num" style={{ color: activeEnergyCal != null && activeEnergyCal >= moveGoal ? "var(--ios-green)" : undefined }}>{activeEnergyCal != null ? `${activeEnergyCal.toLocaleString()} cal` : "—"}</span>}
-            />
-            <Cell chevron={false} lead={<IconBadge color="var(--ios-tint)"><Icons.TrendUpIcon /></IconBadge>} title="Distance" subtitle={distanceDay && distanceDay.day !== todayKey ? `as of ${dayLabel(distanceDay.day)}` : undefined} trailing={<span className="ios-num">{distanceMiles != null ? `${distanceMiles} mi` : "—"}</span>} />
-            <Cell chevron={false} lead={<IconBadge color="#FA114F"><Icons.HeartIcon /></IconBadge>} title={heartRateLabel} trailing={<span className="ios-num">{heartRateBpm != null ? `${heartRateBpm} bpm` : "—"}</span>} />
-          </>
-        )}
-        <Cell href="/health/nutrition" lead={<IconBadge color="#E8734A"><Icons.ForkKnifeIcon /></IconBadge>} title="Nutrition" subtitle={`${mealCount} ${mealCount === 1 ? "meal" : "meals"} logged`} trailing={<span className="ios-num">{todayCalories} cal</span>} />
-      </Group>
 
       {trendsWithData.length > 0 && (
       <Group header="Trends" footer="Last 14 days.">
@@ -518,77 +482,59 @@ export default async function DashboardPage() {
       </Group>
       )}
 
-      <Group header="Medical records" footer={latestLabPanel.length === 0 && !latestBodyComp ? "Upload a lab report or body-composition scan to track your results over time." : undefined}>
-        {latestLabPanel.length > 0 ? (
-          <Cell
-            href="/health/records"
-            lead={<IconBadge color="var(--ios-tint)"><Icons.ChecklistIcon /></IconBadge>}
-            title="Latest labs"
-            subtitle={`${fmtRecordDate(latestLabDate!)} · ${latestLabPanel.length} results`}
-            trailing={
-              <span className="ios-num" style={{ color: labsOutOfRange > 0 ? "var(--ios-red)" : "var(--ios-green)", fontWeight: 600 }}>
-                {labsOutOfRange > 0 ? `${labsOutOfRange} out of range` : "All in range"}
-              </span>
-            }
-          />
-        ) : (
-          <Cell
-            href="/health/records/import"
-            lead={<IconBadge color="var(--ios-tint)"><Icons.ChecklistIcon /></IconBadge>}
-            title="Add a health record"
-            subtitle="Lab results, body scans, vitals"
-          />
-        )}
-        {latestBodyComp && (
-          <Cell
-            href="/health/records"
-            lead={<IconBadge color="#5E5CE6"><Icons.ChartIcon /></IconBadge>}
-            title="Body composition"
-            subtitle={`${fmtRecordDate(latestBodyComp.measured_on)}${latestBodyComp.skeletal_muscle_lbs != null ? ` · ${latestBodyComp.skeletal_muscle_lbs} lbs muscle` : ""}`}
-            trailing={
-              <span className="ios-num" style={{ fontWeight: 600 }}>
-                {latestBodyComp.body_fat_pct != null ? `${latestBodyComp.body_fat_pct}% fat` : latestBodyComp.weight_lbs != null ? `${latestBodyComp.weight_lbs} lbs` : "—"}
-              </span>
-            }
-          />
-        )}
-      </Group>
-
       {recentWorkouts.length > 0 && (
         <Group header="Recent workouts">
           {recentWorkouts.slice(0, 5).map((w) => (
-            <Cell key={w.id} href="/health/train" lead={<IconBadge color="var(--ios-green)"><Icons.DumbbellIcon /></IconBadge>} title={w.workout_type} subtitle={workoutMeta(w)} />
+            <Cell key={w.id} href="/health/train" title={w.workout_type} subtitle={workoutMeta(w)} />
           ))}
         </Group>
       )}
 
-      {syncSources.length > 0 ? (
-        <Group header="Connected">
-          {syncSources.map((s) => (
-            <Cell key={s.key} href="/health/settings/integrations" lead={<IconBadge color="#8E8E93"><Icons.HeartIcon /></IconBadge>} title={s.label} trailing={<span style={{ color: "var(--ios-label-2)" }}>{relativeTime(s.ts)}</span>} />
-          ))}
-        </Group>
-      ) : (
-        <Group header="Connected">
-          <Cell href="/health/settings/integrations" lead={<IconBadge color="#8E8E93"><Icons.HeartIcon /></IconBadge>} title="Connect a device" subtitle="Connect a device to see your health data" />
-        </Group>
-      )}
+      </> : (
+      <div className="page-pad stack stack--lg">
+        <section className="hero hero--health">
+          <div>
+            <strong>{planned ? planned.label || "Workout" : "What are we working?"}</strong>
+            <p>{planned ? (planned.scheduled_time ? `On your plan for ${clockLabel(minsOfClock(planned.scheduled_time))} today.` : "On your plan for today.") : "Nothing planned today. Pick body parts and get a workout."}</p>
+          </div>
+          <Link className="btn2" href={planned?.plan_encoded ? `/health/workout?plan=${encodeURIComponent(planned.plan_encoded)}` : planned ? "/health/train" : "/health/workout/builder"}>{planned?.plan_encoded ? "Start" : planned ? "Open" : "Choose body parts"}</Link>
+        </section>
 
-      <div style={{ display: "flex", gap: 10, padding: "14px 16px 0" }}>
-        {[
-          { href: "/health/advisor", label: "Advisor", icon: <Icons.SparkleIcon /> },
-          { href: "/health/train", label: "Log workout", icon: <Icons.DumbbellIcon /> },
-          { href: "/health/nutrition", label: "Log meal", icon: <Icons.ForkKnifeIcon /> },
-          { href: "/health/medications", label: "Meds", icon: <Icons.PillIcon /> },
-        ].map((q) => (
-          <Link key={q.label} href={q.href} className="ios-list" style={{ flex: 1, padding: "12px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, margin: 0, color: "var(--ios-tint)" }}>
-            <span style={{ display: "flex", width: 22, height: 22 }}>{q.icon}</span>
-            <span className="ios-caption" style={{ color: "var(--ios-label)" }}>{q.label}</span>
-          </Link>
-        ))}
+        <section className="stack">
+          <h2 className="sec-title">Log something</h2>
+          <div className="two-up">
+            <Link className="tile tile--plain" href="/health/nutrition"><b>Meal</b><span>{mealCount ? `${todayCalories.toLocaleString()} calories so far` : "Nothing logged yet"}</span></Link>
+            <Link className="tile tile--plain" href="/health/medications"><b>Medicines</b><span>Your list and doses</span></Link>
+            <Link className="tile tile--plain" href="/health/workout/log"><b>Workout</b><span>One you just did</span></Link>
+            <Link className="tile tile--plain" href="/health/records/vitals"><b>Blood pressure</b><span>And other vitals</span></Link>
+          </div>
+        </section>
+
+        <section className="stack">
+          <h2 className="sec-title">Right now</h2>
+          {hasDeviceData || trendsWithData.length > 0 ? (
+            <div className="plain-card">
+              {steps != null && stepsDay && <Reading name="Steps" note={stepsDay.day === todayKey ? "Today so far" : dayLabel(stepsDay.day)} value={steps.toLocaleString()} />}
+              {activeEnergyCal != null && energyDay && <Reading name="Move" note={`${Math.round((activeEnergyCal / moveGoal) * 100)}% of your ${moveGoal.toLocaleString()} calorie goal${energyDay.day === todayKey ? "" : `, ${dayLabel(energyDay.day)}`}`} value={activeEnergyCal.toLocaleString()} />}
+              {distanceMiles != null && distanceDay && <Reading name="Distance" note={distanceDay.day === todayKey ? "Today so far" : dayLabel(distanceDay.day)} value={`${distanceMiles} mi`} />}
+              {heartRateBpm != null && <Reading name={heartRateLabel === "Resting HR" ? "Resting heart rate" : "Heart rate"} note="Latest reading" value={`${heartRateBpm} bpm`} />}
+              {trendMetrics.filter((m) => (m.key === "sleep" || m.key === "weight") && m.points.length > 0).map((m) => { const last = m.points[m.points.length - 1]; return <Reading key={m.key} name={m.label === "Sleep Score" ? "Sleep score" : m.label} note={dayLabel(last.date) === "today" ? "Today" : dayLabel(last.date)} value={`${Math.round(last.value * 10) / 10}${m.unit ? ` ${m.unit}` : ""}`} />; })}
+            </div>
+          ) : <><p className="ios-subhead muted">Connect Apple Health, Oura or Withings to see steps, sleep, heart rate and weight here.</p><Link className="btn2" href="/health/settings/integrations">Connect a device</Link></>}
+        </section>
+
+        <div className="plain-card">
+          <Link className="line" href="/health/records"><span className="line-main"><b>{latestLabPanel.length ? "Latest labs" : "Medical records"}</b><small>{latestLabPanel.length ? `${fmtRecordDate(latestLabDate!)}, ${latestLabPanel.length} results` : latestBodyComp ? `Body scan, ${fmtRecordDate(latestBodyComp.measured_on)}` : "Add a lab report, scan or vitals"}</small></span>{latestLabPanel.length > 0 && <span className="line-num" style={labsOutOfRange ? { color: "var(--danger)" } : undefined}>{labsOutOfRange ? `${labsOutOfRange} out of range` : "All in range"}</span>}</Link>
+          <Link className="line" href="/health/advisor"><span className="line-main"><b>Advisor</b><small>Your last 30 days, and what to do next</small></span></Link>
+          <Link className="line" href="/health/settings/integrations"><span className="line-main"><b>Devices</b><small>{syncSources.length ? syncSources.map((x) => `${x.label} ${relativeTime(x.ts)}`).join(", ") : "None connected"}</small></span></Link>
+        </div>
       </div>
-
+      )}
       <div style={{ height: 12 }} />
     </div>
   );
+}
+
+function Reading({ name, note, value }: { name: string; note: string; value: string }) {
+  return <div className="line"><span className="line-main"><b>{name}</b><small>{note}</small></span><span className="line-num">{value}</span></div>;
 }
