@@ -6,6 +6,7 @@
 // component is what ships. No data fetching here; presentation only.
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   LargeTitle, Group, Cell, IconBadge,
   GlanceGrid, GlanceTile, Segmented, SeverityBadge, AskMorrisPill, Icons,
@@ -110,9 +111,8 @@ export default function TodayHubIOS({
   return (
     <>
       <LargeTitle
-        brand
-        title="Today"
-        subtitle={`${dateLabel} · ${greeting}, ${firstName}`}
+        title={`${greeting}, ${firstName}`}
+        subtitle={dateLabel}
         avatarInitial={firstName[0]?.toUpperCase()}
         onCompose={onOpenAsk}
         composeLabel="Ask Morris"
@@ -130,6 +130,11 @@ export default function TodayHubIOS({
       )}
 
       {setupChecklist}
+
+      <div className="two-up" style={{ padding: "14px 16px 0" }}>
+        <Link className="tile tile--news" href="/news"><b>News</b><span>Today’s stories</span></Link>
+        <Link className="tile tile--panel" href="/home/ask/compare"><b>Panel</b><span>Ask several AIs at once</span></Link>
+      </div>
 
       {glanceKeys.length > 0 && (
         <GlanceGrid>
@@ -174,7 +179,7 @@ export default function TodayHubIOS({
             </div>
           </>
         );
-        const style: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", background: "var(--ios-cell)", borderRadius: "var(--ios-radius-card)", padding: 16, margin: "4px 16px 0", border: "none", cursor: "pointer" };
+        const style: React.CSSProperties = { display: "block", width: "calc(100% - 32px)", textAlign: "left", background: "var(--ios-cell)", borderRadius: "var(--ios-radius-card)", padding: 16, margin: "4px 16px 0", border: "none", cursor: "pointer" };
         return act
           ? <button onClick={open} style={style}>{inner}</button>
           : <a href={nextUp.href} style={{ ...style, textDecoration: "none" }}>{inner}</a>;

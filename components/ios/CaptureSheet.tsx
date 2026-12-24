@@ -46,6 +46,7 @@ export function CaptureSheet({
   sourceApp = "hub",
   members = [],
   currentUserId,
+  initialType = "reminder",
 }: {
   open: boolean;
   onClose: () => void;
@@ -53,10 +54,12 @@ export function CaptureSheet({
   /** For the "Assign to" row (reminders/to-dos). */
   members?: FamilyMember[];
   currentUserId?: string;
+  /** The kind of thing being added. Remount (with a key) to change it. */
+  initialType?: CaptureType;
 }) {
   const router = useRouter();
   const { user } = useCurrentUser();
-  const [type, setType] = useState<CaptureType>("reminder");
+  const [type, setType] = useState<CaptureType>(initialType);
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(iso(0));
   const [time, setTime] = useState("09:00");

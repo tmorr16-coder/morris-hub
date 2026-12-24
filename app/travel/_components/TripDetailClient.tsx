@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { endZone, groupByDay, startZone, tripState, whenLabel, type TripSegment } from "@/lib/trips";
 import { formatInZone, localZone } from "@/lib/travel-timezones";
 import { ICON } from "./TripsClient";
+import { dueLabel, nextTask, openNights, tripTasks, type TripTask } from "@/lib/trip-tasks";
 
 interface Trip {
   id: string; name: string; origin: string | null; destination: string | null;
   depart_date: string | null; return_date: string | null; travelers: number | null; status: string | null;
+  checklist?: Record<string, boolean> | null;
 }
 type Segment = TripSegment & { id: string };
 interface Alert { id: string; segment_id: string | null; kind: string; send_at: string; sent_at: string | null; title: string }
@@ -30,12 +32,28 @@ function dayLabel(day: string): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 }
 
-export default function TripDetailClient({ trip, segments, alerts }: { trip: Trip; segments: Segment[]; alerts: Alert[] }) {
+export default function TripDetailClient({ trip, segments, alerts, today }: { trip: Trip; segments: Segment[]; alerts: Alert[]; today: string }) {
   const router = useRouter();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<TripSegment["kind"] | null>(null);
+  const [ticked, setTicked] = useState<Record<string, boolean>>(trip.checklist ?? {});
+  const [tickErr, setTickErr] = useState("");
   const [busy, setBusy] = useState(false);
   const state = tripState(trip, segments);
   const days = groupByDay(segments);
+  const tasks = tripTasks(trip, segments, ticked);
+  const next = nextTask(tasks);
+  const gaps = ticked.no_hotel ? [] : openNights(trip, segments);
+
+  async function tick(key: string, done: boolean) {
+    const before = ticked;
+    setTicked({ ...ticked, [key]: done }); setTickErr("");
+    const res = await fetch(`/api/travel/trips/${trip.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ check: { key, done } }) }).catch(() => null);
+    if (!res?.ok) { setTicked(before); setTickErr("That didn’t save. Try again."); }
+  }
+  const act = (t: TripTask, cls: string) => t.auto
+    ? <button type="button" className={cls} onClick={() => { setAdding(t.add!); setTimeout(() => document.getElementById("add-booking")?.scrollIntoView({ block: "center" }), 0); }}>Add booking</button>
+    : <button type="button" className={cls} onClick={() => tick(t.key, !t.done)}>{t.done ? "Undo" : "Done"}</button>;
+
   const pending = alerts.filter((a) => !a.sent_at);
   const sent = alerts.filter((a) => a.sent_at);
 
@@ -62,8 +80,39 @@ export default function TripDetailClient({ trip, segments, alerts }: { trip: Tri
         </span>
       </div>
 
+      {state !== "past" && tasks.length > 0 && (
+        <div className="stack" style={{ marginBottom: 22 }}>
+          <div className="hero hero--travel">
+            <div>
+              <p>{tasks.filter((t) => t.done).length} of {tasks.length} done</p>
+              <strong>{next ? next.title : "You’re ready"}</strong>
+              <p>{next ? dueLabel(next.due, today) : "Nothing left on the list."}</p>
+            </div>
+            {next && act(next, "btn2")}
+          </div>
+          {tickErr && <p className="err" role="alert">{tickErr}</p>}
+          <h2 className="sec-title">Checklist</h2>
+          <div className="ios-list" style={{ margin: 0 }}>
+            {tasks.map((t) => (
+              <div key={t.key} className="ios-cell">
+                <span className="ios-cell-body">
+                  <span className="ios-cell-title" style={t.done ? { color: "var(--ios-label-2)" } : undefined}>{t.title}</span>
+                  <span className="ios-cell-sub" style={!t.done && t.due < today ? { color: "var(--danger)" } : undefined}>{t.done ? "Done" : dueLabel(t.due, today)}</span>
+                </span>
+                {!(t.auto && t.done) && act(t, t.done ? "text-btn" : "btn2 btn2--sm")}
+              </div>
+            ))}
+          </div>
+          <div className="chip-row">
+            <button type="button" className="ios-chip" aria-pressed={!!ticked.not_flying} onClick={() => tick("not_flying", !ticked.not_flying)}>We’re driving</button>
+            <button type="button" className="ios-chip" aria-pressed={!!ticked.no_hotel} onClick={() => tick("no_hotel", !ticked.no_hotel)}>We don’t need a hotel</button>
+          </div>
+        </div>
+      )}
+      {!trip.depart_date && <p className="ios-subhead" style={{ margin: "0 0 14px" }}>Add dates to this trip and its checklist builds itself.</p>}
+
       {/* Reminders */}
-      <div className="ios-group-header" style={{ padding: "4px 0 7px" }}>REMINDERS</div>
+      <div className="ios-group-header" style={{ padding: "4px 0 7px" }}>Reminders</div>
       <div className="ios-list" style={{ margin: "0 0 14px", padding: 14 }}>
         {pending.length === 0 && sent.length === 0 && (
           <div className="ios-footnote" style={{ color: "var(--ios-label-2)", lineHeight: 1.5 }}>
@@ -86,14 +135,13 @@ export default function TripDetailClient({ trip, segments, alerts }: { trip: Tri
 
       {/* Itinerary */}
       <div className="ios-group-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 0 7px" }}>
-        <span>ITINERARY</span>
-        <button onClick={() => setAdding((v) => !v)} className="ios-caption"
-          style={{ background: "none", border: "none", color: "var(--ios-tint)", fontWeight: 700, cursor: "pointer" }}>
-          {adding ? "Cancel" : "+ Add"}
+        <span>Itinerary</span>
+        <button type="button" onClick={() => setAdding((v) => (v ? null : "flight"))} className="text-btn">
+          {adding ? "Cancel" : "Add"}
         </button>
       </div>
 
-      {adding && <AddSegment tripId={trip.id} onDone={() => { setAdding(false); router.refresh(); }} />}
+      {adding && <AddSegment key={adding} first={adding} night={gaps[0] ?? trip.depart_date} until={trip.return_date} tripId={trip.id} onDone={() => { setAdding(null); router.refresh(); }} />}
 
       {days.length === 0 && !adding && (
         <div className="ios-list" style={{ margin: 0, padding: 18 }}>
@@ -137,10 +185,12 @@ export default function TripDetailClient({ trip, segments, alerts }: { trip: Tri
   );
 }
 
-function AddSegment({ tripId, onDone }: { tripId: string; onDone: () => void }) {
-  const [kind, setKind] = useState<TripSegment["kind"]>("flight");
+function AddSegment({ tripId, first, night, until, onDone }: { tripId: string; first: TripSegment["kind"]; night: string | null; until: string | null; onDone: () => void }) {
+  const [kind, setKind] = useState<TripSegment["kind"]>(first);
   const [title, setTitle] = useState("");
-  const [start, setStart] = useState("");
+  // A hotel starts on the first night without a room and runs to the last.
+  const [start, setStart] = useState(first === "hotel" && night ? `${night}T16:00` : "");
+  const [end, setEnd] = useState(first === "hotel" && until ? `${until}T11:00` : "");
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
   const [code, setCode] = useState("");
@@ -159,6 +209,7 @@ function AddSegment({ tripId, onDone }: { tripId: string; onDone: () => void }) 
             // where you are, so send that zone along and let the server resolve
             // it (against the airport's zone when it knows one).
             start_local: start || null,
+            end_local: end || null,
             start_tz: localZone(),
             origin: origin || null, destination: destination || null,
           },
@@ -179,7 +230,7 @@ function AddSegment({ tripId, onDone }: { tripId: string; onDone: () => void }) 
   );
 
   return (
-    <div className="ios-list" style={{ margin: "0 0 12px", padding: 14 }}>
+    <div id="add-booking" className="ios-list" style={{ margin: "0 0 12px", padding: 14 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
         {(["flight", "hotel", "car", "rail", "activity"] as const).map((k) => (
           <button key={k} onClick={() => setKind(k)}
@@ -191,7 +242,8 @@ function AddSegment({ tripId, onDone }: { tripId: string; onDone: () => void }) 
         ))}
       </div>
       {row(kind === "flight" ? "Flight" : "Name", title, setTitle, "text", kind === "flight" ? "DL 30" : "Hotel Ganivet")}
-      {row("Starts", start, setStart, "datetime-local")}
+      {row(kind === "hotel" ? "Check in" : kind === "flight" ? "Leaves" : "Starts", start, setStart, "datetime-local")}
+      {row(kind === "hotel" ? "Check out" : kind === "flight" ? "Lands" : "Ends", end, setEnd, "datetime-local")}
       {kind === "flight" && row("From", origin, setOrigin, "text", "ATL")}
       {kind === "flight" && row("To", destination, setDestination, "text", "MAD")}
       {row("Confirmation", code, setCode)}

@@ -4,58 +4,49 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getPreferences } from "@/lib/prefs";
 import { isCurrentUserAdmin } from "@/lib/supabase/auth-utils";
-import { IOSScreen, LargeTitle, Group, Cell, IconBadge, TabBar, Icons } from "@/components/ios";
+import { IOSScreen, LargeTitle, TabBar } from "@/components/ios";
+import AppFinder, { type AppEntry } from "./_components/AppFinder";
 
-export default async function MorePage() {
+// Every place in the platform. `find` holds the other words people use for it.
+const APPS: (AppEntry & { needs?: string; admin?: boolean })[] = [
+  { group: "Quick reference", title: "Bible", sub: "Read, sermon notes and research", href: "/bible/dashboard", color: "bible", icon: "Book", find: "scripture verse sermon church reading plan", needs: "bible" },
+  { group: "Quick reference", title: "News", sub: "Today’s stories, with sources", href: "/news", color: "news", icon: "News", find: "headlines local sports" },
+  { group: "Quick reference", title: "Panel", sub: "Ask several AIs at once", href: "/home/ask/compare", color: "family", icon: "Sparkle", find: "compare claude gemini gpt" },
+  { group: "Quick reference", title: "Ask Morris", sub: "Your AI across everything", href: "/home/ask", color: "morris", icon: "Sparkle", find: "chat assistant" },
+
+  { group: "Money", title: "Money", sub: "Free to spend, accounts and spending", href: "/finance/dashboard", color: "money", icon: "Wallet", find: "finance budget bills net worth transactions subscriptions", needs: "finance" },
+  { group: "Money", title: "Retirement", sub: "How long your money lasts", href: "/finance/retirement", color: "money", icon: "Chart", find: "401k social security", needs: "finance" },
+  { group: "Money", title: "Taxes", sub: "Estimate and strategy", href: "/finance/tax", color: "money", icon: "Checklist", find: "irs refund withholding", needs: "finance" },
+  { group: "Money", title: "Investments", sub: "Holdings and research", href: "/investments", color: "investments", icon: "TrendUp", find: "stocks portfolio paper trading", needs: "investments" },
+
+  { group: "Plan and grow", title: "Travel", sub: "Plan, book, pack and go", href: "/travel", color: "travel", icon: "Plane", find: "trip flight hotel points loyalty" },
+  { group: "Plan and grow", title: "Career", sub: "Goals, people and wins", href: "/career", color: "career", icon: "Briefcase", find: "mentor goals certification resume advisor", needs: "career" },
+  { group: "Plan and grow", title: "Student success", sub: "Courses and exam prep", href: "/home/me/courses", color: "career", icon: "Book", find: "lsat school class", needs: "student-success" },
+  { group: "Plan and grow", title: "Children", sub: "Schoolwork and Buddy", href: "/children", color: "children", icon: "People", find: "kids homework tutor" },
+
+  { group: "You", title: "Tasks and reminders", sub: "To-dos, bills and appointments", href: "/home/tasks", color: "orange", icon: "Checklist", find: "todo list" },
+  { group: "You", title: "Journal", sub: "Notes to yourself", href: "/home/journal", color: "family", icon: "Compose", find: "diary note" },
+  { group: "You", title: "Me", sub: "Your profile and progress", href: "/home/me", color: "morris", icon: "Person", find: "profile" },
+
+  { group: "Account", title: "Settings", sub: "Connections, appearance and voice", href: "/settings", color: "grey", icon: "Gear", find: "theme dark mode integrations" },
+  { group: "Account", title: "Family and sharing", sub: "Who sees what", href: "/home/settings/family", color: "grey", icon: "People", find: "invite members" },
+  { group: "Account", title: "Admin", sub: "Access, approvals and invites", href: "/home/admin", color: "grey", icon: "Person", find: "", admin: true },
+];
+
+export default async function AppsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/");
 
-  const prefs = await getPreferences(user.id);
+  const [prefs, isAdmin] = await Promise.all([getPreferences(user.id), isCurrentUserAdmin()]);
   const access = prefs.app_access;
-  const can = (key: string) => !access?.length || access.includes(key);
-  const isAdmin = await isCurrentUserAdmin();
+  const apps = APPS
+    .filter((a) => (!a.needs || !access?.length || access.includes(a.needs)) && (!a.admin || isAdmin))
+    .map(({ group, title, sub, href, color, icon, find }) => ({ group, title, sub, href, color, icon, find }));
 
   return (
     <IOSScreen>
-      <LargeTitle brand title="More" avatarInitial={(user.user_metadata?.full_name || user.email || "?")[0]?.toUpperCase()} />
-
-      <Group header="Money">
-        {can("finance") && <Cell lead={<IconBadge color="var(--ios-money)"><Icons.WalletIcon /></IconBadge>} title="Finances" subtitle="Net worth · accounts · spending" href="/finance/dashboard" />}
-        {can("investments") && <Cell lead={<IconBadge color="var(--ios-investments)"><Icons.TrendUpIcon /></IconBadge>} title="Investments" subtitle="Portfolio · research · paper trading" href="/investments" />}
-        {can("finance") && <Cell lead={<IconBadge color="var(--ios-money)"><Icons.ChartIcon /></IconBadge>} title="Retirement" href="/finance/retirement" />}
-        {can("finance") && <Cell lead={<IconBadge color="var(--ios-money)"><Icons.ChecklistIcon /></IconBadge>} title="Tax" subtitle="Estimator · strategy · rates" href="/finance/tax" />}
-      </Group>
-
-      <Group header="Learn & grow">
-        {can("career") && <Cell lead={<IconBadge color="var(--ios-career)"><Icons.BriefcaseIcon /></IconBadge>} title="Career" subtitle="Advisor · goals · certifications" href="/career" />}
-        {can("student-success") && <Cell lead={<IconBadge color="var(--ios-career)"><Icons.BookIcon /></IconBadge>} title="Student success" subtitle="Courses · LSAT prep" href="/home/me/courses" />}
-        {can("bible") && <Cell lead={<IconBadge color="var(--ios-bible)"><Icons.BookIcon /></IconBadge>} title="Bible" subtitle="Reading plans · notes · study" href="/bible/dashboard" />}
-      </Group>
-
-      <Group header="Explore">
-        <Cell lead={<IconBadge color="var(--ios-travel)"><Icons.PlaneIcon /></IconBadge>} title="Travel" subtitle="Flights · hotels · loyalty · price alerts" href="/travel" />
-      </Group>
-
-      <Group header="Stay informed">
-        <Cell lead={<IconBadge color="var(--ios-news)"><Icons.NewsIcon /></IconBadge>} title="News" subtitle="Topics · local · company" href="/news" />
-        <Cell lead={<IconBadge color="var(--ios-morris)"><Icons.SparkleIcon /></IconBadge>} title="Ask Morris" subtitle="Your AI across everything" href="/home/ask" />
-        <Cell lead={<IconBadge color="var(--ios-family)"><Icons.SparkleIcon /></IconBadge>} title="Ask the panel" subtitle="Claude · Gemini · GPT, side by side" href="/home/ask/compare" />
-      </Group>
-
-      <Group header="You">
-        <Cell lead={<IconBadge color="var(--ios-orange)"><Icons.ChecklistIcon /></IconBadge>} title="Tasks & reminders" subtitle="To-dos, bills, appointments" href="/home/tasks" />
-        <Cell lead={<IconBadge color="var(--ios-morris)"><Icons.PersonIcon /></IconBadge>} title="Me" subtitle="Your profile & progress" href="/home/me" />
-        <Cell lead={<IconBadge color="var(--ios-family)"><Icons.ComposeIcon /></IconBadge>} title="Journal" href="/home/journal" />
-        <Cell lead={<IconBadge color="var(--ios-children)"><Icons.PeopleIcon /></IconBadge>} title="Children" href="/children" />
-      </Group>
-
-      <Group header="Account">
-        <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Settings" subtitle="Integrations · modules · appearance" href="/settings" />
-        <Cell lead={<IconBadge color="#8E8E93"><Icons.PeopleIcon /></IconBadge>} title="Family & sharing" href="/home/settings/family" />
-        {isAdmin && <Cell lead={<IconBadge color="var(--ios-tint)"><Icons.PersonIcon /></IconBadge>} title="Admin" subtitle="Access, approvals & invites" href="/home/admin" />}
-      </Group>
-
-      <div style={{ height: 12 }} />
+      <LargeTitle title="Apps" avatarInitial={(user.user_metadata?.full_name || user.email || "?")[0]?.toUpperCase()} />
+      <AppFinder apps={apps} />
       <TabBar current="more" currentUserId={user.id} sourceApp="hub" />
     </IOSScreen>
   );

@@ -94,9 +94,9 @@ export default function TripsClient({ trips, segments }: { trips: Trip[]; segmen
         </div>
       )}
 
-      {section("ACTIVE NOW", grouped.active, "var(--ios-green)")}
-      {section("UPCOMING", grouped.upcoming)}
-      {section("PAST", grouped.past)}
+      {section("On now", grouped.active, "var(--ios-green)")}
+      {section("Coming up", grouped.upcoming)}
+      {section("Past trips", grouped.past)}
     </div>
   );
 }

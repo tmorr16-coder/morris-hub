@@ -7,7 +7,7 @@ export default async function BibleLayout({ children }: { children: React.ReactN
   if (!user) redirect("/login");
 
   return (
-    <div data-ui="ios">
+    <div data-ui="ios" className="bible-section">
       {children}
       <TabBar current="more" currentUserId={user.id} sourceApp="bible" />
     </div>

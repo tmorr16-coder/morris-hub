@@ -13,10 +13,10 @@ const SUGGESTED_PROMPTS = [
   "Anything overdue?",
 ];
 
-export default function HubChat({ firstName }: { firstName: string }) {
+export default function HubChat({ firstName, initialQuestion }: { firstName: string; initialQuestion?: string }) {
   // Persisted so the conversation carries across screens instead of resetting
   // every time you reopen Ask Morris.
-  const { messages, setMessages, clear } = useChatHistory("morris:hub-chat");
+  const { messages, setMessages, clear, hydrated } = useChatHistory("morris:hub-chat");
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +65,18 @@ export default function HubChat({ firstName }: { firstName: string }) {
   function stop() {
     abortRef.current?.abort();
   }
+
+  // A question typed somewhere else (Quick, the add sheet) arrives as ?q=. Send
+  // it once the saved conversation has loaded, then drop it from the address so
+  // a refresh or the back button doesn't ask it again.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!hydrated || asked.current || !initialQuestion?.trim()) return;
+    asked.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    void send(initialQuestion.trim());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per arrival
+  }, [hydrated]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

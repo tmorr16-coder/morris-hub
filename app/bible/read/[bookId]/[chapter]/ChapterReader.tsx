@@ -1,5 +1,7 @@
 "use client";
 
+import { BOOKS } from "@/lib/scripture";
+import { loadBook } from "@/lib/scripture-text";
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { SVGProps } from "react";
 import { useRouter } from "next/navigation";
@@ -106,6 +108,38 @@ export default function ChapterReader({
   const readingGeneration = useRef(0);
 
   useEffect(() => () => { readingGeneration.current++; }, []);
+
+  // The text service can be down, or the translation not licensed here. The King
+  // James text ships with the app, so show that rather than an empty page.
+  const [fellBack, setFellBack] = useState(false);
+  useEffect(() => {
+    if (chapterDataProp) return;
+    let live = true;
+    const b = BOOKS.findIndex((x) => x.id === bookProp.id);
+    if (b < 0) return;
+    loadBook(b).then((f) => {
+      const verses = f.t[chapterNumProp - 1];
+      if (!live || !verses) return;
+      const base = `${bookProp.id}.${chapterNumProp}`;
+      const data: BibleChapter = {
+        id: base, bookId: bookProp.id, number: String(chapterNumProp), reference: `${bookProp.name} ${chapterNumProp}`,
+        verses: verses.map((text, i) => ({ id: `${base}.${i + 1}`, reference: `${bookProp.name} ${chapterNumProp}:${i + 1}`, number: i + 1, text })),
+      };
+      chapterDataRef.current = data; setChapterData(data); setFellBack(true);
+    }, () => { /* offline too: the message below stays */ });
+    return () => { live = false; };
+  }, [chapterDataProp, bookProp.id, bookProp.name, chapterNumProp]);
+
+  // "/bible/read/ROM/8#v28" opens at the verse. The browser can't do this by
+  // itself: the text arrives after the page, and it scrolls inside a container.
+  const loadedId = chapterData?.id;
+  useEffect(() => {
+    const m = window.location.hash.match(/^#v(\d{1,3})$/);
+    if (!loadedId || !m) return;
+    const el = document.getElementById(`v${m[1]}`);
+    el?.scrollIntoView({ block: "center" });
+    el?.classList.add("verse-target");
+  }, [loadedId]);
 
   const speakFrom = useCallback((startIdx: number) => {
     const data = chapterDataRef.current;
@@ -362,6 +396,12 @@ export default function ChapterReader({
         </div>
       )}
 
+      {fellBack && version?.abbreviation !== "KJV" && (
+        <p className="ios-subhead" role="status" style={{ margin: "0 0 12px", color: "var(--ios-label-2)" }}>
+          {version?.abbreviation ?? "That translation"} isn’t available right now, so this is the King James Version.
+        </p>
+      )}
+
       {/* ── Verse text — one verse per row ── */}
       {chapterData && (
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -375,6 +415,7 @@ export default function ChapterReader({
             return (
               <div
                 key={verse.id}
+                id={`v${verse.number}`}
                 style={{
                   display: "flex",
                   alignItems: "flex-start",
@@ -396,11 +437,12 @@ export default function ChapterReader({
                 }}
                 onClick={() => setSelectedVerse(isSelected ? null : verse)}
               >
-                {/* Left: play button (verse number hidden) */}
+                {/* Left: verse number, then play */}
                 <div style={{
                   display: "flex", flexDirection: "column", alignItems: "center",
-                  gap: 4, flexShrink: 0, paddingTop: 2,
+                  gap: 4, flexShrink: 0, paddingTop: 2, minWidth: 24,
                 }}>
+                  <span className="ios-num" style={{ fontSize: 14, fontWeight: 600, color: "var(--ios-label-2)", lineHeight: "28px" }}>{verse.number}</span>
                   <button
                     onClick={(e) => { e.stopPropagation(); speakFrom(idx); }}
                     title={`Read from verse ${verse.number}`}

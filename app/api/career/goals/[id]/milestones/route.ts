@@ -77,6 +77,7 @@ export async function POST(
 
   const body = await request.json();
   const { title, target_date, sort_order } = body;
+  const kind = [70, 20, 10].includes(body.kind) ? body.kind : null;
 
   if (!title) {
     return NextResponse.json({ error: "title is required" }, { status: 400 });
@@ -85,20 +86,12 @@ export async function POST(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = createServiceClient() as any;
 
-  const { data, error } = await db
-    .schema("career")
-    .from("career_milestones")
-    .insert([
-      {
-        goal_id: id,
-        user_id: user.id,
-        title,
-        target_date: target_date ?? null,
-        sort_order: sort_order ?? 0,
-      },
-    ])
-    .select()
-    .single();
+  const row = { goal_id: id, user_id: user.id, title, target_date: target_date ?? null, sort_order: sort_order ?? 0 };
+  const insert = (r: Record<string, unknown>) => db.schema("career").from("career_milestones").insert([r]).select().single();
+  let { data, error } = await insert(kind ? { ...row, kind } : row);
+  // The kind column arrives with 20261224_redesign.sql. Until it does, a step
+  // is worth more saved without its type than not saved.
+  if (error && kind && /kind/.test(error.message)) ({ data, error } = await insert(row));
 
   if (error) {
     console.error("[career/goals/[id]/milestones POST] error:", error.message);

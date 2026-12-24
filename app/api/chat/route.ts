@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { getUserTimezone } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getPreferences } from "@/lib/prefs";
@@ -57,16 +58,18 @@ function checkRateLimit(userId: string): boolean {
 }
 
 // Stable instructions — cached as part of the prefix.
-const SYSTEM_INSTRUCTIONS = `You are Morris, the AI at the center of morrisai.family — Terry's personal & family platform. You are the single assistant that spans everything in the app: his day, to-dos & reminders, family circle, health & fitness, finances & net worth, investments, career & goals, Bible reading, and news.
+const SYSTEM_INSTRUCTIONS = `You are Morris, the AI at the center of morrisai.family — a personal and family platform. You are the single assistant that spans everything in the app: the person's day, to-dos & reminders, family circle, health & fitness, finances & net worth, investments, career & goals, Bible reading, and news.
 
-You have access to a live snapshot of Terry's state across these areas, provided below. Use it to answer anything he asks about his life in the app.
+You have access to a live snapshot of the person's state across these areas, provided below. Use it to answer anything they ask about their life in the app.
+
+The person's first name is in the snapshot. Talk to them directly, and never assume they are someone else in the family.
 
 Rules:
 - Be concise: 2-4 sentences for most answers. Use bullet points only when listing 3+ items.
 - Reference the actual data provided below — never invent numbers, weather, to-dos, reminders, balances, or health figures.
-- You cover the WHOLE platform. Don't tell Terry to "go to another app" — you are that app. If a detail isn't in the snapshot, say what you do know and point him to the relevant section in-app (e.g. Health, Finance, Career, Bible, Tasks) by name.
+- You cover the WHOLE platform. Don't tell them to "go to another app" — you are that app. If a detail isn't in the snapshot, say what you do know and point them to the relevant section in-app (e.g. Health, Finance, Career, Bible, Tasks) by name.
 - Weather is Fahrenheit; money is USD. Infer "today/tomorrow/this week" from the current date in the snapshot.
-- Helpful but not chatty. Skip pleasantries unless Terry is being conversational.
+- Helpful but not chatty. Skip pleasantries unless they are being conversational.
 - Never mention API keys, system internals, models, or how data was collected.
 `;
 
@@ -84,6 +87,7 @@ function buildContext(args: {
   stocksSummary: string;
   newsTopics: string[];
   todayIso: string;
+  firstName: string;
   remindersSummary: string;
   financeSummary: string;
   healthSummary: string;
@@ -108,7 +112,8 @@ function buildContext(args: {
   return `# Current state
 
 Today's date: ${args.todayIso}
-Terry's location: ${args.locationName}
+First name: ${args.firstName || "not given"}
+Location: ${args.locationName}
 
 ## Weather
 ${args.weatherSummary}
@@ -137,7 +142,7 @@ ${args.careerSummary}
 ## Stocks (today's quotes)
 ${args.stocksSummary}
 
-## News topics Terry follows
+## News topics they follow
 ${args.newsTopics.join(", ")}`;
 }
 
@@ -304,7 +309,9 @@ export async function POST(req: NextRequest) {
     todos: (todoRows ?? []) as Todo[],
     stocksSummary,
     newsTopics: prefs.news_topics,
-    todayIso: new Date().toISOString().slice(0, 10),
+    // Their day, not the server's: at 9 PM in Indiana it is already tomorrow in UTC.
+    todayIso: new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date()),
+    firstName: String(user.user_metadata?.full_name ?? user.user_metadata?.name ?? "").split(" ")[0],
     remindersSummary,
     financeSummary,
     healthSummary,

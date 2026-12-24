@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { createServiceClient, getCurrentUser } from "@/lib/supabase/server";
 import { LargeTitle } from "@/components/ios";
+import { CareerTabs } from "../_components/CareerTabs";
 import CareerAdvisorClient from "./_components/CareerAdvisorClient";
 
 export default async function CareerAdvisorPage() {
@@ -48,7 +49,8 @@ export default async function CareerAdvisorPage() {
       profile.assessment_completed);
 
   return (
-    <div className="ios-scroll">      <LargeTitle title="Advisor" subtitle="AI coaching on your goals & resume" />
+    <div className="ios-scroll">      <LargeTitle title="Career" />
+      <CareerTabs current="Advisor" />
       <CareerAdvisorClient
         profile={profile}
         goals={goals}

@@ -28,9 +28,11 @@ async function loadCatalog(): Promise<{ pricing: Pricing; newest: CatalogModel[]
   } catch { return { pricing: {}, newest: [] }; }
 }
 
-export default async function ComparePage() {
+export default async function ComparePage({ searchParams }: { searchParams: Promise<{ q?: string; thread?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
+  const { q, thread } = await searchParams;
+  const threadId = Number(thread);
 
   const { pricing, newest } = await loadCatalog();
 
@@ -44,13 +46,14 @@ export default async function ComparePage() {
       <main className="ios-scroll" style={{ background: "transparent" }}>
         <div className="pc-col pc-col--wide" style={{ padding: "0 18px" }}>
           <header className="pc-head">
-            <h1 className="pc-title">Ask the panel</h1>
+            <h1 className="pc-title">Panel</h1>
             <p className="pc-sub">
-              One question. Claude, Gemini and GPT each answer, and you read them side by side.
+              Ask once. You get the bottom line first, then what Claude, Gemini and GPT each said.
             </p>
           </header>
 
-          <CompareClient connected={openrouterConfigured()} pricing={pricing} newest={newest} />
+          <CompareClient connected={openrouterConfigured()} pricing={pricing} newest={newest}
+            initialQuestion={typeof q === "string" ? q.slice(0, 4000) : ""} initialThread={Number.isSafeInteger(threadId) && threadId > 0 ? threadId : null} />
 
           <p className="pc-note" style={{ color: "var(--pc-text-3)", padding: "14px 2px 0" }}>
             Runs through OpenRouter and is billed per use. Attach files or images for the models to work
