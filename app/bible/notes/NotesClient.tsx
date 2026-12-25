@@ -95,7 +95,7 @@ export default function NotesClient({ initialNotes, userId }: { initialNotes: No
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "14px 0 8px" }}>
+      <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "14px 0 8px" }}>
         {filtered.map((note) => (
           <div key={note.id} style={{ background: "var(--ios-cell)", borderRadius: "var(--ios-radius-card)", margin: "0 var(--ios-gutter)", padding: "14px 16px" }}>
             <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>

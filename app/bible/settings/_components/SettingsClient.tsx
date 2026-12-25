@@ -63,7 +63,7 @@ export default function SettingsClient({ versions, initialPrefs }: Props) {
   return (
     <>
       {/* Translation */}
-      <section style={{ marginTop: 16 }}>
+      <div className="cols"><div className="col col--own"><section style={{ marginTop: 16 }}>
         <h2 className="ios-group-header" style={header}>Preferred translation</h2>
         <List style={{ margin: 0 }}>
           <select value={bibleId} onChange={(e) => setBibleId(e.target.value)} style={{ ...control, appearance: "none", WebkitAppearance: "none" }}>
@@ -95,10 +95,10 @@ export default function SettingsClient({ versions, initialPrefs }: Props) {
         <p className="ios-footnote" style={footnote}>
           Applied to chapter reading text. Headings and UI elements are unaffected.
         </p>
-      </section>
+      </section></div>
 
       {/* Read-aloud voice - the one place voice is set */}
-      <section style={{ marginTop: 22 }}>
+      <div className="col col--own"><section style={{ marginTop: 22 }}>
         <h2 className="ios-group-header" style={header}>Read-aloud voice</h2>
         <VoiceControls audio={audio} />
       </section>
@@ -121,13 +121,13 @@ export default function SettingsClient({ versions, initialPrefs }: Props) {
         <p className="ios-footnote" style={footnote}>
           Optional. Your preferred time for a daily reading reminder. Push notification support coming soon.
         </p>
-      </section>
+      </section></div></div>
 
       {error && <p role="alert" className="ios-footnote">{error}</p>}
       <button
         onClick={save}
         disabled={saving}
-        className="ios-btn ios-btn--primary"
+        className="ios-btn ios-btn--primary act"
         style={{ marginTop: 26, background: saved ? "var(--ios-green)" : "var(--ios-tint)", opacity: saving ? 0.7 : 1 }}
       >
         {saving ? "Saving..." : saved ? "Saved" : "Save settings"}

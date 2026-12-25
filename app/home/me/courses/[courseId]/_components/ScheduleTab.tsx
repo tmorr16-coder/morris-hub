@@ -310,7 +310,7 @@ export default function ScheduleTab({ courseId, courseName, colorTag }: Schedule
 
       {/* Schedule grouped by week */}
       {!generating && hasSchedule && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+        <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           {[...grouped.entries()].map(([weekKey, weekItems]) => (
             <div key={weekKey}>
               <div className="ios-caption" style={{

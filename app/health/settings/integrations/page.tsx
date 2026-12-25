@@ -133,7 +133,7 @@ export default async function IntegrationsPage({
 
         {/* Cards */}
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <NativeSyncCard available={nativeAvailable} devices={pairedDevices} />
+        <div className="flow"><NativeSyncCard available={nativeAvailable} devices={pairedDevices} />
         <AppleHealthCard
           configured={appleMetricsCount !== null && appleMetricsCount > 0}
           lastSyncAt={appleLastSyncAt}
@@ -153,7 +153,7 @@ export default async function IntegrationsPage({
           tokenConfigured={ouraConfigured}
           lastSyncAt={ouraLastSyncAt}
         />
-        <RequestIntegrationCard />
+        <RequestIntegrationCard /></div>
         </div>
       </div>
 

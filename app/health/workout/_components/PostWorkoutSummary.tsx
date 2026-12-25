@@ -94,7 +94,7 @@ export default function PostWorkoutSummary({ exercises, setLogs, sessionElapsed,
   ];
 
   return (
-    <div
+    <div className="fill"
       style={{
         color: "var(--ios-label)",
         padding: "20px 16px 32px",
@@ -104,7 +104,7 @@ export default function PostWorkoutSummary({ exercises, setLogs, sessionElapsed,
     >
 
       {/* ── Hero ───────────────────────────────────────────────────────────── */}
-      <div
+      <div className="cols"><div className="col col--own"><div
         style={{
           background: "var(--ios-tint)",
           borderRadius: "var(--ios-radius-tile)",
@@ -246,9 +246,9 @@ export default function PostWorkoutSummary({ exercises, setLogs, sessionElapsed,
             </div>
           ))}
         </div>
-      </div>
+      </div></div>
 
-      <ShareWorkout summary={{ title, minutes: Math.round(sessionElapsed / 60),
+      <div className="col col--own"><ShareWorkout summary={{ title, minutes: Math.round(sessionElapsed / 60),
         exercises: exercises.filter((_, i) => (setLogs[i] ?? []).some(Boolean)).length,
         sets: allSets.length, reps: totalReps, volume: totalVolume, caption: "" }} />
 
@@ -297,7 +297,7 @@ export default function PostWorkoutSummary({ exercises, setLogs, sessionElapsed,
         }}
       >
         {isPending ? "Saving…" : "Save & go home"}
-      </button>
+      </button></div></div>
 
     </div>
   );

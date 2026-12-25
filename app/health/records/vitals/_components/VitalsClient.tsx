@@ -124,7 +124,7 @@ export default function VitalsClient({ initial }: { initial: VitalsRecord[] }) {
 
   return (
     <>
-      <Group header="New reading">
+      <div className="cols"><div className="col"><Group header="New reading">
         <div style={{ padding: "12px 16px", display: "grid", gap: 12 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div>
@@ -196,9 +196,9 @@ export default function VitalsClient({ initial }: { initial: VitalsRecord[] }) {
             {busy ? "Saving…" : "Save reading"}
           </button>
         </div>
-      </Group>
+      </Group></div>
 
-      {initial.length > 0 && (
+      <div className="col">{initial.length > 0 && (
         <Group header="History">
           {initial.map((v) => (
             <div key={v.id} className="ios-cell">
@@ -221,7 +221,7 @@ export default function VitalsClient({ initial }: { initial: VitalsRecord[] }) {
             </div>
           ))}
         </Group>
-      )}
+      )}</div></div>
     </>
   );
 }

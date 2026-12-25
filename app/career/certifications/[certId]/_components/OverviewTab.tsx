@@ -145,7 +145,7 @@ export default function OverviewTab({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
       {/* Target exam date countdown */}
-      {countdown !== null && (
+      <div className="cols"><div className="col">{countdown !== null && (
         <div className="ios-list" style={{ margin: 0, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
           <IconBadge color={countdownColor}><Icons.CalendarIcon /></IconBadge>
           <div style={{ minWidth: 0 }}>
@@ -220,10 +220,10 @@ export default function OverviewTab({
             <Sparkline points={scoreSeries} color={exam.color_tag} width={160} height={44} />
           </div>
         </Group>
-      )}
+      )}</div>
 
       {/* Domain coverage */}
-      {domains.length > 0 && (
+      <div className="col">{domains.length > 0 && (
         <Group header="Domain coverage">
           {domains.map((domain) => (
             <Cell
@@ -285,7 +285,7 @@ export default function OverviewTab({
             onClick={() => onNavigateToTab(a.tab)}
           />
         ))}
-      </Group>
+      </Group></div></div>
     </div>
   );
 }

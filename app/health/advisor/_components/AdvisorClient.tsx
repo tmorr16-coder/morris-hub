@@ -309,7 +309,7 @@ export default function AdvisorClient({ assessment }: { assessment: HealthAssess
   return (
     <div>
       {/* ── Ask ──────────────────────────────────────────────────────────── */}
-      <div className="ios-list" style={{ margin: "6px 0 0", padding: 12 }}>
+      <div className="cols"><div className="col col--own"><div className="ios-list" style={{ margin: "6px 0 0", padding: 12 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
           <textarea
             value={input}
@@ -496,10 +496,10 @@ export default function AdvisorClient({ assessment }: { assessment: HealthAssess
               ))}
           </div>
         </>
-      )}
+      )}</div>
 
       {/* ── What the numbers say ─────────────────────────────────────────── */}
-      <div className="ios-group-header" style={{ padding: "22px 0 7px" }}>
+      <div className="col col--own"><div className="ios-group-header" style={{ padding: "22px 0 7px" }}>
         LAST {assessment.windowDays} DAYS
       </div>
       <div className="ios-list" style={{ margin: 0, padding: "4px 14px" }}>
@@ -604,7 +604,7 @@ export default function AdvisorClient({ assessment }: { assessment: HealthAssess
             Add a health record →
           </Link>
         </div>
-      )}
+      )}</div></div>
     </div>
   );
 }

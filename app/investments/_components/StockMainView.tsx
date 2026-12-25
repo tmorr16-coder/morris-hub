@@ -96,7 +96,7 @@ export default function StockMainView({
       </div>
 
       {/* Price chart hero */}
-      <div className="ios-list" style={{ margin: "14px var(--ios-gutter) 0", padding: "14px 16px" }}>
+      <div className="cols cols--main cols--bare"><div className="col col--own"><div className="ios-list" style={{ margin: "14px var(--ios-gutter) 0", padding: "14px 16px" }}>
         <PriceChart
           ticker={stock.ticker}
           currentPrice={stock.price}
@@ -133,9 +133,9 @@ export default function StockMainView({
         </div>
       )}
 
-      {tab === "news" && <NewsPanel ticker={stock.ticker} tickerName={stock.name} />}
+      {tab === "news" && <NewsPanel ticker={stock.ticker} tickerName={stock.name} />}</div>
 
-      {tab === "trade" && (
+      <div className="col col--own">{tab === "trade" && (
         brokerageConnected ? (
           <Group header="Paper trade" footer="Orders route to your Alpaca paper account — no real money.">
             <button className="ios-cell" onClick={() => setShowTrade(true)}>
@@ -161,7 +161,7 @@ export default function StockMainView({
             </a>
           </Group>
         )
-      )}
+      )}</div></div>
 
       <div style={{ height: 20 }} />
 

@@ -266,7 +266,7 @@ export default function GoalDetailClient({
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div>
+    <div className="wide">
       {/* Tabs */}
       <div style={{ padding: "8px 16px 0" }}>
         <Segmented
@@ -299,7 +299,7 @@ export default function GoalDetailClient({
       {/* Overview tab */}
       {activeTab === "overview" && (
         <div>
-          {goal.why && (
+          <div className="cols cols--bare"><div className="col col--own">{goal.why && (
             <Group header="Why this matters">
               <div className="ios-body" style={{ padding: "12px 16px", fontStyle: "italic", color: "var(--ios-label)", lineHeight: 1.5 }}>
                 &ldquo;{goal.why}&rdquo;
@@ -337,10 +337,10 @@ export default function GoalDetailClient({
                 </div>
               ))}
             </Group>
-          )}
+          )}</div>
 
           {/* Progress */}
-          <Group header="Progress">
+          <div className="col col--own"><Group header="Progress">
             <div className="ios-cell" style={{ gap: 16 }}>
               <span className="ios-cell-lead">
                 <RadialGauge
@@ -410,14 +410,14 @@ export default function GoalDetailClient({
               <Icons.SparkleIcon style={{ width: 18, height: 18 }} />
               {refining ? "Analyzing…" : "AI Refine Goal"}
             </button>
-          </div>
+          </div></div></div>
         </div>
       )}
 
       {/* Milestones tab */}
       {activeTab === "milestones" && (
         <div>
-          {milestones.length === 0 ? (
+          <div className="cols cols--main cols--bare"><div className="col col--own">{milestones.length === 0 ? (
             <Group>
               <div className="ios-cell" style={{ justifyContent: "center", color: "var(--ios-label-2)" }}>
                 No steps yet. Add the first thing you’ll do.
@@ -479,10 +479,10 @@ export default function GoalDetailClient({
             <p className="ios-subhead" style={{ padding: "12px 16px 0" }}>
               <b>Missing:</b> {missing.map((k) => kindLabel(k)!.toLowerCase()).join(" and ")}. A goal moves faster with all three.
             </p>
-          )}
+          )}</div>
 
           {/* Add a step */}
-          <Group header="Add a step">
+          <div className="col col--own"><Group header="Add a step">
             <form onSubmit={addMilestone} style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
               <input name="title" aria-label="Step" placeholder="What will you do?" required style={inputStyle} />
               <select name="kind" aria-label="Type of step" defaultValue={missing[0] ?? 70} key={missing[0] ?? 70} style={inputStyle}>
@@ -493,7 +493,7 @@ export default function GoalDetailClient({
                 Add step
               </button>
             </form>
-          </Group>
+          </Group></div></div>
         </div>
       )}
 
@@ -501,7 +501,7 @@ export default function GoalDetailClient({
       {activeTab === "notes" && (
         <div>
           {/* Add note */}
-          <Group header="Add note">
+          <div className="cols cols--bare"><div className="col col--own"><Group header="Add note">
             <form onSubmit={addNote} style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
               <div>
                 <label style={fieldLabel}>Type</label>
@@ -522,9 +522,9 @@ export default function GoalDetailClient({
                 Add note
               </button>
             </form>
-          </Group>
+          </Group></div>
 
-          {notes.length === 0 ? (
+          <div className="col col--own">{notes.length === 0 ? (
             <Group>
               <div className="ios-cell" style={{ justifyContent: "center", color: "var(--ios-label-2)" }}>
                 No notes yet
@@ -546,7 +546,7 @@ export default function GoalDetailClient({
                 </div>
               ))}
             </Group>
-          )}
+          )}</div></div>
         </div>
       )}
 
@@ -566,7 +566,7 @@ export default function GoalDetailClient({
             </button>
           </div>
 
-          {recommendations.length > 0 && (
+          <div className="flow flow--own">{recommendations.length > 0 && (
             <Group header="Recommended resources">
               {recommendations.map((rec, i) => (
                 <div key={i} className="ios-cell" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
@@ -591,7 +591,7 @@ export default function GoalDetailClient({
                 </div>
               ))}
             </Group>
-          )}
+          )}</div>
 
           {recommendations.length === 0 && !recommending && (
             <Group>

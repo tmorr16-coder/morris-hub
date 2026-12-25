@@ -48,7 +48,7 @@ export default function LoyaltyClient({ initial }: { initial: LoyaltyProgram[] }
 
   return (
     <div>
-      {grouped.map((g) => (
+      <div className="flow flow--own">{grouped.map((g) => (
         <div key={g.key}>
           <div className="ios-group-header" style={{ padding: "12px 0 7px" }}>{g.label.toUpperCase()}</div>
           <div className="ios-list" style={{ margin: 0 }}>
@@ -69,7 +69,7 @@ export default function LoyaltyClient({ initial }: { initial: LoyaltyProgram[] }
             ))}
           </div>
         </div>
-      ))}
+      ))}</div>
 
       {programs.length === 0 && !adding && (
         <div className="ios-list" style={{ margin: "8px 0", padding: 18 }}>
@@ -94,7 +94,7 @@ export default function LoyaltyClient({ initial }: { initial: LoyaltyProgram[] }
           </div>
         </div>
       ) : (
-        <button onClick={() => setAdding(true)} style={{ width: "100%", marginTop: 14, padding: "12px 0", borderRadius: 12, background: "var(--ios-fill)", color: "var(--ios-tint)", border: "none", fontWeight: 700, fontSize: 16, cursor: "pointer" }}>
+        <button className="act" onClick={() => setAdding(true)} style={{ width: "100%", marginTop: 14, padding: "12px 0", borderRadius: 12, background: "var(--ios-fill)", color: "var(--ios-tint)", border: "none", fontWeight: 700, fontSize: 16, cursor: "pointer" }}>
           + Add program
         </button>
       )}

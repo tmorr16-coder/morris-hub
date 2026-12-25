@@ -265,7 +265,7 @@ export default function ShareTab({ courseId, courseName, colorTag }: ShareTabPro
           </p>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {users.map((u) => {
             const share = getShare(u.id);
             const shared = !!share;

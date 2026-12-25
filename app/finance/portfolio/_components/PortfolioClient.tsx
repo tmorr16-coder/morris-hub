@@ -248,7 +248,7 @@ export default function PortfolioClient({
       </div>
 
       {/* ── Retirement Foundation ───────────────────────────────────────── */}
-      <SectionCard
+      <div className="cols"><div className="col col--own"><SectionCard
         label="Retirement Foundation"
         subtotal={retirementTotal}
         footer={
@@ -328,10 +328,10 @@ export default function PortfolioClient({
             </a>
           </div>
         </SectionCard>
-      )}
+      )}</div>
 
       {/* ── Custom additions ────────────────────────────────────────────── */}
-      <SectionCard
+      <div className="col col--own"><SectionCard
         label="Custom Additions"
         subtotal={manualTotal}
         footer={
@@ -394,7 +394,7 @@ export default function PortfolioClient({
             Liabilities from your retirement plan. <a href="/finance/retirement" style={{ color: "var(--ios-tint)" }}>Manage →</a>
           </p>
         </SectionCard>
-      )}
+      )}</div></div>
 
     </div>
   );

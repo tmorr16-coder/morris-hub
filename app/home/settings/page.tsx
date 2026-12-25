@@ -26,7 +26,7 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      <Group header="Sharing">
+      <div className="cols"><div className="col"><Group header="Sharing">
         <Cell lead={<IconBadge color="var(--ios-tint)"><Icons.PeopleIcon /></IconBadge>} title="Family circle" subtitle="Manage who you share accounts and data with" href="/home/settings/family" />
         <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Sharing & privacy" subtitle="See exactly what's shared and what's private" href="/home/settings/privacy" />
       </Group>
@@ -38,11 +38,11 @@ export default async function SettingsPage() {
         <Cell lead={<IconBadge color="#9A3B2A"><Icons.NewsIcon /></IconBadge>} title="News" subtitle="Local cities · subscriptions · topics" href="/home/settings/news" />
         <Cell lead={<IconBadge color="#2A7B4A"><Icons.ChartIcon /></IconBadge>} title="Sports" subtitle="Teams to track" href="/home/settings/sports" />
         <Cell lead={<IconBadge color="#5E5CE6"><Icons.SparkleIcon /></IconBadge>} title="Read-aloud voice" subtitle="Text-to-speech voice & speed" href="/home/settings/voice" />
-      </Group>
+      </Group></div>
 
-      <Group header="Appearance & account">
+      <div className="col"><Group header="Appearance & account">
         <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Appearance & integrations" subtitle="Theme · timezone · connected services" href="/settings" />
-      </Group>
+      </Group></div></div>
 
       <div style={{ height: 12 }} />
       <TabBar current="more" currentUserId={user.id} sourceApp="hub" />

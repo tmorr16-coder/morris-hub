@@ -193,7 +193,7 @@ export default async function AnalyticsPage() {
         trailing={<Icons.ChartIcon style={{ width: 26, height: 26, color: "var(--ios-label-2)" }} />}
       />
 
-      <Group header="Overview">
+      <div className="cols"><div className="col"><Group header="Overview">
         <Cell lead={<IconBadge color="var(--ios-tint)"><Icons.PeopleIcon /></IconBadge>} title="Total users" trailing={<span className="ios-num">{totalUsers}</span>} chevron={false} />
         <Cell lead={<IconBadge color="var(--ios-green)"><Icons.PersonIcon /></IconBadge>} title="Active" subtitle="last 30 days" trailing={<span className="ios-num">{activeUsers30d}</span>} chevron={false} />
         <Cell lead={<IconBadge color="#5E5CE6"><Icons.SparkleIcon /></IconBadge>} title="AI messages" subtitle="last 30 days" trailing={<span className="ios-num">{tokenSummary.chat_count}</span>} chevron={false} />
@@ -211,9 +211,9 @@ export default async function AnalyticsPage() {
         {chatPoints.length < 2 && (
           <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginTop: 6 }}>Not enough data to chart yet.</div>
         )}
-      </div>
+      </div></div>
 
-      <Group header="Variable costs — month to date">
+      <div className="col"><Group header="Variable costs — month to date">
         <Cell
           lead={<IconBadge color="#C97A3A"><Icons.SparkleIcon /></IconBadge>}
           title="Anthropic (Haiku)"
@@ -241,7 +241,7 @@ export default async function AnalyticsPage() {
           <div className="ios-group-header" style={{ padding: "12px 16px 0" }}>All-time event totals</div>
           <BarRows items={totalBars} />
         </div>
-      )}
+      )}</div></div>
 
       <div style={{ height: 12 }} />
       <TabBar current="more" currentUserId={authUser.id} sourceApp="hub" />

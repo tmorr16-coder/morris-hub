@@ -481,7 +481,7 @@ export default function BuilderClient({ lastWorkout, recent, initialMode }: { la
         {selected.length > 0 && <div style={{ padding: '14px 16px 0' }}><BodyPair size={84} state={Object.fromEntries(selected.map((g) => [g, 'work'])) as typeof bodyState} /></div>}
 
         {/* Editable exercise list */}
-        <SectionLabel>Exercises</SectionLabel>
+        <div className="cols cols--main cols--bare"><div className="col col--own"><SectionLabel>Exercises</SectionLabel>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {plan.map((ex, i) => (
             <div key={i} className="ios-list" style={{ margin: '0 16px' }}>
@@ -501,7 +501,7 @@ export default function BuilderClient({ lastWorkout, recent, initialMode }: { la
         </div>
 
         {/* Add exercise from library */}
-        <SectionLabel>Add an exercise</SectionLabel>
+        <SectionLabel>Add an exercise</SectionLabel></div>
         <div style={{ position: 'relative', margin: '0 16px' }}>
           <input
             value={exSearch}
@@ -531,7 +531,7 @@ export default function BuilderClient({ lastWorkout, recent, initialMode }: { la
         </div>
 
         {/* Extras */}
-        {(stretchBefore || stretchAfter || reviewCardio || mobility.length > 0) && (
+        <div className="col col--own">{(stretchBefore || stretchAfter || reviewCardio || mobility.length > 0) && (
           <>
             <SectionLabel>Extras</SectionLabel>
             <div className="ios-list" style={{ margin: '0 16px' }}>
@@ -603,7 +603,7 @@ export default function BuilderClient({ lastWorkout, recent, initialMode }: { la
               <button onClick={() => setShowSchedule(false)} style={secondaryBtn}>Cancel</button>
             </>
           )}
-        </div>
+        </div></div></div>
 
         <div style={{ height: 24 }} />
       </div>
@@ -642,7 +642,7 @@ export default function BuilderClient({ lastWorkout, recent, initialMode }: { la
 
       {strengthMode && (
         <div className="page-pad stack" id="body-picker" style={{ paddingBottom: 0, scrollMarginTop: 16 }}>
-          <Segmented
+          <div className="cols"><div className="col col--tight"><Segmented
             ariaLabel="What a tap does"
             options={[{ value: 'work', label: 'Work these' }, { value: 'avoid', label: 'Avoid these' }]}
             value={marking}
@@ -654,8 +654,8 @@ export default function BuilderClient({ lastWorkout, recent, initialMode }: { la
             <span><i style={{ background: MUSCLE_COLORS.work }} />Work</span>
             {recent.length > 0 && <span><i style={{ background: MUSCLE_COLORS.recent }} />Trained in the last 2 days</span>}
             <span><i style={{ background: MUSCLE_COLORS.avoid }} />Avoid</span>
-          </div>
-          <div className="chip-row" role="group" aria-label="Splits">
+          </div></div>
+          <div className="col col--tight"><div className="chip-row" role="group" aria-label="Splits">
             {PRESETS.map((p) => {
               const want = p.groups.filter((g) => !avoid.includes(g));
               return <button type="button" key={p.label} className="ios-chip" aria-pressed={n > 0 && want.length === n && want.every((g) => selected.includes(g))} onClick={() => pick(p.groups)}>{p.label}</button>;
@@ -677,7 +677,7 @@ export default function BuilderClient({ lastWorkout, recent, initialMode }: { la
             value={difficulty}
             onChange={setDifficulty}
             style={{ margin: 0 }}
-          />
+          /></div></div>
         </div>
       )}
 

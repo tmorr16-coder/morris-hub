@@ -177,7 +177,7 @@ export default async function PortfolioPage() {
 
       {allocItems.length > 0 && (
         <>
-          <div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
+          <div className="cols"><div className="col"><div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
             <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
               Total invested
             </div>
@@ -187,9 +187,9 @@ export default async function PortfolioPage() {
             <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginTop: 4 }}>
               {allocItems.length} asset {allocItems.length === 1 ? "class" : "classes"}
             </div>
-          </div>
+          </div></div>
 
-          <Group header="Allocation">
+          <div className="col"><Group header="Allocation">
             <BarRows
               items={allocItems.map(([label, value]) => ({
                 label,
@@ -198,7 +198,7 @@ export default async function PortfolioPage() {
                 color: "var(--ios-finance)",
               }))}
             />
-          </Group>
+          </Group></div></div>
         </>
       )}
 

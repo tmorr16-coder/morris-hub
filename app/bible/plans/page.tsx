@@ -51,7 +51,7 @@ export default async function PlansPage() {
     <div className="ios-scroll">
       <LargeTitle title="Plans" subtitle="Reading plans" trailing={<PlanUploader />} />
 
-      <Group header="Create">
+      <div className="flow"><Group header="Create">
         <Cell
           lead={<IconBadge color="var(--ios-tint)"><Icons.SparkleIcon /></IconBadge>}
           title="Generate a plan with AI"
@@ -132,7 +132,7 @@ export default async function PlansPage() {
             );
           })}
         </Group>
-      )}
+      )}</div>
 
       <div style={{ height: 12 }} />
     </div>

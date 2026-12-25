@@ -53,7 +53,7 @@ export default function TravelersClient({
   return (
     <div>
       {/* Saved travelers */}
-      {travelers.length > 0 && (
+      <div className="cols"><div className="col col--own">{travelers.length > 0 && (
         <div className="ios-list" style={{ margin: "0 0 8px" }}>
           {travelers.map((t, i) => (
             <div key={t.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 14, borderBottom: i < travelers.length - 1 ? "1px solid var(--ios-separator)" : "none" }}>
@@ -73,10 +73,10 @@ export default function TravelersClient({
             </div>
           ))}
         </div>
-      )}
+      )}</div>
 
       {/* Quick-add from Family */}
-      {!draft && (
+      <div className="col col--own">{!draft && (
         <>
           <div className="ios-group-header" style={{ padding: "12px 0 7px" }}>ADD A TRAVELER</div>
           <div className="ios-list" style={{ margin: 0, padding: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -125,7 +125,7 @@ export default function TravelersClient({
             </div>
           </div>
         </>
-      )}
+      )}</div></div>
     </div>
   );
 }

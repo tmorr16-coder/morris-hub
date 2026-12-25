@@ -43,7 +43,7 @@ export default function TeenWorkspace({ data, viewerUserId }: { data: ChildWorks
       <LargeTitle title={data.name} />
       <div className="page-pad stack stack--lg">
         {err && <p className="err" role="alert">{err}</p>}
-        <section className="stack">
+        <div className="cols"><div className="col"><section className="stack">
           <h2 className="sec-title">School</h2>
           {list(activities.filter((a) => a.category === "school"), "No assignments yet.")}
           <AddActivityForm childId={data.childId} viewerUserId={viewerUserId} defaultCategory="school" onAdded={(a) => setActivities((prev) => [...prev, a])} />
@@ -52,14 +52,14 @@ export default function TeenWorkspace({ data, viewerUserId }: { data: ChildWorks
           <h2 className="sec-title">Activities</h2>
           {list(activities.filter((a) => a.category !== "school"), "No practices, games or events yet.")}
           <AddActivityForm childId={data.childId} viewerUserId={viewerUserId} defaultCategory="sports" onAdded={(a) => setActivities((prev) => [...prev, a])} />
-        </section>
-        <section className="stack">
+        </section></div>
+        <div className="col"><section className="stack">
           <h2 className="sec-title">For the next doctor visit</h2>
           {notes.length === 0 ? <p className="muted">Write down questions as they come up.</p> : (
             <div className="plain-card">{notes.map((h) => <div key={h.id} className="line"><span className="line-main"><b>{h.note}</b>{h.targetVisitDate && <small>{day(h.targetVisitDate)}</small>}</span><button type="button" className="text-btn" aria-label={`Done: ${h.note}`} onClick={() => resolveNote(h.id)}>Done</button></div>)}</div>
           )}
           <AddHealthNoteForm childId={data.childId} viewerUserId={viewerUserId} onAdded={(h) => setHealthNotes((prev) => [...prev, h])} />
-        </section>
+        </section></div></div>
       </div>
     </>
   );

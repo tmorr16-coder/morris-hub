@@ -209,7 +209,7 @@ export default function SearchAndAsk({ versions, defaultBibleId, initialTab, fir
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ maxWidth: 640, margin: "0 auto", padding: "12px 0 32px" }}>
+    <div className="fill wide" style={{ maxWidth: 640, margin: "0 auto", padding: "12px 0 32px" }}>
       {/* Segmented tab switch */}
       <div style={{ padding: "0 var(--ios-gutter) 6px" }}>
         <Segmented
@@ -227,7 +227,7 @@ export default function SearchAndAsk({ versions, defaultBibleId, initialTab, fir
       {tab === "search" && (
         <div>
           {/* Translation + search field */}
-          <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "10px var(--ios-gutter) 0" }}>
+          <div className="cols cols--bare cols--form"><div className="col col--own"><div style={{ display: "flex", gap: 8, alignItems: "center", padding: "10px var(--ios-gutter) 0" }}>
             <select
               value={safeBibleId}
               onChange={(e) => setBibleId(e.target.value)}
@@ -315,10 +315,10 @@ export default function SearchAndAsk({ versions, defaultBibleId, initialTab, fir
                 <div className="ios-footnote" style={{ color: "var(--ios-red)" }}>{goToError}</div>
               )}
             </form>
-          </div>
+          </div></div>
 
           {/* Results */}
-          {searched && results.length === 0 && (
+          <div className="col col--own">{searched && results.length === 0 && (
             <div style={{ textAlign: "center", padding: "40px 24px", color: "var(--ios-label-2)" }}>
               <MagnifierIcon style={{ width: 30, height: 30, color: "var(--ios-label-3)", margin: "0 auto 10px" }} />
               <div className="ios-subhead">
@@ -353,13 +353,13 @@ export default function SearchAndAsk({ versions, defaultBibleId, initialTab, fir
                 ))}
               </List>
             </div>
-          )}
+          )}</div></div>
         </div>
       )}
 
       {/* ── ASK TAB ────────────────────────────────────────────────────── */}
       {tab === "ask" && (
-        <div style={{ paddingBottom: 80 }}>
+        <div className="measure" style={{ paddingBottom: 80 }}>
           {passages.length > 0 && (
             <div className="stack" style={{ padding: "14px var(--ios-gutter) 0" }}>
               <PassageList passages={passages} />

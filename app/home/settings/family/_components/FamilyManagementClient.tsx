@@ -273,7 +273,7 @@ export default function FamilyManagementClient({
     <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
 
       {/* ── Section 0: Pending invites addressed to this user ── */}
-      {pending.length > 0 && (
+      <div className="cols cols--late"><div className="col">{pending.length > 0 && (
         <section>
           <SH>Invitations for you — {pending.length}</SH>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -436,10 +436,10 @@ export default function FamilyManagementClient({
             })}
           </div>
         )}
-      </section>
+      </section></div>
 
       {/* ── Section 1b: Managed (no-login) child profile ── */}
-      <section>
+      <div className="col"><section>
         <SH>Add a managed child profile</SH>
         <p style={{ fontSize: 12, color: "var(--color-ink-4)", margin: "0 0 12px", fontFamily: "var(--font-geist, system-ui), sans-serif", lineHeight: 1.5 }}>
           For younger kids with no email of their own — you&apos;ll manage everything on their behalf. Older kids who want their own login should use the invite form below instead.
@@ -554,7 +554,7 @@ export default function FamilyManagementClient({
             ))}
           </div>
         </section>
-      )}
+      )}</div></div>
 
       {/* ── Section 4: Permission preview ── */}
       <section style={{ background: "var(--ios-fill-2)", borderRadius: "var(--ios-radius-card)", padding: "18px 20px" }}>

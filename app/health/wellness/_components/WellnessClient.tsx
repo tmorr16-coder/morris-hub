@@ -73,7 +73,7 @@ export default function WellnessClient({ initialEntries, userId }: { initialEntr
         </span>
       </div>
 
-      {!loggedToday && (
+      <div className="cols cols--bare"><div className="col col--own">{!loggedToday && (
         <form onSubmit={logToday} style={{
           background: "var(--ios-cell)", borderRadius: "var(--ios-radius-card)",
           padding: "18px 18px", margin: "0 var(--ios-gutter) 22px",
@@ -118,9 +118,9 @@ export default function WellnessClient({ initialEntries, userId }: { initialEntr
             {saving ? "Saving…" : "Log today"}
           </button>
         </form>
-      )}
+      )}</div>
 
-      <Group header="Recent entries">
+      <div className="col col--own"><Group header="Recent entries">
         {entries.length === 0 ? (
           <div className="ios-cell">
             <span className="ios-cell-body">
@@ -141,7 +141,7 @@ export default function WellnessClient({ initialEntries, userId }: { initialEntr
             />
           ))
         )}
-      </Group>
+      </Group></div></div>
     </div>
   );
 }

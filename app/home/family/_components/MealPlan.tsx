@@ -102,7 +102,7 @@ export default function MealPlan({
       {meals.length === 0 ? (
         <p className="ios-footnote" style={{ color: "var(--ios-label-2)", padding: "0 var(--ios-gutter)" }}>Nothing planned yet.</p>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {[...byDay.entries()].map(([d, dayMeals]) => (
             <div key={d}>
               <h3 className="ios-group-header">

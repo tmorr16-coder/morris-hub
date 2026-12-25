@@ -77,7 +77,7 @@ export default async function CertificationsPage() {
 
       {certList.length === 0 ? (
         <>
-          <Group header="Popular certifications" footer="No certifications yet. Start with a popular one or add your own.">
+          <div className="cols cols--main"><div className="col"><Group header="Popular certifications" footer="No certifications yet. Start with a popular one or add your own.">
             {PRESETS.map((preset) => (
               <Cell
                 key={preset.key}
@@ -87,18 +87,18 @@ export default async function CertificationsPage() {
                 subtitle={`${preset.exam_code} · ${preset.vendor}`}
               />
             ))}
-          </Group>
-          <Group>
+          </Group></div>
+          <div className="col"><Group>
             <Cell
               lead={<IconBadge color="var(--ios-tint)"><Icons.PlusIcon /></IconBadge>}
               title="Add your own"
               href="/career/certifications/new"
             />
-          </Group>
+          </Group></div></div>
         </>
       ) : (
         <>
-          <Group header="Your certifications">
+          <div className="cols cols--main"><div className="col"><Group header="Your certifications">
             {certList.map((cert: any) => (
               <Cell
                 key={cert.id}
@@ -109,14 +109,14 @@ export default async function CertificationsPage() {
                 trailing={<span className="ios-num">{questionCounts[cert.id] ?? 0}</span>}
               />
             ))}
-          </Group>
-          <Group>
+          </Group></div>
+          <div className="col"><Group>
             <Cell
               lead={<IconBadge color="var(--ios-tint)"><Icons.PlusIcon /></IconBadge>}
               title="Add certification"
               href="/career/certifications/new"
             />
-          </Group>
+          </Group></div></div>
         </>
       )}
 

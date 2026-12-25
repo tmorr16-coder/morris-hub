@@ -228,7 +228,7 @@ export default function ProfileClient({ withingsWeightLbs, isAdmin }: { withings
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
         {/* Basic info */}
-        <div style={cardStyle}>
+        <div className="cols"><div className="col"><div style={cardStyle}>
           <div style={groupLabel}>About you</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div>
@@ -289,10 +289,10 @@ export default function ProfileClient({ withingsWeightLbs, isAdmin }: { withings
               </Chip>
             ))}
           </div>
-        </div>
+        </div></div>
 
         {/* Dietary preferences */}
-        <div style={cardStyle}>
+        <div className="col"><div style={cardStyle}>
           <div style={groupLabel}>Dietary preferences</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {DIETARY_OPTIONS.map((opt) => (
@@ -422,7 +422,7 @@ export default function ProfileClient({ withingsWeightLbs, isAdmin }: { withings
           {deleteError && (
             <div className="ios-footnote" style={{ color: "var(--ios-red)", marginTop: 8 }}>{deleteError}</div>
           )}
-        </div>
+        </div></div></div>
 
       </div>
     </div>

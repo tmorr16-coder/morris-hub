@@ -60,7 +60,7 @@ export default function PreferencesClient({ initial }: { initial: TravelPreferen
 
   return (
     <div>
-      <div className="ios-group-header" style={{ padding: "8px 0 7px" }}>FLIGHTS</div>
+      <div className="cols"><div className="col col--own"><div className="ios-group-header" style={{ padding: "8px 0 7px" }}>FLIGHTS</div>
       <div className="ios-list" style={{ margin: 0, padding: 16 }}>
         <Field label="Home airport"><Inp value={p.home_airport ?? ""} onChange={(v) => set("home_airport", v.toUpperCase())} placeholder="IND" width={90} /></Field>
         <Field label="Preferred cabin">
@@ -78,9 +78,9 @@ export default function PreferencesClient({ initial }: { initial: TravelPreferen
       <div className="ios-list" style={{ margin: 0, padding: 16 }}>
         <BrandPicker category="car" chosen={brandsFor("preferred_car_companies")} onToggle={(k) => toggleBrand("preferred_car_companies", k)} />
         <div className="ios-caption" style={{ color: "var(--ios-label-3)", lineHeight: 1.4 }}>Rental companies you hold status or points with — flagged in car results.</div>
-      </div>
+      </div></div>
 
-      <div className="ios-group-header" style={{ padding: "12px 0 7px" }}>HOTELS</div>
+      <div className="col col--own"><div className="ios-group-header" style={{ padding: "12px 0 7px" }}>HOTELS</div>
       <div className="ios-list" style={{ margin: 0, padding: 16 }}>
         <Field label="Preferred chains"><Inp value={p.preferred_hotel_chains.join(", ")} onChange={(v) => set("preferred_hotel_chains", splitCodes(v))} placeholder="Marriott, Hilton, Hyatt" width={170} /></Field>
         <BrandPicker category="hotel" chosen={brandsFor("preferred_hotel_chains")} onToggle={(k) => toggleBrand("preferred_hotel_chains", k)} />
@@ -99,7 +99,7 @@ export default function PreferencesClient({ initial }: { initial: TravelPreferen
         <Toggle label="Email me when a watched price drops" checked={p.notify_email} onChange={(v) => set("notify_email", v)} />
         <Toggle label="Text me (SMS)" checked={p.notify_sms} onChange={(v) => set("notify_sms", v)} />
         <div className="ios-caption" style={{ color: "var(--ios-label-3)", lineHeight: 1.4 }}>Email uses your account email. SMS uses your saved phone number in Settings.</div>
-      </div>
+      </div></div></div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0 8px" }}>
         <button onClick={save} disabled={saveState === "saving"} style={{ padding: "12px 22px", borderRadius: 12, background: "var(--ios-tint)", color: "var(--ios-on-tint)", border: "none", fontWeight: 700, fontSize: 16, cursor: "pointer", opacity: saveState === "saving" ? 0.6 : 1 }}>

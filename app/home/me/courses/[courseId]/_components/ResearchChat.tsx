@@ -113,7 +113,7 @@ export default function ResearchChat({ courseName, courseId }: ResearchChatProps
 
   return (
     <div
-      className="ios-list"
+      className="ios-list measure"
       style={{
         margin: 0,
         display: "flex",

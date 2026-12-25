@@ -320,7 +320,7 @@ export default function ExperiencesPageClient({
           </button>
         </Group>
       ) : (
-        <div className="ios-list" style={{ margin: "12px 16px 0" }}>
+        <div className="ios-list list-2" style={{ margin: "12px 16px 0" }}>
           {visible.map((exp: Experience) => {
             const typeColor = typeColors[exp.experience_type ?? "other"] ?? typeColors.other;
             return (

@@ -81,7 +81,7 @@ export default async function MarkerHistoryPage({
     <div className="ios-scroll">
       <LargeTitle title={marker.name} subtitle={CATEGORY_LABELS[marker.category]} />
 
-      <div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
+      <div className="cols"><div className="col"><div className="ios-list" style={{ margin: "8px 16px 0", padding: 18 }}>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
           <div>
             <div
@@ -132,9 +132,9 @@ export default async function MarkerHistoryPage({
             {marker.about}
           </div>
         )}
-      </div>
+      </div></div>
 
-      <Group header="History" footer={`${history.length} result${history.length === 1 ? "" : "s"} on file.`}>
+      <div className="col"><Group header="History" footer={`${history.length} result${history.length === 1 ? "" : "s"} on file.`}>
         {history.map((h) => {
           const s = evaluateResult({
             value: h.value,
@@ -177,7 +177,7 @@ export default async function MarkerHistoryPage({
         <Group header="From the report">
           <Cell chevron={false} title={<span style={{ fontSize: 15, lineHeight: 1.5 }}>{latest.note}</span>} />
         </Group>
-      )}
+      )}</div></div>
 
       <div style={{ padding: "18px 16px 0" }}>
         <Link href="/health/records" style={{ color: "var(--ios-tint)", fontSize: 15, textDecoration: "none" }}>

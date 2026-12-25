@@ -86,7 +86,7 @@ export default function CertDetailClient({
   ];
 
   return (
-    <div>
+    <div className="wide">
       {/* Tab switcher */}
       <div style={{ padding: "0 16px 20px", overflowX: "auto" }}>
         <Segmented
@@ -184,7 +184,7 @@ function PracticeTabPanel({ exam, initialQuestionCount, openSessions }: { exam: 
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
       {/* Paused sessions — resume cards */}
-      {openSessions.length > 0 && (
+      <div className="cols"><div className="col">{openSessions.length > 0 && (
         <Group header="Paused sessions">
           {openSessions.map((s) => (
             <Cell
@@ -221,10 +221,10 @@ function PracticeTabPanel({ exam, initialQuestionCount, openSessions }: { exam: 
 
       {genError && (
         <p className="ios-footnote" style={{ color: "var(--ios-red)", margin: 0 }}>{genError}</p>
-      )}
+      )}</div>
 
       {/* Start practice */}
-      {questionCount > 0 ? (
+      <div className="col">{questionCount > 0 ? (
         <Link href={`/career/certifications/${exam.id}/practice`} style={{ textDecoration: "none" }}>
           <div className="ios-list" style={{ margin: 0, padding: "24px 20px", display: "flex", alignItems: "center", gap: 16 }}>
             <IconBadge color={exam.color_tag}><Icons.ChartIcon /></IconBadge>
@@ -242,7 +242,7 @@ function PracticeTabPanel({ exam, initialQuestionCount, openSessions }: { exam: 
             Tap &ldquo;Generate 10 more questions&rdquo; above to build your question bank.
           </p>
         </div>
-      )}
+      )}</div></div>
     </div>
   );
 }

@@ -34,7 +34,7 @@ export default async function ReviewListPage() {
         </Group>
       )}
 
-      {unreviewed.length > 0 && (
+      <div className="cols"><div className="col">{unreviewed.length > 0 && (
         <Group header={`Needs review (${unreviewed.length})`}>
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           {unreviewed.map((a: any) => {
@@ -51,9 +51,9 @@ export default async function ReviewListPage() {
             );
           })}
         </Group>
-      )}
+      )}</div>
 
-      {reviewed.length > 0 && (
+      <div className="col">{reviewed.length > 0 && (
         <Group header={`Reviewed (${reviewed.length})`}>
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           {reviewed.map((a: any) => {
@@ -70,7 +70,7 @@ export default async function ReviewListPage() {
             );
           })}
         </Group>
-      )}
+      )}</div></div>
 
       <div style={{ height: 12 }} />
     </div>

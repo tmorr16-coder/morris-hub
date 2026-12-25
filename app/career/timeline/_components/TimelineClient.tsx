@@ -177,7 +177,7 @@ export default function TimelineClient({ goals }: TimelineClientProps) {
       )}
 
       {/* Grouped lists per horizon */}
-      {grouped.map(({ horizon, goals: laneGoals }) =>
+      <div className="flow flow--own">{grouped.map(({ horizon, goals: laneGoals }) =>
         laneGoals.length === 0 ? null : (
           <Group key={horizon} header={`${HORIZON_LABELS[horizon]} · ${laneGoals.length}`}>
             {laneGoals.map(renderGoalCell)}
@@ -188,7 +188,7 @@ export default function TimelineClient({ goals }: TimelineClientProps) {
       {/* Goals with an unrecognized horizon */}
       {otherGoals.length > 0 && (
         <Group header={`Other · ${otherGoals.length}`}>{otherGoals.map(renderGoalCell)}</Group>
-      )}
+      )}</div>
 
       {/* Empty state */}
       {filteredGoals.length === 0 &&

@@ -116,7 +116,7 @@ export default function CareerSettingsClient({
       )}
 
       {/* LinkedIn */}
-      <Group header="LinkedIn">
+      <div className="cols cols--bare"><div className="col col--own"><Group header="LinkedIn">
         {!linkedinConfigured ? (
           <div className="ios-cell">
             <span className="ios-footnote" style={{ color: "var(--ios-label-2)", lineHeight: 1.6 }}>
@@ -183,10 +183,10 @@ export default function CareerSettingsClient({
             </button>
           </div>
         </div>
-      </Group>
+      </Group></div>
 
       {/* Notifications */}
-      <Group header="Notification Preferences" footer="Notification delivery (email/SMS) coming soon.">
+      <div className="col col--own"><Group header="Notification Preferences" footer="Notification delivery (email/SMS) coming soon.">
         {notifications.map((item) => (
           <Cell
             key={item.key}
@@ -213,7 +213,7 @@ export default function CareerSettingsClient({
           trailing={toggle(shareWithAdvisor, setShareWithAdvisor)}
           chevron={false}
         />
-      </Group>
+      </Group></div></div>
     </div>
   );
 }

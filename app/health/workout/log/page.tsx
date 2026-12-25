@@ -89,7 +89,7 @@ export default function QuickLogPage() {
       <div style={{ display: "flex", flexDirection: "column", gap: 20, padding: "8px 16px 0" }}>
 
         {/* Date */}
-        <div>
+        <div className="cols"><div className="col"><div>
           <div style={fieldLabel}>
             Date{isBackdated && <span style={{ color: "var(--color-accent)", marginLeft: 6 }}>· backdated</span>}
           </div>
@@ -235,10 +235,10 @@ export default function QuickLogPage() {
               </button>
             ))}
           </div>
-        </div>
+        </div></div>
 
         {/* Distance — cardio types only */}
-        {showDistance && (
+        <div className="col">{showDistance && (
           <div>
             <div style={fieldLabel}>Distance (miles) — optional</div>
             <input
@@ -338,7 +338,7 @@ export default function QuickLogPage() {
           }}
         >
           {saving ? "Saving…" : "Log workout"}
-        </button>
+        </button></div></div>
 
       </div>
     </div>

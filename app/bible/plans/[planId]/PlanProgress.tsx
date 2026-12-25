@@ -250,7 +250,7 @@ export default function PlanProgress({ planId, plan, isBuiltIn, userPlan, comple
       )}
 
       {/* Day list */}
-      {readings.map((day: any) => {
+      <div className="day-grid">{readings.map((day: any) => {
         const dayReadings: string[] = day.readings ?? [day.reference ?? `Day ${day.day}`];
         const allDone = dayReadings.every((ref) => completions[`${day.day}:${ref}`]);
         const isToday = enrolled && firstIncomplete?.day === day.day;
@@ -365,7 +365,7 @@ export default function PlanProgress({ planId, plan, isBuiltIn, userPlan, comple
             })}
           </Group>
         );
-      })}
+      })}</div>
     </div>
   );
 }

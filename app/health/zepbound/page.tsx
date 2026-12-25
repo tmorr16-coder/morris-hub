@@ -90,7 +90,7 @@ export default async function ZepboundPage() {
       />
 
       {/* ── Stats ───────────────────────────────────────────────────────── */}
-      <Group header="Overview">
+      <div className="cols"><div className="col"><Group header="Overview">
         <Cell chevron={false} title="Doses logged" subtitle="Total injections" trailing={<span className="ios-num">{doses.length}</span>} />
         <Cell chevron={false} title="Current dose" subtitle="Tirzepatide" trailing={<span className="ios-num">{currentDoseMg} mg</span>} />
         <Cell chevron={false} title="Last site" subtitle="Previous injection" trailing={lastSite} />
@@ -124,10 +124,10 @@ export default async function ZepboundPage() {
           subtitle={`Suggested: ${recommendedSite}`}
           trailing={<span className="ios-num" style={{ color: "var(--ios-label-2)" }}>Week {weekNumber}</span>}
         />
-      </Group>
+      </Group></div>
 
       {/* ── Dose history — newest first ──────────────────────────────────── */}
-      <Group header="Dose history">
+      <div className="col"><Group header="Dose history">
         {[...doses].reverse().map((dose, i) => {
           const week = doses.length - i;
           return (
@@ -145,7 +145,7 @@ export default async function ZepboundPage() {
             />
           );
         })}
-      </Group>
+      </Group></div></div>
 
       <div style={{ height: 12 }} />
     </div>

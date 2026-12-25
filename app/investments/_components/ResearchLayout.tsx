@@ -86,17 +86,17 @@ export default function ResearchLayout({ watchedTickers, brokerageConnected }: R
       )}
 
       {/* Search */}
-      <StockSearch onSelectStock={handleSelectStock} />
+      <div className="cols"><div className="col"><StockSearch onSelectStock={handleSelectStock} />
 
       {/* Alpaca paper account */}
-      <AccountDashboard onSelectStock={handleSelectStock} />
+      <AccountDashboard onSelectStock={handleSelectStock} /></div>
 
       {/* Watchlist */}
-      <WatchlistSidebar
+      <div className="col"><WatchlistSidebar
         initialTickers={localWatched}
         onSelectStock={handleSelectStock}
         onWatchlistChange={setLocalWatched}
-      />
+      /></div></div>
 
       <div style={{ height: 16 }} />
     </div>

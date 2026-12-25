@@ -109,7 +109,7 @@ export default async function AnalyticsPage() {
       {total > 0 && (
         <>
           {/* Accuracy hero — single target-progress gauge + trend */}
-          <div className="ios-list" style={{ margin: "8px 16px 0", padding: "18px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+          <div className="cols"><div className="col"><div className="ios-list" style={{ margin: "8px 16px 0", padding: "18px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
             <RadialGauge
               value={accuracyPct / 100}
               color={accuracyPct >= 70 ? "#34C759" : accuracyPct >= 50 ? "#E08600" : "#FF3B30"}
@@ -137,10 +137,10 @@ export default async function AnalyticsPage() {
               ]}
             />
             <div className="ios-footnote" style={{ padding: "0 16px", color: "var(--ios-label-2)" }}>Confident &amp; wrong is your highest-priority gap.</div>
-          </div>
+          </div></div>
 
           {/* Section-type accuracy */}
-          {typeAccuracy.length > 0 && (
+          <div className="col">{typeAccuracy.length > 0 && (
             <div className="ios-list" style={{ margin: "14px 16px 0", padding: "4px 0 6px" }}>
               <div className="ios-group-header" style={{ padding: "12px 16px 0" }}>Accuracy by question type</div>
               <BarRows items={typeAccuracy} />
@@ -164,7 +164,7 @@ export default async function AnalyticsPage() {
                 );
               })}
             </Group>
-          )}
+          )}</div></div>
         </>
       )}
 

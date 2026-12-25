@@ -66,7 +66,7 @@ export default function EmailDoorClient({ initial, apex, kids }: {
 
   return (
     <>
-      <Group header="Where it stands">
+      <div className="cols"><div className="col"><Group header="Where it stands">
         <Cell
           chevron={false}
           lead={<IconBadge color={stage === "live" ? "var(--ios-green)" : stage === "no-key" ? "var(--ios-red)" : "var(--ios-orange)"}><Icons.ComposeIcon /></IconBadge>}
@@ -105,9 +105,9 @@ export default function EmailDoorClient({ initial, apex, kids }: {
         <Group header="Optional: signature checks" footer="Resend shows this once. Add it in Vercel as RESEND_WEBHOOK_SECRET to have each event's signature verified. Without it the door still works — every event is only a pointer to an email already in your Resend inbox, which is fetched back from Resend by id.">
           <div style={{ padding: "10px 16px" }}><Row label="Secret" value={secret} /></div>
         </Group>
-      )}
+      )}</div>
 
-      {stage === "dns" && (
+      <div className="col">{stage === "dns" && (
         <Group
           header="Add these at GoDaddy"
           footer={`GoDaddy → My Products → ${apex} → DNS → Add record. Use the Host exactly as shown (GoDaddy adds “.${apex}” itself). The MX record is what makes mail arrive; the TXT record proves the domain is yours. Records usually show as verified within a few minutes; some take an hour.`}
@@ -142,7 +142,7 @@ export default function EmailDoorClient({ initial, apex, kids }: {
           <Row label="URL" value={status.webhookEndpoint} copy={false} />
           <div className="ios-footnote" style={{ color: "var(--ios-label-2)", marginTop: 4 }}>{status.webhookId ? "Registered on Resend for email.received" : "Not registered yet"}</div>
         </div>
-      </Group>
+      </Group></div></div>
     </>
   );
 }

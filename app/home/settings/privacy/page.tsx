@@ -161,7 +161,7 @@ export default async function PrivacySettingsPage() {
             : "You have no one in your family circle yet, so everything is private"}
         />
 
-        <Group
+        <div className="cols cols--main"><div className="col"><Group
           header="Every data type"
           footer="Nothing is ever assumed shared. Never assume a family member sees more than what's marked Shared here."
         >
@@ -175,15 +175,15 @@ export default async function PrivacySettingsPage() {
               chevron={!!r.href}
             />
           ))}
-        </Group>
+        </Group></div>
 
-        <Group footer="See exactly what someone else sees of your data.">
+        <div className="col"><Group footer="See exactly what someone else sees of your data.">
           <Cell title="Preview as a family member" href="/home/family/preview" />
         </Group>
 
         <Group header="Your data" footer="Download a copy of everything the platform has stored for you.">
           <ExportDataButton />
-        </Group>
+        </Group></div></div>
 
         <div style={{ height: 12 }} />
       </div>

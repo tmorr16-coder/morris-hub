@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getPreferences } from "@/lib/prefs";
-import { LargeTitle } from "@/components/ios";
+import { LargeTitle, TabBar } from "@/components/ios";
 import WeatherWidget from "../_components/WeatherWidget";
 
 export default async function WeatherPage() {
@@ -14,7 +14,8 @@ export default async function WeatherPage() {
   const hasLocation = prefs.latitude != null && prefs.longitude != null;
 
   return (
-    <div className="ios-scroll" data-ui="ios">
+    <div data-ui="ios" className="no-bar">
+    <div className="ios-scroll">
       <LargeTitle title="Weather" subtitle={prefs.location_name ?? "Your location"} />
       <div style={{ padding: "0 16px" }}>
         {hasLocation ? (
@@ -28,6 +29,8 @@ export default async function WeatherPage() {
         )}
       </div>
       <div style={{ height: 24 }} />
+    </div>
+    <TabBar current="more" currentUserId={user.id} sourceApp="hub" />
     </div>
   );
 }
