@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { childScreenAccess } from "@/app/children/_lib/kid-device";
-import { synthesise, ttsConfigured, isAvailableVoice, defaultCloudVoice, voiceById, modelFor, extensionFor, contentTypeFor, VoiceError, type SynthesisResult } from "@/lib/buddy-voice";
+import { synthesise, ttsConfigured, defaultCloudVoice, buddyVoices, voiceById, modelFor, extensionFor, contentTypeFor, VoiceError, type SynthesisResult } from "@/lib/buddy-voice";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -37,6 +37,9 @@ function allow(userId: string, limit = 120, windowMs = 10 * 60 * 1000): boolean 
   return true;
 }
 
+// When MAI-Voice last failed, so a child does not wait for it on every sentence.
+let maiRestsUntil = 0;
+
 // Created once per process, not per request.
 let bucketReady = false;
 async function ensureBucket(svc: any) {
@@ -57,9 +60,10 @@ export async function POST(req: NextRequest) {
 
   const text = String(body.text ?? "").trim().slice(0, MAX_CHARS);
   const childId = String(body.childId ?? "");
-  // A voice this deployment can speak; otherwise the best one it has. A saved
-  // OpenAI choice on a Kokoro-only deployment lands here.
-  const voice = isAvailableVoice(body.voice) ? body.voice! : defaultCloudVoice();
+  // One of Buddy's voices; otherwise his first. A choice saved before MAI-Voice
+  // lands here.
+  const allowed = buddyVoices();
+  const voice = allowed.find((v) => v.id === body.voice)?.id ?? allowed[0]?.id;
   if (!voice) return NextResponse.json({ error: "Not configured" }, { status: 503 });
   const speed = Number.isFinite(body.speed) ? Math.max(0.5, Math.min(1.5, Number(body.speed))) : 1;
   if (!text || !childId) return NextResponse.json({ error: "Bad request" }, { status: 400 });
@@ -97,9 +101,23 @@ export async function POST(req: NextRequest) {
 
   let audio: Uint8Array;
   let contentType: SynthesisResult["contentType"];
+  const isMai = voiceById(voice)?.provider === "mai";
   try {
+    if (isMai && Date.now() < maiRestsUntil) throw new VoiceError("MAI-Voice is resting after a failure", 503, "mai");
     ({ audio, contentType } = await synthesise(text, voice, speed));
-  } catch (e) {
+  } catch (first) {
+    let e: unknown = first;
+    // MAI-Voice out of reach: say it with the other cloud voice rather than the
+    // device's. Never kept, so the next time asks MAI again. Out of credits is
+    // the same account, so there is no point asking twice.
+    const backup = defaultCloudVoice();
+    if (isMai && Date.now() >= maiRestsUntil) maiRestsUntil = Date.now() + 2 * 60_000;
+    if (isMai && backup && !(first instanceof VoiceError && first.status === 402)) {
+      try {
+        const spare = await synthesise(text, backup, speed);
+        return new NextResponse(spare.audio as unknown as BodyInit, { headers: { "Content-Type": spare.contentType, "X-Cache": "none", "X-Voice": "backup" } });
+      } catch (second) { e = second; }
+    }
     // The client falls back to the device voice on any non-200, so a provider
     // outage costs quality rather than silence. The code says which kind of
     // outage, because "out of credits" is a message for a grown-up and a

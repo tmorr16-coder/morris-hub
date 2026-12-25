@@ -9,6 +9,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { pairThisDevice } from "./actions";
+import { Mascot, Night } from "../children/_components/KidUi";
 
 export default function KidPair({ initialCode }: { initialCode: string }) {
   const router = useRouter();
@@ -33,16 +34,17 @@ export default function KidPair({ initialCode }: { initialCode: string }) {
   }
 
   return (
-    <main style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "32px max(16px, env(safe-area-inset-left, 0px))", background: "var(--ios-bg)", color: "var(--ios-label)" }}>
-      <form onSubmit={submit} style={{ width: "100%", maxWidth: 420, display: "grid", gap: 16 }}>
-        <div style={{ fontSize: 56, lineHeight: 1 }} aria-hidden>🦉</div>
-        <h1 style={{ fontSize: 28, fontWeight: 800, margin: 0 }}>Set up this iPad</h1>
-        <p style={{ margin: 0, fontSize: 16, color: "var(--ios-label-2)", lineHeight: 1.45 }}>
+    <Night>
+      <form onSubmit={submit} style={{ width: "100%", maxWidth: 440, minHeight: "calc(100dvh - 80px)", margin: "0 auto", display: "grid", gap: 16, alignContent: "center" }}>
+        <Mascot size={110} />
+        <h1 style={{ fontSize: 34, fontWeight: 600, lineHeight: 1.1 }}>Set up this iPad</h1>
+        <p style={{ fontSize: 18, color: "var(--mist)" }}>
           For a grown-up. On your phone, open your child&rsquo;s page in Morris, tap <strong>iPad</strong>, then <strong>Set up an iPad</strong>. Type the code it shows here.
         </p>
-        <label htmlFor="pair-code" style={{ fontSize: 14, fontWeight: 600, color: "var(--ios-label-2)" }}>Setup code</label>
+        <label htmlFor="pair-code" style={{ fontSize: 17, fontWeight: 500 }}>Setup code</label>
         <input
           id="pair-code"
+          className="b-field"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           placeholder="ABCD-2345"
@@ -52,16 +54,14 @@ export default function KidPair({ initialCode }: { initialCode: string }) {
           spellCheck={false}
           inputMode="text"
           maxLength={9}
-          style={{ fontSize: 30, letterSpacing: "0.12em", textAlign: "center", padding: "14px 12px", borderRadius: 14, border: "1px solid var(--ios-separator)", background: "var(--ios-cell)", color: "var(--ios-label)", fontFamily: "ui-monospace, Menlo, monospace" }}
+          style={{ fontSize: 32, fontWeight: 500, letterSpacing: "0.1em", textAlign: "center" }}
         />
-        {error && <p role="alert" style={{ margin: 0, color: "var(--ios-red)", fontSize: 15 }}>{error}</p>}
-        <button type="submit" className="ios-btn ios-btn--primary" disabled={pending}>
-          {pending ? "Setting up…" : "Set up this iPad"}
-        </button>
-        <p style={{ margin: 0, fontSize: 13, color: "var(--ios-label-3)", lineHeight: 1.45 }}>
+        {error && <p role="alert" style={{ color: "var(--ios-red)", fontSize: 17 }}>{error}</p>}
+        <button type="submit" className="b-btn b-btn--go kid-press" disabled={pending}>{pending ? "Setting up" : "Set up this iPad"}</button>
+        <p style={{ fontSize: 16, color: "var(--mist)" }}>
           After this, add this page to the Home Screen: tap Share, then <strong>Add to Home Screen</strong>. Your child opens it and types their 4-digit number. No account sign-in happens on this iPad.
         </p>
       </form>
-    </main>
+    </Night>
   );
 }

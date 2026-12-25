@@ -159,6 +159,20 @@ async function computeAttentionItem(db: Svc, childFamilyMemberId: string, now: D
   return null;
 }
 
+/** The young children a parent opens often, for the menu: just enough to draw a link. */
+export async function menuChildren(viewerUserId: string, now: Date): Promise<{ id: string; name: string }[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = createServiceClient() as any;
+  const owners = await ownerIdsVisibleTo(db, viewerUserId);
+  const { data } = await db.schema("hub").from("family_members")
+    .select("id, display_name, birth_year, life_stage_override")
+    .in("user_id", owners)
+    .eq("role", "child");
+  return ((data ?? []) as { id: string; display_name: string | null; birth_year: number | null; life_stage_override: AgeTier | null }[])
+    .filter((c) => c.display_name?.trim() && computeAgeTier(c.birth_year, c.life_stage_override, now) === "elementary")
+    .map((c) => ({ id: c.id, name: c.display_name!.trim().split(/\s+/)[0] }));
+}
+
 export async function listChildrenForParent(parentUserId: string, now: Date): Promise<ChildCardSummary[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = createServiceClient() as any;

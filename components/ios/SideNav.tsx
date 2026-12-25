@@ -29,9 +29,11 @@ const FOOT: Item[] = [
 /** The menu down the side on a computer. The bottom bar takes its place on a phone or tablet. */
 export function SideNav({ onQuick }: { onQuick: () => void }) {
   const path = usePathname() ?? "";
-  const { mode, apps } = useNavMode();
+  const { mode, apps, kids } = useNavMode();
   const main = MAIN.filter((i) => !i.needs || !apps?.length || apps.includes(i.needs))
-    .map((i) => (i.label === "Family" && mode === "personal" ? { ...i, label: "Me", href: "/home/me", at: ["/home/me"] } : i));
+    .map((i) => (i.label === "Family" && mode === "personal" ? { ...i, label: "Me", href: "/home/me", at: ["/home/me"] } : i))
+    // Each young child sits right under Family.
+    .flatMap((i): Item[] => (i.at.includes("/home/family") || i.at.includes("/home/me") ? [i, ...kids.map((k): Item => ({ label: k.name, href: `/children/${k.id}`, icon: "PersonIcon", at: [`/children/${k.id}`] }))] : [i]));
   // The longest match wins, so Tasks doesn't also light up Today.
   const here = [...main, ...FOOT].flatMap((i) => i.at.map((a) => ({ i, a }))).filter(({ a }) => path === a || (a !== "/home" && path.startsWith(`${a}/`))).sort((x, y) => y.a.length - x.a.length)[0]?.i.label;
   const link = (i: Item) => {

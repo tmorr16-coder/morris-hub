@@ -20,7 +20,7 @@ import type { PathSubject } from "../_lib/path/types";
 import { heardAsNumbers } from "../_lib/workbook";
 import type { ChildTask } from "../_lib/learning";
 import { completeTask, markWordPracticed } from "../_lib/learning-actions";
-import { Bubble, Confetti, KID, KID_CSS, LevelBar, Mascot, PathNode, PathTrail, SectionTitle, StepDots, Tile, levelFor, type Mood } from "./KidUi";
+import { Confetti, Icon, JobRow, LevelBar, Mascot, Night, SoundButton, StepDots, Stars, Tile, levelFor, type IconName, type Mood } from "./KidUi";
 
 interface Props {
   childId: string;
@@ -33,7 +33,7 @@ interface Props {
   /** "buddy" opens straight into the tutor. The link is bookmarkable, so the
       iPad can have Buddy on its home screen and never show this menu at all. */
   openTo?: "home" | "buddy";
-  /** Buddy's own voices on this deployment (Kokoro, OpenAI), best first.
+  /** Buddy's own voices on this deployment (MAI-Voice when set up), best first.
       Empty means the device voice only. */
   cloudVoices?: CloudVoice[];
   /** On the child's own iPad (/kid): no links into the grown-ups' pages,
@@ -50,19 +50,19 @@ type View = { kind: "home" } | { kind: "task"; task: ChildTask } | { kind: "prac
 /** Things to do with Buddy. One tap starts each; nothing to type or read first. */
 /** What Buddy and the child are doing right now. Sent with every message so the right rules apply. */
 type BuddyMode = "open" | "math" | "verse" | "story" | "facts" | "job";
-interface Activity { emoji: string; label: string; prompt: string; lead: string; colour: string; dark: string; mode: BuddyMode }
+interface Activity { icon: IconName; label: string; prompt: string; lead: string; tone: string; mode: BuddyMode }
 function activitiesFor(hasWords: boolean): Activity[] {
   return [
     ...(hasWords ? [
-      { emoji: "📖", label: "Silly story", mode: "story" as BuddyMode, prompt: "Tell me a silly story with my spelling words.", lead: "Story time!", colour: KID.purple, dark: KID.purpleDark },
+      { icon: "book" as IconName, label: "Silly story", mode: "story" as BuddyMode, prompt: "Tell me a silly story with my spelling words.", lead: "Story time!", tone: "lilac" },
     ] : []),
-    { emoji: "➕", label: "Math game", mode: "math" as BuddyMode, prompt: "Let's play a math game. Give me one problem at a time.", lead: "Math game!", colour: KID.teal, dark: KID.tealDark },
-    { emoji: "🙏", label: "My verse", mode: "verse" as BuddyMode, prompt: "Help me learn my memory verse, a little bit at a time.", lead: "Let's learn your verse!", colour: KID.pink, dark: KID.pinkDark },
-    { emoji: "🦁", label: "Animal facts", mode: "facts" as BuddyMode, prompt: "Tell me one amazing animal fact, then ask me a question about it.", lead: "Animal facts!", colour: KID.green, dark: KID.greenDark },
+    { icon: "numbers", label: "Math game", mode: "math", prompt: "Let's play a math game. Give me one problem at a time.", lead: "Math game!", tone: "teal" },
+    { icon: "scroll", label: "My verse", mode: "verse", prompt: "Help me learn my memory verse, a little bit at a time.", lead: "Let's learn your verse!", tone: "rose" },
+    { icon: "paw", label: "Animal facts", mode: "facts", prompt: "Tell me one amazing animal fact, then ask me a question about it.", lead: "Animal facts!", tone: "mint" },
   ];
 }
 
-const TASK_EMOJI: Record<string, string> = { exercise: "✏️", spelling: "🔤", reading: "📖", custom: "⭐" };
+const TASK_ICON: Record<string, IconName> = { exercise: "pencil", spelling: "letters", reading: "book", custom: "star" };
 const PRAISE = ["Yes!", "You got it!", "Super!", "Great job!", "Wow!", "Nice work!"];
 
 /**
@@ -75,7 +75,9 @@ const PRAISE = ["Yes!", "You got it!", "Super!", "Great job!", "Wow!", "Nice wor
  * sounded it. Now: the saved voice when the device has it, the best-ranked
  * voice only until the preference arrives or when it is missing.
  */
-const BUDDY_VOICE_KEY = "buddy-voice";
+// Renamed when Buddy moved to MAI-Voice, so a voice picked before then does not
+// keep an iPad on the old one. Picking again still sticks.
+const BUDDY_VOICE_KEY = "buddy-voice-mai";
 const BUDDY_RATE_KEY = "buddy-rate";
 
 /**
@@ -471,10 +473,6 @@ function useListening(
   return { supported, listening, start, stop };
 }
 
-const big: React.CSSProperties = { fontSize: 28, fontWeight: 800, lineHeight: 1.2, letterSpacing: "-0.01em" };
-const cardStyle: React.CSSProperties = { background: "var(--ios-cell)", borderRadius: 22, padding: "18px 20px", boxShadow: "0 8px 24px -16px rgba(0,0,0,0.4)", border: "1px solid var(--ios-separator)" };
-const bigBtn = (bg: string, ledge = "rgba(0,0,0,0.18)"): React.CSSProperties => ({ width: "100%", padding: "18px 20px", borderRadius: 20, border: "none", background: bg, color: "#fff", fontSize: 22, fontWeight: 800, cursor: "pointer", boxShadow: `0 6px 0 ${ledge}` });
-
 export default function KidClient({ childId, name, gradeLabel, tasks: initialTasks, exercises, spelling, stars: initialStars, openTo = "home", cloudVoices = [], kidMode = false, streak: initialStreak = 0, path = null }: Props) {
   const { speak, stop, speaking, loading, voiceLabel, cloudVoice, cloudTrouble, choices, choose } = useSpeech(childId, cloudVoices);
   const hasCloud = cloudVoices.length > 0;
@@ -522,7 +520,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
   }
 
   const voicePicker = pickingVoice ? (
-          <div style={{ ...cardStyle, marginBottom: 14, padding: "12px 14px" }}>
+          <div style={{ background: "var(--panel)", borderRadius: 24, marginTop: 18, padding: "16px 20px", fontSize: 17 }}>
             <div style={{ fontSize: 14, color: "var(--ios-label-2)", marginBottom: 8 }}>For grown-ups: pick the voice Buddy uses on this device. Tap a name to hear it.</div>
 
             {/* Buddy's own voices first. They are better than anything on the
@@ -546,7 +544,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
                         style={{ flex: 1, textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0 }}
                       >
                         <span style={{ display: "block", fontSize: 17, fontWeight: on ? 800 : 500, color: on ? "var(--ios-tint)" : "var(--ios-label)" }}>
-                          {on ? "✓ " : ""}{v.label}
+                          {v.label}{on ? " (on)" : ""}
                         </span>
                         <span style={{ display: "block", fontSize: 13, color: "var(--ios-label-2)", marginTop: 1 }}>{v.note}</span>
                       </button>
@@ -569,7 +567,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
                     return (
                       <div key={v.name} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: "1px solid var(--ios-separator)" }}>
                         <button type="button" onClick={() => { choose(v.name); speak(`Hi ${first}, I'm Buddy! Let's learn something.`, 1); }} style={{ flex: 1, textAlign: "left", background: "none", border: "none", fontSize: 17, fontWeight: !cloudVoice && v.name === voiceLabel ? 800 : 500, color: !cloudVoice && v.name === voiceLabel ? "var(--ios-tint)" : "var(--ios-label)", cursor: "pointer", padding: 0 }}>
-                          {!cloudVoice && v.name === voiceLabel ? "✓ " : ""}{v.name.replace(/\s*\((premium|enhanced)\)/i, "")}
+                          {v.name.replace(/\s*\((premium|enhanced)\)/i, "")}{!cloudVoice && v.name === voiceLabel ? " (on)" : ""}
                         </button>
                         {q && <span style={{ fontSize: 11, fontWeight: 700, color: q === "Premium" ? "var(--ios-green)" : q === "Enhanced" ? "var(--ios-tint)" : "var(--ios-label-3)", border: "1px solid currentColor", borderRadius: 999, padding: "2px 8px" }}>{q}</span>}
                         <span style={{ fontSize: 12, color: "var(--ios-label-3)" }}>{v.lang}</span>
@@ -593,95 +591,72 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
     const greeting = open.length === 0
       ? (doneToday.length > 0 ? `You finished everything, ${first}! Want to explore?` : `Hi ${first}! No jobs right now. Let's explore!`)
       : doneToday.length === 0
-        ? `Hi ${first}! You have ${open.length} job${open.length === 1 ? "" : "s"} today. Tap the green one!`
+        ? `Hi ${first}! You have ${open.length} job${open.length === 1 ? "" : "s"} today. Ready?`
         : `Great going, ${first}! ${open.length} more to go.`;
-    // Finished stones first, then what is left, then the trophy at the end.
-    const stones = [...doneToday.map((t) => ({ t, done: true })), ...open.map((t) => ({ t, done: false }))];
-    const weave = [0, 58, 0, -58];
+    // What is left first, then what is finished, so the next thing is always at the top.
+    const openJob = (t: ChildTask) => {
+      // Assigned pages open straight into the pencil pages; anything else opens its card.
+      if (t.payload.pages) { setView({ kind: "workbook", taskId: t.id }); return; }
+      setView({ kind: "task", task: t }); speak(t.title);
+    };
+    const pagesDone = doneToday.some((t) => t.title === "Buddy workbook");
+    const nextJob = open[0] ?? null;
     return (
       <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop}>
-        <LevelBar stars={stars.total} streak={streak} />
+        <header className="b-top"><LevelBar stars={stars.total} streak={streak} /></header>
 
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginTop: 18 }}>
-          <Mascot mood={speaking ? "talking" : burst ? "cheer" : "idle"} />
-          <Bubble onTap={() => speak(greeting, 1)}>{greeting}</Bubble>
-        </div>
+        <section className="b-hero">
+          <Mascot mood={burst ? "cheer" : speaking ? "talking" : "idle"} />
+          <button type="button" className="b-say" onClick={() => speak(greeting, 1)} aria-label={`${greeting} Tap to hear it.`}>{greeting}</button>
+          <div className="b-next">
+            {/* The one obvious thing to do: the next job, or today's pages when there is none. */}
+            <button type="button" className="b-btn b-btn--go b-btn--big kid-press" onClick={() => (nextJob ? openJob(nextJob) : setView({ kind: "workbook" }))}>
+              {nextJob ? "Let\u2019s go" : pagesDone ? "Do more pages" : "Start today\u2019s pages"}
+            </button>
+            {(open.length > 0 || doneToday.length > 0) && (
+              <ul className="b-jobs" aria-label="Today's jobs">
+                {open.map((t) => <JobRow key={t.id} icon={TASK_ICON[t.kind] ?? "star"} label={t.title} state={t === nextJob ? "now" : "later"} onTap={() => openJob(t)} />)}
+                {doneToday.map((t) => <JobRow key={t.id} icon="check" label={t.title} state="done" stars={t.stars} />)}
+              </ul>
+            )}
+          </div>
+        </section>
 
-        {/* The one obvious thing to do: today's pages. */}
-        <button type="button" className="kid-press" onClick={() => setView({ kind: "workbook" })} style={{ ...bigBtn("#2ACF5F"), marginTop: 18, fontSize: 26, padding: "22px 20px" }}>
-          ✏️ {doneToday.some((t) => t.title === "Buddy workbook") ? "Do more pages" : "Start today’s pages"}
-        </button>
-        {path ? (
-          // His own path, apart from what school sent home. It takes the place of
-          // the extra math pages, which climb the same first steps.
-          <section aria-label="Level up" style={{ marginTop: 20 }}>
-            <SectionTitle>Level up</SectionTitle>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+        {path && (
+          // His own path, apart from what school sent home.
+          <section aria-labelledby="b-levelup">
+            <h2 className="b-h2" id="b-levelup">Level up</h2>
+            <div className="b-pair">
               {path.map((p) => {
                 const done = pathDone.includes(p.subject), math = p.subject === "math";
                 return (
-                  <button key={p.subject} type="button" className="kid-press" onClick={() => setView({ kind: "path", subject: p.subject })}
-                    style={{ display: "grid", justifyItems: "start", gap: 4, minHeight: 128, padding: "16px 16px", borderRadius: 22, border: "none", background: math ? KID.tealDark : KID.purple, boxShadow: `0 6px 0 ${math ? "#08656D" : KID.purpleDark}`, color: "#fff", cursor: "pointer", textAlign: "left" }}>
-                    <span aria-hidden style={{ fontSize: 34, lineHeight: 1 }}>{math ? "🚀" : "📚"}</span>
-                    <span style={{ fontSize: 22, fontWeight: 800 }}>{p.label}</span>
-                    <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{!p.started ? "Find my starting place" : done ? "✅ Done today" : p.solid > 0 ? `${p.solid} solid` : "Today's practice"}</span>
+                  <button key={p.subject} type="button" className="b-path kid-press" style={{ "--c": math ? "var(--peach)" : "var(--mint)" } as React.CSSProperties} onClick={() => setView({ kind: "path", subject: p.subject })}>
+                    <Icon name={math ? "numbers" : "book"} size={40} />
+                    <span><strong>{p.label}</strong>{!p.started ? "Find my starting place" : done ? "Done today" : "Today\u2019s practice"}</span>
+                    {p.started && <span className="b-bar" role="img" aria-label={`${p.solid} of ${p.total} skills finished`}><i style={{ width: `${Math.max(3, (p.solid / p.total) * 100)}%` }} /></span>}
                   </button>
                 );
               })}
             </div>
           </section>
-        ) : (
-          <button type="button" className="kid-press" onClick={() => setView({ kind: "workbook", mode: "math" })} style={{ ...bigBtn(KID.teal, KID.tealDark), marginTop: 14, fontSize: 21 }}>
-            ➕ Math pages
-          </button>
         )}
 
-        {stones.length > 0 && (
-          <>
-            <SectionTitle>Today&rsquo;s path</SectionTitle>
-            <div style={{ display: "grid", justifyItems: "center", padding: "10px 0 4px" }}>
-              {stones.map(({ t, done }, i) => (
-                <div key={t.id} style={{ display: "grid", justifyItems: "center" }}>
-                  {i > 0 && <PathTrail from={weave[(i - 1) % 4]} to={weave[i % 4]} />}
-                  <PathNode
-                    emoji={TASK_EMOJI[t.kind] ?? "⭐"}
-                    label={t.title}
-                    state={done ? "done" : t.id === open[0]?.id ? "next" : "todo"}
-                    stars={t.stars}
-                    offset={weave[i % 4]}
-                    onTap={done ? undefined : () => {
-                      // Assigned pages open straight into the pencil pages; anything else opens its card.
-                      if (t.payload.pages) { setView({ kind: "workbook", taskId: t.id }); return; }
-                      setView({ kind: "task", task: t }); speak(t.title);
-                    }}
-                  />
-                </div>
-              ))}
-              <PathTrail from={weave[(stones.length - 1) % 4]} to={0} />
-              <PathNode emoji="🏆" label={open.length === 0 ? "All done today!" : "Finish line"} state={open.length === 0 ? "trophy-won" : "trophy"} offset={0} />
-            </div>
-          </>
-        )}
-
-        <SectionTitle>Explore with Buddy</SectionTitle>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14 }}>
-          <Tile wide emoji="🦉" label="Talk to Buddy" colour={KID.orange} dark={KID.orangeDark} onTap={askBuddy} />
-          {allWords.length > 0 && (
-            <Tile emoji="✏️" label="Practice my words" colour={KID.gold} dark={KID.goldDark} onTap={() => { setView({ kind: "practice" }); speak("Let's practice your words!", 1); }} />
-          )}
-          {activities.map((a) => <Tile key={a.label} emoji={a.emoji} label={a.label} colour={a.colour} dark={a.dark} onTap={() => startActivity(a)} />)}
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 22 }}>
-          <button type="button" className="kid-press" onClick={() => speak(`Hi ${first}! Can you hear me? Let's go!`, 1)} style={{ background: "var(--ios-fill)", border: "none", borderRadius: 999, padding: "10px 16px", fontSize: 15, fontWeight: 700, color: "var(--ios-label-2)", cursor: "pointer" }}>
-            🔊 Tap if you can&rsquo;t hear Buddy
-          </button>
-        </div>
+        <section aria-labelledby="b-explore">
+          <h2 className="b-h2" id="b-explore">Play with Buddy</h2>
+          <div className="b-tiles">
+            <Tile icon="chat" label="Talk to Buddy" tone="moon" onTap={askBuddy} />
+            {nextJob && <Tile icon="pencil" label={pagesDone ? "More pages" : "Today\u2019s pages"} tone="sky" onTap={() => setView({ kind: "workbook" })} />}
+            {!path && <Tile icon="numbers" label="Math pages" tone="peach" onTap={() => setView({ kind: "workbook", mode: "math" })} />}
+            {allWords.length > 0 && <Tile icon="letters" label="My words" tone="peach" onTap={() => { setView({ kind: "practice" }); speak("Let's practice your words!", 1); }} />}
+            {activities.map((a) => <Tile key={a.label} icon={a.icon} label={a.label} tone={a.tone} onTap={() => startActivity(a)} />)}
+          </div>
+        </section>
 
         {voicePicker}
         <Footer
           childId={childId}
           kidMode={kidMode}
+          onTest={() => speak(`Hi ${first}! Can you hear me? Let's go!`, 1)}
           onVoice={() => setPickingVoice((v) => !v)}
           voiceLabel={pickingVoice ? "Done" : `Voice${voiceLabel ? `: ${voiceLabel.replace(/\s*\(.*?\)/g, "")}` : ""}`}
         />
@@ -693,7 +668,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
   // ── The workbook: today's pages, written with the pencil ────────────────
   if (view.kind === "workbook") {
     return (
-      <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop}>
+      <Shell work burst={burst} speaking={speaking} loading={loading} onStop={stop}>
         <Workbook key={view.taskId ?? view.mode ?? "mixed"} mode={view.mode ?? "mixed"} taskId={view.taskId} childId={childId} first={first} speak={speak} onBack={() => { stop(); setView({ kind: "home" }); }}
           onFinish={(earned, right, total) => {
             setStars((st) => ({ total: st.total + earned, week: st.week + earned }));
@@ -712,7 +687,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
   // ── His own path: one short set, then back home ─────────────────────────
   if (view.kind === "path") {
     return (
-      <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop}>
+      <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop} work>
         <MyPath childId={childId} first={first} subject={view.subject} speak={speak} onBack={() => { stop(); setView({ kind: "home" }); }}
           onFinish={(earned, words) => {
             setStars((st) => ({ total: st.total + earned, week: st.week + earned }));
@@ -729,7 +704,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
 
   if (view.kind === "practice") {
     return (
-      <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop}>
+      <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop} work>
         <SpellingRun words={allWords} speak={speak} childId={childId} weekId={spelling?.weekId ?? null} onBack={() => setView({ kind: "home" })}
           onFinish={(right) => { celebrate(right > 0 ? `You spelled ${right} word${right === 1 ? "" : "s"}! Great practice!` : "Good try! Practice makes you stronger!"); setView({ kind: "home" }); }}
           onRight={(w) => celebrate(`${PRAISE[Math.floor(Math.random() * PRAISE.length)]} ${w}!`)} />
@@ -742,7 +717,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
     const t = view.task;
     if (t.kind === "spelling" && (t.payload.words?.length ?? 0) > 0) {
       return (
-        <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop}>
+        <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop} work>
           <SpellingRun words={t.payload.words!} speak={speak} childId={childId} weekId={spelling?.weekId ?? null} onBack={() => setView({ kind: "home" })} onFinish={(right) => finish(t, right >= t.payload.words!.length ? 3 : right > 0 ? 2 : 1)} onRight={(w) => celebrate(`${PRAISE[Math.floor(Math.random() * PRAISE.length)]} ${w}!`)} />
         </Shell>
       );
@@ -750,24 +725,24 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
     const ex = t.exerciseId ? exercises.find((e) => e.id === t.exerciseId) : null;
     const text = t.instructions ?? t.payload.steps ?? ex?.steps ?? "";
     return (
-      <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop}>
-        <BackButton onClick={() => setView({ kind: "home" })} />
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginTop: 14 }}>
-          <Mascot mood={speaking ? "talking" : "idle"} size={72} />
-          <Bubble onTap={() => speak(text ? `${t.title}. ${text}` : t.title)}>
-            <span style={{ fontSize: 24, fontWeight: 800 }}>{TASK_EMOJI[t.kind] ?? "⭐"} {t.title}</span>
-          </Bubble>
+      <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop} work>
+        <BackButton onClick={() => { stop(); setView({ kind: "home" }); }} />
+        <div style={{ display: "flex", alignItems: "center", gap: 18, margin: "20px 0" }}>
+          <Mascot mood={speaking ? "talking" : "idle"} size={104} />
+          <h1 style={{ fontSize: "clamp(28px, 5vw, 40px)", fontWeight: 600, lineHeight: 1.15, minWidth: 0 }}>{t.title}</h1>
         </div>
-        {text && <div style={{ ...cardStyle, marginTop: 14, fontSize: 21, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{text}</div>}
-        <div style={{ display: "grid", gap: 14, marginTop: 18 }}>
-          {text && <button type="button" className="kid-press" style={bigBtn(KID.blue, KID.blueDark)} onClick={() => speak(`${t.title}. ${text}`)}>🔊 Read it to me</button>}
-          <button type="button" className="kid-press" style={bigBtn(KID.green, KID.greenDark)} onClick={() => finish(t, 1)}>⭐ I did it!</button>
-          {/* Stuck is the moment help is wanted. Going Back, finding the owl and
-              starting over is three taps and a lost train of thought. */}
-          <button type="button" className="kid-press" style={{ ...bigBtn(KID.orange, KID.orangeDark), fontSize: 19 }}
-            onClick={() => { setView({ kind: "tutor", mode: "job", starter: `I need help with this job: ${t.title}.${text ? ` It says: ${text.slice(0, 300)}` : ""}` }); speak("Okay, let's figure it out together!", 1); }}>
-            🦉 Help me, Buddy
-          </button>
+        {text && <div className="b-paper" style={{ fontSize: 23, lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{text}</div>}
+        <div style={{ display: "grid", gap: 12, marginTop: 20 }}>
+          <button type="button" className="b-btn b-btn--go kid-press" onClick={() => finish(t, 1)}><Icon name="star" />I did it!</button>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            {text && <button type="button" className="b-btn b-grow kid-press" onClick={() => speak(`${t.title}. ${text}`)}><Icon name="sound" />Read it to me</button>}
+            {/* Stuck is the moment help is wanted. Going Back, finding the owl and
+                starting over is three taps and a lost train of thought. */}
+            <button type="button" className="b-btn b-grow kid-press"
+              onClick={() => { setView({ kind: "tutor", mode: "job", starter: `I need help with this job: ${t.title}.${text ? ` It says: ${text.slice(0, 300)}` : ""}` }); speak("Okay, let's figure it out together!", 1); }}>
+              <Icon name="chat" />Help me, Buddy
+            </button>
+          </div>
         </div>
         <Footer childId={childId} kidMode={kidMode} />
       </Shell>
@@ -784,49 +759,32 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
   );
 }
 
-function Shell({ children, burst, speaking, loading, onStop }: { children: React.ReactNode; burst: string | null; speaking?: boolean; loading?: boolean; onStop?: () => void }) {
+function Shell({ children, burst, speaking, loading, onStop, work = false }: { children: React.ReactNode; burst: string | null; speaking?: boolean; loading?: boolean; onStop?: () => void; work?: boolean }) {
   return (
-    <main className="ios-scroll" style={{ padding: "max(16px, env(safe-area-inset-top)) 18px 40px", maxWidth: 620, margin: "0 auto", position: "relative" }}>
-      <style>{KID_CSS}</style>
+    <Night work={work}>
       {children}
-      {loading && !speaking && (
-        <div aria-live="polite" style={{ position: "fixed", right: 16, bottom: "max(20px, env(safe-area-inset-bottom))", zIndex: 40, background: "var(--ios-fill)", color: "var(--ios-label-2)", borderRadius: 999, padding: "14px 20px", fontSize: 18, fontWeight: 800 }}>
-          🔊 …
-        </div>
-      )}
-      {speaking && onStop && (
-        <button type="button" onClick={onStop} aria-label="Stop talking" style={{ position: "fixed", right: 16, bottom: "max(20px, env(safe-area-inset-bottom))", zIndex: 40, background: "#FF4D42", color: "#fff", border: "none", borderRadius: 999, padding: "14px 20px", fontSize: 18, fontWeight: 800, boxShadow: "0 8px 24px -8px rgba(0,0,0,0.5)", cursor: "pointer" }}>
-          ⏹ Stop
-        </button>
-      )}
+      {loading && !speaking && <div role="status" className="b-btn b-hush"><Icon name="sound" />One moment…</div>}
+      {speaking && onStop && <button type="button" className="b-btn b-hush kid-press" onClick={onStop} aria-label="Stop talking"><Icon name="stop" />Stop</button>}
       {burst && (
         <>
+          <div aria-live="polite" className="b-cheer"><div><Mascot mood="cheer" size={150} />{burst}</div></div>
           <Confetti />
-          <div aria-live="polite" style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", zIndex: 50, padding: 24 }}>
-            <div className="kid-anim" style={{ display: "grid", justifyItems: "center", gap: 10, background: "var(--ios-cell)", borderRadius: 32, padding: "24px 30px", fontSize: 32, fontWeight: 900, textAlign: "center", lineHeight: 1.2, boxShadow: "0 20px 60px -20px rgba(0,0,0,0.5)", animation: "kidPop 0.35s ease-out", maxWidth: 440 }}>
-              <Mascot mood="cheer" size={76} />
-              {burst}
-            </div>
-          </div>
         </>
       )}
-    </main>
+    </Night>
   );
 }
 
 function BackButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" className="kid-press" onClick={onClick} aria-label="Back" style={{ background: "var(--ios-fill)", border: "none", borderRadius: 999, padding: "12px 20px", fontSize: 19, fontWeight: 800, color: "var(--ios-label)", cursor: "pointer", flexShrink: 0 }}>← Back</button>;
+  return <button type="button" className="b-btn b-btn--tool kid-press" onClick={onClick}><Icon name="back" size={22} />Back</button>;
 }
 
-function Footer({ childId, onVoice, voiceLabel, kidMode = false }: { childId: string; onVoice?: () => void; voiceLabel?: string; kidMode?: boolean }) {
+function Footer({ childId, onVoice, onTest, voiceLabel, kidMode = false }: { childId: string; onVoice?: () => void; onTest?: () => void; voiceLabel?: string; kidMode?: boolean }) {
   return (
-    <div style={{ marginTop: 40, display: "flex", justifyContent: "center", gap: 18 }}>
-      {!kidMode && <Link href={`/children/${childId}`} style={{ fontSize: 13, color: "var(--ios-label-3)", textDecoration: "none" }}>Grown-ups</Link>}
-      {onVoice && (
-        <button type="button" onClick={onVoice} style={{ background: "none", border: "none", padding: 0, fontSize: 13, color: "var(--ios-label-3)", cursor: "pointer" }}>
-          {voiceLabel}
-        </button>
-      )}
+    <div className="b-foot">
+      {onTest && <button type="button" onClick={onTest}><Icon name="sound" size={20} />Can&rsquo;t hear Buddy?</button>}
+      {onVoice && <button type="button" onClick={onVoice}>{voiceLabel}</button>}
+      {!kidMode && <Link href={`/children/${childId}`}>Grown-ups</Link>}
     </div>
   );
 }
@@ -864,36 +822,40 @@ function SpellingRun({ words, speak, childId, weekId, onBack, onFinish, onRight 
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <BackButton onClick={onBack} />
         <StepDots total={words.length} at={i} />
-        <span style={{ fontSize: 16, fontWeight: 800, color: "var(--ios-label-2)", whiteSpace: "nowrap" }}>{i + 1}/{words.length}</span>
       </div>
-      <div style={{ ...cardStyle, marginTop: 16, textAlign: "center" }}>
-        <div style={{ fontSize: 18, color: "var(--ios-label-2)" }}>Listen, then spell it</div>
-        <button type="button" className="kid-press" onClick={() => speak(word)} style={{ ...bigBtn(KID.blue, KID.blueDark), marginTop: 12 }}>🔊 Hear the word</button>
-        {/* The word is not on the screen at all until a first try or "Show me": a child can read a faint word. */}
-        <div style={{ marginTop: 16, minHeight: 44, fontSize: 40, fontWeight: 900, letterSpacing: "0.12em", color: shown ? "var(--ios-orange)" : "var(--ios-label-3)" }}>{shown ? word : "•".repeat(word.length)}</div>
-        <input
-          ref={inputRef}
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") check(); }}
-          autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="text"
-          style={{ width: "100%", marginTop: 8, padding: "14px", borderRadius: 16, border: "3px solid var(--ios-separator)", fontSize: 34, fontWeight: 800, letterSpacing: "0.14em", textAlign: "center", background: "var(--ios-bg-elevated)", color: "var(--ios-label)" }}
-          placeholder="type here"
-        />
-        <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-          <button type="button" className="kid-press" style={{ ...bigBtn(KID.green, KID.greenDark), opacity: typed.trim() ? 1 : 0.5 }} onClick={check} disabled={!typed.trim()}>✓ Check</button>
-          <div style={{ display: "flex", gap: 10 }}>
-            {/* A peek is a hint, and a hint comes after a try. */}
-            {wrongOnce && <button type="button" onClick={() => { setShown(true); speak(word.split("").join(", "), 0.8); }} style={{ ...bigBtn("var(--ios-fill)"), color: "var(--ios-label)", fontSize: 18, boxShadow: "none" }}>👀 Show me</button>}
-            <button type="button" onClick={() => (i + 1 < words.length ? go(i + 1) : onFinish(right))} style={{ ...bigBtn("var(--ios-fill)"), color: "var(--ios-label)", fontSize: 18, boxShadow: "none" }}>Skip →</button>
+      <div className="b-split" style={{ marginTop: 20 }}>
+        <div className="b-paper" style={{ textAlign: "center" }}>
+          <h1 style={{ fontSize: 26, fontWeight: 600, marginBottom: 14 }}>Listen, then spell it</h1>
+          <div style={{ display: "flex", justifyContent: "center" }}><SoundButton onTap={() => speak(word)} label="Hear the word" /></div>
+          {/* The word is not on the screen at all until a first try or "Show me": a child can read a faint word. */}
+          <div aria-label={shown ? word : `${word.length} letters`} style={{ marginTop: 18, minHeight: 60, display: "flex", justifyContent: "center", alignItems: "center", gap: 10, fontSize: 46, fontWeight: 600, letterSpacing: shown ? "0.1em" : 0 }}>
+            {shown ? word : Array.from(word, (_, k) => <i key={k} style={{ width: 14, height: 14, borderRadius: "50%", background: "#D9CFBB" }} />)}
           </div>
         </div>
-        {wrongOnce && !shown && <div style={{ marginTop: 10, fontSize: 16, color: "var(--ios-label-2)" }}>Not yet — listen and try again. Tap Show me if you need a peek.</div>}
+        <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+          <input
+            ref={inputRef}
+            className="b-field"
+            aria-label="Spell the word"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") check(); }}
+            autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} inputMode="text"
+            style={{ minHeight: 80, fontSize: 36, fontWeight: 600, letterSpacing: "0.1em", textAlign: "center" }}
+            placeholder="type here"
+          />
+          <button type="button" className="b-btn b-btn--go kid-press" onClick={check} disabled={!typed.trim()}>Check it</button>
+          <div style={{ display: "flex", gap: 12 }}>
+            {/* A peek is a hint, and a hint comes after a try. */}
+            {wrongOnce && <button type="button" className="b-btn b-grow kid-press" onClick={() => { setShown(true); speak(word.split("").join(", "), 0.8); }}><Icon name="eye" />Show me</button>}
+            <button type="button" className="b-btn b-grow kid-press" onClick={() => (i + 1 < words.length ? go(i + 1) : onFinish(right))}>Skip</button>
+          </div>
+          <div aria-live="polite" style={{ textAlign: "center", minHeight: 28, color: "var(--mist)" }}>{wrongOnce && !shown ? "Not yet. Listen and try again." : right > 0 && <Stars n={right} size={26} />}</div>
+        </div>
       </div>
-      <div style={{ marginTop: 14, textAlign: "center", fontSize: 18 }}>{"⭐".repeat(Math.min(right, 10))}</div>
     </>
   );
 }
@@ -903,7 +865,7 @@ function SpellingRun({ words, speak, childId, weekId, onBack, onFinish, onRight 
 /** Words Buddy is testing arrive as [[word]]: hidden on screen, spoken aloud, shown after the child's first try. */
 const HIDDEN = /\[\[([^\]]+)\]\]/g;
 function forSpeech(text: string): string { return text.replace(HIDDEN, "$1"); }
-function forScreen(text: string, revealed: boolean): string { return text.replace(HIDDEN, (_m, w: string) => (revealed ? w : "🔊 " + "•".repeat(Math.min(8, Math.max(3, w.length))))); }
+function forScreen(text: string, revealed: boolean): string { return text.replace(HIDDEN, (_m, w: string) => (revealed ? w : "•".repeat(Math.min(8, Math.max(3, w.length))))); }
 
 /**
  * Keep-talking limits. A conversation is meant to feel like one, not to run
@@ -934,7 +896,8 @@ function Tutor({ childId, first, gradeLabel, speak, speaking, stopSpeaking, acti
   const [busy, setBusy] = useState(false);
   const [heard, setHeard] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  // Follow the talk down, but open at the top: the owl and what he can do come first.
+  useEffect(() => { if (messages.length > 1) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages]);
   // ── Keep talking ──────────────────────────────────────────────────────────
   // On by default once the child has used the microphone: after Buddy has
   // finished speaking, the microphone opens again by itself, so a back-and-
@@ -989,7 +952,7 @@ function Tutor({ childId, first, gradeLabel, speak, speaking, stopSpeaking, acti
       if (pending.current && !busyRef.current) { setTimeout(() => { if (pending.current && !busyRef.current) listenRef.current(); }, 120); return; }
       if (busyRef.current || awaitingVoice.current) return;   // Buddy's turn, not a silence
       if (!handsFreeRef.current) return;
-      if (blocked) { pause("Tap the green button to talk — this device needs a tap each time."); return; }
+      if (blocked) { pause("Tap the button to talk. This device needs a tap each time."); return; }
       if (heardSomething) return;
       run.current.silences += 1;
       if (run.current.silences >= KEEP_TALKING_SILENCES) {
@@ -1106,93 +1069,73 @@ function Tutor({ childId, first, gradeLabel, speak, speaking, stopSpeaking, acti
     : busy ? "Hmm, let me think…"
     : speaking ? "Buddy is talking"
     : handsFree ? "Your turn!"
-    : ears.supported ? "Tap the green button and talk to me" : "Type a question for me";
+    : ears.supported ? "Tap the button and talk to me" : "Type a question for me";
   const fresh = messages.length === 1 && !starter;
-  const micColour = ears.listening ? ["#FF4D42", "#C7281F"] : handsFree ? [KID.orange, KID.orangeDark] : [KID.green, KID.greenDark];
 
   return (
-    <>
-      <div style={{ display: "grid", justifyItems: "center", gap: 8, margin: "10px 0 16px" }}>
-        <Mascot mood={mood} size={112} />
-        <div aria-live="polite" style={{ fontSize: 19, fontWeight: 800, color: "var(--ios-label-2)", textAlign: "center", minHeight: 26 }}>{status}</div>
+    <div className="b-talk">
+      <div className="b-talk-owl">
+        <Mascot mood={mood} />
+        <div aria-live="polite" style={{ fontSize: 22, fontWeight: 500, minHeight: 30, color: ears.listening ? "var(--teal)" : "var(--mist)" }}>{status}</div>
+        {ears.supported && (
+          <>
+            <button type="button" onClick={ears.listening || handsFree ? stopTalking : startTalking} disabled={busy && !handsFree}
+              className={`b-btn b-btn--go b-mic kid-press${ears.listening ? " b-mic--on" : handsFree ? " b-mic--wait" : ""}`}>
+              <Icon name={ears.listening ? "stop" : handsFree ? "pause" : "mic"} size={32} />{ears.listening ? "I\u2019m done" : handsFree ? "Stop" : "Tap and talk"}
+            </button>
+            {pausedWhy && !handsFree && <div style={{ fontSize: 18, color: "var(--mist)" }}>{pausedWhy}</div>}
+          </>
+        )}
       </div>
 
-      <div style={{ display: "grid", gap: 12 }}>
-        {messages.map((m, i) => m.role === "user" ? (
-          <div key={i} style={{ justifySelf: "end", maxWidth: "82%", background: KID.blue, color: "#fff", borderRadius: "22px 22px 6px 22px", padding: "12px 16px", fontSize: 20, fontWeight: 600, lineHeight: 1.4 }}>{m.content}</div>
-        ) : (
-          <div key={i} style={{ display: "flex", alignItems: "flex-end", gap: 8, maxWidth: "94%" }}>
-            <span aria-hidden style={{ width: 38, height: 38, borderRadius: "50%", background: "linear-gradient(160deg, #FFE7B8, #FFC56B)", display: "grid", placeItems: "center", fontSize: 22, flexShrink: 0 }}>🦉</span>
-            <div style={{ background: "var(--ios-cell)", border: "1px solid var(--ios-separator)", borderRadius: "22px 22px 22px 6px", padding: "12px 16px", fontSize: 21, lineHeight: 1.45, minWidth: 0 }}>
+      <div style={{ display: "grid", gap: 18, minWidth: 0 }}>
+        <div className="b-lines">
+          {messages.map((m, i) => m.role === "user" ? (
+            <div key={i} className="b-line b-line--me">{m.content}</div>
+          ) : (
+            // What Buddy just said is the big thing on the page; what he said before steps back.
+            <div key={i} className={i === messages.length - 1 ? "b-line b-line--now" : "b-line"}>
               {forScreen(m.content, m.revealed !== false)}
               {i > 0 && (
-                <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                  <button type="button" className="kid-press" onClick={() => speak(forSpeech(m.content))} style={{ background: "var(--ios-fill)", border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 16, fontWeight: 800, color: "var(--ios-label)", cursor: "pointer" }}>🔊 Again</button>
-                  {HIDDEN.test(m.content) && m.revealed === false && (
-                    <button type="button" className="kid-press" onClick={() => setMessages((all) => all.map((x, k) => (k === i ? { ...x, revealed: true } : x)))} style={{ background: "var(--ios-fill)", border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 16, fontWeight: 800, color: "var(--ios-label)", cursor: "pointer" }}>👀 Show me</button>
+                <div className="b-mini">
+                  <button type="button" className="b-btn b-btn--tool kid-press" onClick={() => speak(forSpeech(m.content))}><Icon name="sound" size={22} />Again</button>
+                  {m.content.search(HIDDEN) >= 0 && m.revealed === false && (
+                    <button type="button" className="b-btn b-btn--tool kid-press" onClick={() => setMessages((all) => all.map((x, k) => (k === i ? { ...x, revealed: true } : x)))}><Icon name="eye" size={22} />Show me</button>
                   )}
                 </div>
               )}
             </div>
+          ))}
+          {busy && <div className="b-line" aria-hidden style={{ display: "flex", gap: 8, width: "fit-content" }}>{[0, 1, 2].map((d) => <i key={d} style={{ width: 12, height: 12, borderRadius: "50%", background: "#fff", animation: `b-dot 1s ease-in-out ${d * 0.18}s infinite` }} />)}</div>}
+          <div ref={endRef} />
+        </div>
+
+        {/* Before anything has been said: what Buddy can do, as pictures. After
+            that the same choices shrink to a row, so the talk has the room. */}
+        {fresh ? (
+          <div className="b-tiles b-tiles--two">
+            {activities.map((a) => <Tile key={a.label} icon={a.icon} label={a.label} tone={a.tone} onTap={() => { setMode(a.mode); speak(a.lead, 1); void send(a.prompt); }} />)}
           </div>
-        ))}
-        {busy && (
-          <div className="kid-anim" aria-hidden style={{ display: "flex", gap: 6, paddingLeft: 50 }}>
-            {[0, 1, 2].map((d) => <span key={d} style={{ width: 12, height: 12, borderRadius: "50%", background: "var(--ios-label-3)", animation: `kidBob .9s ease-in-out ${d * 0.15}s infinite` }} />)}
+        ) : (
+          <div className="b-chips">
+            {activities.map((a) => <button key={a.label} type="button" className="b-btn b-btn--tool kid-press" aria-pressed={mode === a.mode} disabled={busy} onClick={() => { setMode(a.mode); void send(a.prompt); }}><Icon name={a.icon} size={22} />{a.label}</button>)}
           </div>
         )}
-        <div ref={endRef} />
+
+        <div style={{ display: "flex", gap: 10 }}>
+          <input id="buddy-type" className="b-field" aria-label="Type to Buddy" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(input); }} placeholder={ears.supported ? "Or type here" : "Ask Buddy"} />
+          <button type="button" className="b-btn kid-press" onClick={() => send(input)} disabled={busy || !input.trim()}>Send</button>
+        </div>
+        <div style={{ display: "grid", gap: 6, justifyItems: "start", fontSize: 16, color: "var(--mist)" }}>
+          {ears.supported && (
+            <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44 }}>
+              <input type="checkbox" checked={keepTalking} onChange={(e) => { setKeepTalking(e.target.checked); if (!e.target.checked) setHandsFree(false); }} style={{ width: 22, height: 22, accentColor: "#FFD24A" }} />
+              For grown-ups: keep listening after each answer
+            </label>
+          )}
+          <span>Buddy is a {gradeLabel ?? "school"} tutor and only talks about learning.</span>
+        </div>
       </div>
-
-      {/* Before anything has been said: what Buddy can do, as pictures. After
-          that the same choices shrink to a row, so the talk has the room. */}
-      {fresh ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14, marginTop: 18 }}>
-          {activities.map((a) => <Tile key={a.label} emoji={a.emoji} label={a.label} colour={a.colour} dark={a.dark} onTap={() => { setMode(a.mode); speak(a.lead, 1); void send(a.prompt); }} />)}
-        </div>
-      ) : (
-        <div style={{ display: "flex", gap: 8, marginTop: 16, overflowX: "auto", paddingBottom: 4 }}>
-          {activities.map((a) => (
-            <button key={a.label} type="button" className="kid-press" disabled={busy} onClick={() => { setMode(a.mode); void send(a.prompt); }}
-              style={{ flexShrink: 0, background: a.colour, color: "#fff", border: mode === a.mode ? "3px solid var(--ios-label)" : "3px solid transparent", borderRadius: 999, padding: "8px 14px", fontSize: 16, fontWeight: 800, cursor: "pointer", opacity: busy ? 0.6 : 1 }}>
-              {a.emoji} {a.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {ears.supported && (
-        <div style={{ display: "grid", justifyItems: "center", gap: 10, marginTop: 22 }}>
-          <button
-            type="button"
-            className="kid-press"
-            onClick={ears.listening || handsFree ? stopTalking : startTalking}
-            disabled={busy && !handsFree}
-            aria-label={ears.listening || handsFree ? "Stop talking" : "Talk to Buddy"}
-            style={{ position: "relative", width: 112, height: 112, borderRadius: "50%", border: "none", background: micColour[0], boxShadow: `0 8px 0 ${micColour[1]}`, color: "#fff", fontSize: 48, cursor: "pointer" }}
-          >
-            {ears.listening && <span className="kid-anim" style={{ position: "absolute", inset: 0 }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "5px solid #FF4D42", animation: "kidRing 1.2s ease-out infinite" }} /></span>}
-            {ears.listening ? "⏹" : handsFree ? "⏸" : "🎤"}
-          </button>
-          <div style={{ fontSize: 18, fontWeight: 800, color: "var(--ios-label-2)", textAlign: "center" }}>
-            {ears.listening ? "Tap when you are done" : handsFree ? "Tap to stop" : "Tap to talk"}
-          </div>
-          {pausedWhy && !handsFree && <div style={{ fontSize: 17, color: "var(--ios-label-2)", textAlign: "center" }}>{pausedWhy}</div>}
-        </div>
-      )}
-
-      <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
-        <label htmlFor="buddy-type" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Type to Buddy</label>
-        <input id="buddy-type" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(input); }} placeholder={ears.supported ? "or type here…" : "Ask Buddy…"} style={{ flex: 1, minWidth: 0, padding: "14px 16px", borderRadius: 18, border: "2px solid var(--ios-separator)", fontSize: 20, background: "var(--ios-bg-elevated)", color: "var(--ios-label)" }} />
-        <button type="button" className="kid-press" onClick={() => send(input)} disabled={busy || !input.trim()} aria-label="Send" style={{ ...bigBtn(KID.blue, KID.blueDark), width: "auto", padding: "0 22px", fontSize: 22, opacity: busy || !input.trim() ? 0.5 : 1 }}>➤</button>
-      </div>
-      {ears.supported && (
-        <label style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "center", marginTop: 14, fontSize: 13, color: "var(--ios-label-3)" }}>
-          <input type="checkbox" checked={keepTalking} onChange={(e) => { setKeepTalking(e.target.checked); if (!e.target.checked) setHandsFree(false); }} />
-          For grown-ups: keep the conversation going hands-free
-        </label>
-      )}
-      <div style={{ fontSize: 13, color: "var(--ios-label-3)", textAlign: "center", marginTop: 8 }}>Buddy is a {gradeLabel ?? "school"} tutor and only talks about learning.</div>
-    </>
+    </div>
   );
 }

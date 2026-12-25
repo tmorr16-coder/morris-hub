@@ -10,6 +10,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { unlockKidScreen } from "./actions";
+import { Icon, Mascot, Night } from "../children/_components/KidUi";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
@@ -76,37 +77,31 @@ export default function KidPinPad({ first, lockedSeconds }: { first: string; loc
   });
 
   return (
-    <main style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 28, padding: "32px max(16px, env(safe-area-inset-left, 0px))", background: "var(--ios-bg)", color: "var(--ios-label)" }}>
+    <Night>
       <style>{`@keyframes kidShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-14px)}40%{transform:translateX(14px)}60%{transform:translateX(-9px)}80%{transform:translateX(9px)}}
-        .kid-key:active{transform:scale(.94)} @media (prefers-reduced-motion: reduce){.kid-shake{animation:none!important}}`}</style>
-      <div style={{ fontSize: 72, lineHeight: 1 }} aria-hidden>🦉</div>
-      <div style={{ textAlign: "center" }}>
-        <h1 style={{ fontSize: 34, fontWeight: 800, margin: 0 }}>Hi {first}!</h1>
-        <p style={{ fontSize: 22, margin: "8px 0 0", color: "var(--ios-label-2)" }}>Type your secret number</p>
+        .kid-door{display:grid;justify-items:center;align-content:center;gap:22px;min-height:calc(100dvh - 80px)} .kid-door .kid-hi{display:grid;justify-items:center;gap:14px;text-align:center}
+        .kid-keys{display:grid;grid-template-columns:repeat(3,84px);gap:14px} .kid-keys button{width:84px;height:84px;border-radius:50%;font-size:34px;display:grid;place-items:center}
+        @media (min-width:900px) and (max-height:1000px){.kid-door{grid-template-columns:1fr 1fr;gap:40px;align-items:center}.kid-door .b-owl{width:230px!important}}`}</style>
+      <div className="kid-door">
+        <div className="kid-hi">
+          <Mascot size={150} mood={shake ? "thinking" : "idle"} />
+          <h1 style={{ fontSize: 40, fontWeight: 600, lineHeight: 1.1 }}>Hi {first}!</h1>
+          <p style={{ fontSize: 22, color: "var(--mist)" }}>Type your secret number</p>
+          <div aria-label={`${digits.length} of 4 digits entered`} role="status" style={{ display: "flex", gap: 18, marginTop: 6, animation: shake ? "kidShake .45s ease" : undefined }}>
+            {[0, 1, 2, 3].map((i) => <span key={i} style={{ width: 26, height: 26, borderRadius: "50%", background: i < digits.length ? "var(--moon)" : "var(--panel-2)", transition: "background .12s" }} />)}
+          </div>
+          <p aria-live="polite" style={{ minHeight: 54, fontSize: 19, maxWidth: 360, color: resting ? "var(--peach)" : "var(--mist)" }}>
+            {message}{resting ? ` Try again in ${wait(left)}.` : ""}
+          </p>
+        </div>
+        <div className="kid-keys" style={{ opacity: resting ? 0.35 : 1 }}>
+          {KEYS.map((k, i) => k === "" ? <span key={i} /> : (
+            <button key={i} type="button" className="b-key kid-press" onClick={() => press(k)} disabled={resting || pending} aria-label={k === "\u232b" ? "Delete" : k} style={k === "\u232b" ? { background: "none", color: "var(--mist)" } : undefined}>
+              {k === "\u232b" ? <Icon name="back" size={32} /> : k}
+            </button>
+          ))}
+        </div>
       </div>
-
-      <div className={shake ? "kid-shake" : undefined} aria-label={`${digits.length} of 4 digits entered`} role="status"
-        style={{ display: "flex", gap: 20, animation: shake ? "kidShake .45s ease" : undefined }}>
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} style={{ width: 26, height: 26, borderRadius: "50%", border: "3px solid var(--ios-tint)", background: i < digits.length ? "var(--ios-tint)" : "transparent", transition: "background .12s" }} />
-        ))}
-      </div>
-
-      <p aria-live="polite" style={{ minHeight: 56, margin: 0, fontSize: 19, textAlign: "center", maxWidth: 360, color: resting ? "var(--ios-orange)" : "var(--ios-label-2)" }}>
-        {message}{resting ? ` Try again in ${wait(left)}.` : ""}
-      </p>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 88px)", gap: 18, opacity: resting ? 0.35 : 1 }}>
-        {KEYS.map((k, i) => k === "" ? <span key={i} /> : (
-          <button key={i} type="button" className="kid-key" onClick={() => press(k)} disabled={resting || pending}
-            aria-label={k === "⌫" ? "Delete" : k}
-            style={{ width: 88, height: 88, borderRadius: "50%", border: "none", fontSize: k === "⌫" ? 30 : 38, fontWeight: 700,
-              background: k === "⌫" ? "transparent" : "var(--ios-fill)", color: "var(--ios-label)", cursor: "pointer", transition: "transform .08s",
-              touchAction: "manipulation" }}>
-            {k}
-          </button>
-        ))}
-      </div>
-    </main>
+    </Night>
   );
 }

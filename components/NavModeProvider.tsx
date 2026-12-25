@@ -12,19 +12,25 @@ interface NavMode {
   setMode: (m: ViewMode) => void;
   /** Apps this person has, or null for all. Only for what to show: each app checks access itself. */
   apps: string[] | null;
+  /** Young children this person looks after, each with a link in the menu. */
+  kids: { id: string; name: string }[];
 }
 
-const NavModeContext = createContext<NavMode>({ personal: false, mode: "family", setMode: () => {}, apps: null });
+const NO_KIDS: { id: string; name: string }[] = [];
+
+const NavModeContext = createContext<NavMode>({ personal: false, mode: "family", setMode: () => {}, apps: null, kids: NO_KIDS });
 
 const STORAGE_KEY = "morris:navMode";
 
 export function NavModeProvider({
   personal,
   apps = null,
+  kids = NO_KIDS,
   children,
 }: {
   personal: boolean;
   apps?: string[] | null;
+  kids?: { id: string; name: string }[];
   children: React.ReactNode;
 }) {
   const [mode, setModeState] = useState<ViewMode>(personal ? "personal" : "family");
@@ -54,7 +60,7 @@ export function NavModeProvider({
   const effectiveMode: ViewMode = personal ? "personal" : mode;
 
   return (
-    <NavModeContext.Provider value={{ personal, mode: effectiveMode, setMode, apps }}>
+    <NavModeContext.Provider value={{ personal, mode: effectiveMode, setMode, apps, kids }}>
       {children}
     </NavModeContext.Provider>
   );

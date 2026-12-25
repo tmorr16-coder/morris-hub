@@ -10,11 +10,14 @@ export const dynamic = "force-dynamic";
 // and this makes it one, from the workspace or from an iPad home-screen
 // bookmark that skips the app entirely.
 
+import type { Viewport } from "next";
 import { redirect, notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getChildWorkspace } from "../../_lib/children";
 import KidClient from "../../_components/KidClient";
-import { availableCloudVoices } from "@/lib/buddy-voice";
+import { buddyVoices } from "@/lib/buddy-voice";
+
+export const viewport: Viewport = { themeColor: "#1B2559", viewportFit: "cover" };
 
 export default async function KidScreenPage({
   params,
@@ -44,7 +47,7 @@ export default async function KidScreenPage({
         streak={L?.streakDays ?? 0}
         path={L?.path ?? null}
         openTo={open === "buddy" ? "buddy" : "home"}
-        cloudVoices={availableCloudVoices()}
+        cloudVoices={buddyVoices()}
       />
     </div>
   );
