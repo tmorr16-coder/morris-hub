@@ -101,7 +101,7 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
   });
 
   return (
-    <div>
+    <div className={embedded ? undefined : "wide"}>
       {/* ── Header: nav + view toggle ── */}
       {!embedded && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
@@ -131,6 +131,7 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
 
       {view === "month" ? (
         <>
+          <div className="cols cols--main"><div className="col">
           {/* ── Month grid ── */}
           <div className="cal-month" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 1, background: "var(--ios-separator)", borderRadius: "var(--ios-radius-card)", overflow: "hidden" }}>
             {WEEKDAY_LABELS.map((wd) => (
@@ -184,10 +185,12 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
             })}
           </div>
 
+          </div><div className="col">
           {/* ── Selected day detail ── */}
           {selectedDate && (
             <DayDetail date={selectedDate} events={eventsByDate.get(selectedDate) ?? []} />
           )}
+          </div></div>
         </>
       ) : (
         <>

@@ -1,0 +1,99 @@
+/* Computers and phones.
+
+   Phones and tablets keep the bottom bar and one column. From 1024px wide the
+   bar becomes a menu down the side, pages with enough on them use two columns,
+   and pop-ups open in the middle of the screen. A page opts in to columns by
+   wrapping its sections in .cols > .col or .flow; on a phone those wrappers
+   have no box at all, so the order and spacing there are untouched. */
+
+[data-ui="ios"] .cols, [data-ui="ios"] .col, [data-ui="ios"] .flow, [data-ui="ios"] .day-grid { display: contents; }
+/* A list that brings its own top margin, moved inside a spaced column. */
+[data-ui="ios"] .bleed--join { margin-top: -24px; }
+.side-nav { display: none; }
+
+/* ── Tablets: the same bar, its buttons within reach of each other ───────── */
+@media (min-width: 700px) and (max-width: 1023.98px) {
+  .ios-tabbar { padding-left: calc((100% - 640px) / 2); padding-right: calc((100% - 640px) / 2); }
+}
+
+@media (min-width: 1024px) {
+  :root { --side: 232px; }
+
+  /* ── The menu ─────────────────────────────────────────────────────────── */
+  .ios-tabbar { display: none; }
+  [data-ui="ios"]:has(> .side-nav) { padding-left: var(--side); }
+  .side-nav {
+    position: fixed; inset: 0 auto 0 0; z-index: 100; width: var(--side); padding: 22px 14px 16px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 16px; background: var(--ios-bg-elevated); border-right: 1px solid var(--pf-rule);
+  }
+  .side-nav .side-brand { padding: 0 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--ios-label); }
+  .side-nav > div { display: flex; flex-direction: column; gap: 2px; }
+  .side-nav > .side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--pf-rule); }
+  .side-nav > div a { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 10px; border-radius: 10px; font-size: 16px; color: var(--ios-label); }
+  .side-nav > div a svg { width: 21px; height: 21px; flex: none; color: var(--ios-label-2); }
+  .side-nav > div a:hover { background: var(--ios-fill); }
+  .side-nav > div a[aria-current="page"] { font-weight: 600; background: color-mix(in srgb, var(--ios-tint) 14%, transparent); }
+  .side-nav > div a[aria-current="page"] svg { color: var(--ios-tint); }
+
+  /* ── The page ─────────────────────────────────────────────────────────────
+     The scrolling area is the whole width, so the wheel works wherever the
+     pointer is; the padding is what holds the content to a readable measure. */
+  [data-ui="ios"] .ios-scroll { --page: 680px; max-width: none; margin: 0; padding-top: 14px; padding-bottom: 40px; padding-left: max(44px, calc((100% - var(--page)) / 2)); padding-right: max(44px, calc((100% - var(--page)) / 2)); }
+  [data-ui="ios"] .ios-scroll:has(.cols, .flow, .wide, .hold) { --page: 1120px; }
+  [data-ui="ios"] .ios-scroll .ios-scroll { padding: 0; }
+  [data-ui="ios"] .ios-scroll:has(.cols, .flow, .wide) .page-pad { max-width: none; }
+
+  /* One narrow column that still lines up with the wide pages beside it. */
+  [data-ui="ios"] .ios-scroll .page-pad.hold { max-width: 680px; margin: 0; }
+
+  [data-ui="ios"] .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
+  [data-ui="ios"] .cols--main { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  [data-ui="ios"] .col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  /* Straight in the page, where each block already carries its own margins. */
+  [data-ui="ios"] .ios-scroll > .cols, [data-ui="ios"] .ios-scroll > * > .cols--bare { column-gap: 0; }
+  [data-ui="ios"] .ios-scroll > .cols > .col { gap: 0; }
+  /* A column with nothing in it gives its room to the other one. */
+  [data-ui="ios"] .cols:has(> .col:empty) { grid-template-columns: minmax(0, 1fr); } [data-ui="ios"] .col:empty { display: none; }
+
+  [data-ui="ios"] .col--tight { gap: 8px; } [data-ui="ios"] .cols--notes { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } [data-ui="ios"] .cols--notes textarea { min-height: 46vh; }
+  [data-ui="ios"] .day-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 28px; align-items: start; }
+
+  /* Short, separate blocks poured into two columns, top to bottom. */
+  [data-ui="ios"] .flow { display: block; columns: 2; column-gap: 32px; }
+  [data-ui="ios"] .flow > * { break-inside: avoid; margin-top: 0 !important; margin-bottom: 26px; }
+  [data-ui="ios"] .ios-scroll > .flow { column-gap: 0; padding-top: 22px; }
+  [data-ui="ios"] .bleed > .ios-group:first-child { margin-top: 0; } [data-ui="ios"] .bleed--join { margin-top: 0; }
+
+  /* ── Pieces that were sized for a thumb and a narrow screen ────────────── */
+  [data-ui="ios"] .page-tabs { grid-auto-columns: max-content; justify-content: start; gap: 28px; }
+  [data-ui="ios"] .page-tabs a, [data-ui="ios"] .page-tabs button { padding: 0 2px; }
+  [data-ui="ios"] .hero { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; padding: 24px; }
+  [data-ui="ios"] .hero > div:first-child { flex: 1 1 280px; }
+  [data-ui="ios"] .hero > .btn2, [data-ui="ios"] .hero > .two-up { flex: 0 0 auto; }
+  [data-ui="ios"] .hero > .btn2 { padding: 0 26px; } [data-ui="ios"] .hero > .two-up { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+  [data-ui="ios"] .page-pad > .btn2, [data-ui="ios"] .page-pad > form:not(.inline-form) > .btn2, [data-ui="ios"] .page-pad.wide > .stack > .btn2 { align-self: flex-start; min-width: 220px; }
+  [data-ui="ios"] .page-pad > .two-up:has(> .btn2), [data-ui="ios"] .plain-card > .two-up:has(> .btn2) { grid-template-columns: repeat(auto-fit, minmax(140px, 220px)); }
+  [data-ui="ios"] .page-pad > .plain-card:has(> .field-lg, > .two-up > .field-lg), [data-ui="ios"] .page-pad > .inline-form { max-width: 680px; }
+  [data-ui="ios"] .sticky-cta { bottom: -40px; }
+  [data-ui="ios"] .chip-scroll { flex-wrap: wrap; overflow: visible; }
+  [data-ui="ios"] .today-head .ios-large-title { font-size: 40px; }
+  [data-ui="ios"] .ios-list:has(> .story) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-ui="ios"] .story--lead { grid-column: 1 / -1; } [data-ui="ios"] .story--lead p { max-width: 75ch; }
+  [data-ui="ios"] .cal-month button { min-height: 108px !important; }
+  body[data-back="true"] .ios-title-block { padding-top: 8px; }
+  body[data-back="true"]:has(.side-nav) .global-back-btn { left: calc(var(--side) + 14px); top: 18px; }
+  [data-ui="ios"]:has(> .side-nav) .undo-bar { left: calc(var(--side) + 24px); right: 24px; bottom: 24px; max-width: 520px; }
+  body:has(.side-nav) .active-workout-bar { left: calc(50% + var(--side) / 2); bottom: 20px; }
+
+  /* ── Pop-ups open in the middle ────────────────────────────────────────── */
+  .ios-sheet { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 48px)); max-height: 84vh; border-radius: 20px; padding: 24px; animation: ios-fade 0.16s ease; }
+  .ios-grabber { display: none; }
+}
+
+/* ── A mouse tells you what can be clicked ───────────────────────────────── */
+@media (hover: hover) and (pointer: fine) {
+  a.ios-cell:hover, button.ios-cell:hover { background: var(--ios-cell-pressed); }
+  [data-ui="ios"] a.line:hover b, [data-ui="ios"] button.line:hover b, [data-ui="ios"] a.line-main:hover b, [data-ui="ios"] button.line-main:hover b, [data-ui="ios"] .story > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  [data-ui="ios"] .btn2:not(:disabled):hover, [data-ui="ios"] a.tile:hover { filter: brightness(0.95); }
+  [data-ui="ios"] .text-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+}

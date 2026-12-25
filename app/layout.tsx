@@ -17,6 +17,8 @@ import "./ios.css";
 import "./platform.css";
 // The 2027 redesign: readable type and the shared pieces of the new screens.
 import "./redesign.css";
+// Last: how all of it lays out on a computer.
+import "./desktop.css";
 
 /**
  * One user's persona, cached across requests for five minutes.
@@ -25,24 +27,25 @@ import "./redesign.css";
  * which is to say almost never — but this was read from the database on every
  * render of every route, because the root layout needs it.
  */
-const cachedPersona = unstable_cache(
-  async (userId: string): Promise<string | null> => {
+const cachedShell = unstable_cache(
+  async (userId: string): Promise<{ persona: string | null; apps: string[] | null }> => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = createServiceClient() as any;
     const { data } = await service
       .schema("hub")
       .from("preferences")
-      .select("persona")
+      .select("persona, app_access")
       .eq("user_id", userId)
       .maybeSingle();
-    return (data?.persona as string | null) ?? null;
+    return { persona: (data?.persona as string | null) ?? null, apps: Array.isArray(data?.app_access) ? data.app_access : null };
   },
-  ["layout-persona"],
+  ["layout-shell"],
   { revalidate: 300 },
 );
 
 /**
- * Whether the signed-in user is a solo (personal) user — drives "Me" vs "Family" nav.
+ * What the navigation needs: whether this is a solo user ("Me" rather than
+ * "Family"), and which apps they have, for the menu on a computer.
  *
  * Every route in the app waits on this before a single byte of HTML is sent,
  * because it is awaited in the root layout. That put it in front of even the
@@ -56,13 +59,14 @@ const cachedPersona = unstable_cache(
  * round trips at all. A logged-out visitor (the landing and sign-in pages) does
  * no work here whatsoever.
  */
-async function resolvePersonalMode(): Promise<boolean> {
+async function resolveShell(): Promise<{ personal: boolean; apps: string[] | null }> {
   try {
     const claims = await getCurrentClaims();
-    if (!claims) return false;
-    return isPersonalPersona(await cachedPersona(claims.id));
+    if (!claims) return { personal: false, apps: null };
+    const { persona, apps } = await cachedShell(claims.id);
+    return { personal: isPersonalPersona(persona), apps };
   } catch {
-    return false;
+    return { personal: false, apps: null };
   }
 }
 
@@ -137,7 +141,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [personal, claims] = await Promise.all([resolvePersonalMode(), getCurrentClaims().catch(() => null)]);
+  const [{ personal, apps }, claims] = await Promise.all([resolveShell(), getCurrentClaims().catch(() => null)]);
   const workoutUserId = claims?.id ?? (process.env.NEXT_PUBLIC_AUTH_BYPASS === "true" ? DEV_USER_ID : null);
   return (
     <html
@@ -152,7 +156,7 @@ export default async function RootLayout({
         <ThemeApplier />
         <GlobalBackButton />
         <PullToRefresh />
-        <NavModeProvider personal={personal}>
+        <NavModeProvider personal={personal} apps={apps}>
           <RateLimitErrorBoundary>{children}</RateLimitErrorBoundary>
           {workoutUserId && <ActiveWorkoutBar userId={workoutUserId} />}
         </NavModeProvider>

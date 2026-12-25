@@ -14,7 +14,7 @@ export default async function RetirementPage() {
         subtitle="Model income, expenses & lifestyle scenarios"
       />
 
-      <div style={{ padding: "0 16px" }}>
+      <div className="wide" style={{ padding: "0 16px" }}>
         <RetirementClient
           profile={plan.profile}
           accounts={plan.accounts}

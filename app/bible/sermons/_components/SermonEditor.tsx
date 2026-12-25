@@ -157,6 +157,7 @@ export default function SermonEditor({ id: firstId, initial, startEditing = fals
       <div className="ios-scroll">
         <div className="page-pad stack under-back">
           <div style={{ textAlign: "right", minHeight: 18 }}><span className="ios-footnote" style={{ color: "var(--ios-label-2)" }} aria-live="polite">{STATUS[status]}</span></div>
+<div className="cols cols--notes"><div className="col">
           <form className="inline-form" onSubmit={(e) => { e.preventDefault(); commit(); }}>
             <label className="field-lg"><span>Scriptures</span>
               <input value={adding} onChange={(e) => { setAdding(e.target.value); setAddErr(""); }} onBlur={commit} autoFocus={!passages.length} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="luke 15 11-24, rom 5 8" />
@@ -166,6 +167,7 @@ export default function SermonEditor({ id: firstId, initial, startEditing = fals
           {addErr && <p role="alert" className="err">{addErr}</p>}
           <PassageList passages={passages} onRemove={remove} />
           {undo && <div className="row-between" role="status"><span className="ios-subhead">{undo.label} removed</span><button type="button" className="text-btn" onClick={() => { change({ passages: undo.passages }); setUndo(null); }}>Undo</button></div>}
+</div><div className="col">
           {text("title", "Sermon title", "What was it called?")}
           <label className="field-lg field-lg--sm"><span>Notes</span>
             <textarea ref={notesBox} autoFocus={passages.length > 0} value={s.notes} onChange={(e) => change({ notes: e.target.value })} rows={9} className="scripture" placeholder="Start typing. References like Romans 8:28 become links." />
@@ -173,6 +175,7 @@ export default function SermonEditor({ id: firstId, initial, startEditing = fals
           {mentioned.length > 0 && <section className="stack"><h2 className="sec-title">Also in your notes</h2><div className="chip-row">{mentioned.map((p) => <Link key={passageKey(p)} className="ios-chip" href={passageHref(p)}>{passageLabel(p)}</Link>)}</div></section>}
           {text("action", "What I’ll do about it", "One thing for this week")}
           <details><summary className="text-btn text-btn--start">Speaker, church and date</summary><div className="stack" style={{ paddingTop: 12 }}>{text("speaker", "Speaker")}{text("church", "Church")}{text("preached_on", "Date", "", "date")}{text("link", "Link to the video or audio", "https://", "url")}</div></details>
+</div></div>
         </div>
       </div>
       <div className="dock-bar">

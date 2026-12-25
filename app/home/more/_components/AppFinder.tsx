@@ -21,6 +21,7 @@ export default function AppFinder({ apps }: { apps: AppEntry[] }) {
       <div className="page-pad" style={{ paddingBottom: 0 }}>
         <input className="field" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a screen" placeholder="Find a screen" autoComplete="off" />
       </div>
+      <div className="flow">
       {groups.map((g) => (
         <Group key={g} header={g}>
           {shown.filter((a) => a.group === g).map((a) => (
@@ -29,6 +30,7 @@ export default function AppFinder({ apps }: { apps: AppEntry[] }) {
           ))}
         </Group>
       ))}
+      </div>
       {!shown.length && <p className="ios-subhead" style={{ padding: "20px 16px" }}>Nothing matches “{q}”.</p>}
       <div style={{ height: 20 }} />
     </>

@@ -111,6 +111,7 @@ export default function TodayHubIOS({
         </div>
       </div>
 
+<div className="cols"><div className="col">
       <section className="stack" id="needs-attention">
         <div className="row-between"><h2 className="sec-title">Needs you</h2><span className="ios-subhead muted">{needs.length ? `${needs.length} left` : "All clear"}</span></div>
         {needs.length > 0 && (
@@ -147,6 +148,7 @@ export default function TodayHubIOS({
         )}
       </section>
 
+</div><div className="col">
       {(mode === "personal" || personal) && priorities.length > 0 && (
         <section className="stack">
           <div className="row-between"><h2 className="sec-title">To do</h2><Link className="text-btn" href="/home/tasks">All</Link></div>
@@ -192,6 +194,7 @@ export default function TodayHubIOS({
       {slot && <div className="bleed">{slot}</div>}
       {setupChecklist && <div className="bleed">{setupChecklist}</div>}
 
+</div></div>
       {sheet && (
         <ItemActionSheet
           key={sheet.actionId}

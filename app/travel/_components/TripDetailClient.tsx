@@ -117,7 +117,7 @@ export default function TripDetailClient({ trip, segments, alerts, today }: { tr
       <nav className="page-tabs" aria-label="Trip" style={{ "--section": "light-dark(#0B6E7C, #6FD0DD)" } as React.CSSProperties}>
         {TABS.map((t) => <button key={t} type="button" aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{t}</button>)}
       </nav>
-      <div className="page-pad stack stack--lg" style={{ "--section": "light-dark(#0B6E7C, #6FD0DD)" } as React.CSSProperties}>
+      <div className="page-pad wide stack stack--lg" style={{ "--section": "light-dark(#0B6E7C, #6FD0DD)" } as React.CSSProperties}>
         {err && <p className="err" role="alert">{err}</p>}
 
         {tab === "Overview" && (
@@ -162,7 +162,7 @@ export default function TripDetailClient({ trip, segments, alerts, today }: { tr
           </>
         )}
 
-        {tab === "Days" && (dates.length === 0 ? <p>Add dates to this trip first.</p> : dates.map((d, i) => (
+        {tab === "Days" && (dates.length === 0 ? <p>Add dates to this trip first.</p> : <div className="day-grid">{dates.map((d, i) => (
           <section key={d} className="stack" style={{ gap: 8 }}>
             <div className="row-between"><h2 className="sec-title">Day {i + 1}, {new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</h2>
               <button type="button" className="text-btn" aria-label={`Add to day ${i + 1}`} onClick={() => setDayForm({ id: null, d, time: "", t: "" })}>Add</button></div>
@@ -176,7 +176,7 @@ export default function TripDetailClient({ trip, segments, alerts, today }: { tr
             )}
             {dayList(d)}
           </section>
-        )))}
+        ))}</div>)}
 
         {tab === "Bookings" && (
           <>
@@ -186,6 +186,7 @@ export default function TripDetailClient({ trip, segments, alerts, today }: { tr
               <p>{plan.budget ? (spent > plan.budget ? "You’re over your budget." : `${usd(spent)} spent so far`) : "Set a budget below to see what’s left."}</p>
             </div></div>
             {gaps.length > 0 && segments.some((s) => s.kind === "hotel") && <p className="err">No room yet for {gaps.map((d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })).join(", ")}.</p>}
+<div className="cols"><div className="col">
             <section className="stack">
               <div className="row-between"><h2 className="sec-title">Bookings</h2><button type="button" className="text-btn" onClick={() => setAdding(adding ? null : "flight")}>{adding ? "Cancel" : "Add"}</button></div>
               {adding && <AddSegment key={adding} first={adding} night={gaps[0] ?? trip.depart_date} until={trip.return_date} tripId={trip.id} onDone={() => { setAdding(null); router.refresh(); }} />}
@@ -207,6 +208,7 @@ export default function TripDetailClient({ trip, segments, alerts, today }: { tr
                 </div>
               ))}
             </section>
+</div><div className="col">
             <section className="stack">
               <h2 className="sec-title">Budget</h2>
               <form className="inline-form" onSubmit={(e) => { e.preventDefault(); save({ ...plan, budget: Number(budget) > 0 ? Number(budget) : null }); }}>
@@ -222,6 +224,7 @@ export default function TripDetailClient({ trip, segments, alerts, today }: { tr
                 <button type="submit" className="btn2" disabled={!cost.t.trim() || !(Number(cost.amount) > 0)}>Add to spending</button>
               </form>
             </section>
+</div></div>
           </>
         )}
 
@@ -241,6 +244,7 @@ export default function TripDetailClient({ trip, segments, alerts, today }: { tr
               <label className="field-lg field-lg--sm">Add something<input value={packing} maxLength={80} onChange={(e) => setPacking(e.target.value)} /></label>
               <button type="submit" className="btn2" disabled={!packing.trim()}>Add</button>
             </form>
+            <div className="flow">
             {[...new Set(plan.pack.map((x) => x.w))].map((w) => (
               <section key={w} className="stack" style={{ gap: 8 }}>
                 <h2 className="sec-title">{w}</h2>
@@ -254,6 +258,7 @@ export default function TripDetailClient({ trip, segments, alerts, today }: { tr
                 </div>
               </section>
             ))}
+            </div>
           </>
         ))}
       </div>

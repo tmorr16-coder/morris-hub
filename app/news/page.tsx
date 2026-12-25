@@ -72,7 +72,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   return (
     <div className="ios-scroll" style={{ "--section": "#B4480F" } as React.CSSProperties}>
       <LargeTitle title="News" />
-      <div className="page-pad stack">
+      <div className="page-pad wide stack">
         <nav className="chip-scroll" aria-label="Sections">
           {topic && <span className="ios-chip is-selected" aria-current="page">{topic}</span>}
           {/* Your own tabs sit next to Top, where they can be seen without scrolling. */}

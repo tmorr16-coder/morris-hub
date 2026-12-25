@@ -2,13 +2,14 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BUCKETS, bucketOf, sortTasks, whenText, type TaskItem } from "@/lib/task-list";
+import { BUCKETS, bucketOf, sortTasks, whenText, type Bucket, type TaskItem } from "@/lib/task-list";
 import { addReminder, addTodo, completeCourseReminder, completeReminder, deleteReminder, deleteTodo, reopenItem, snoozeReminder, toggleTodo, updateReminder, updateTodo } from "../../actions";
 import type { Recurrence } from "@/lib/reminders";
 
 const REPEAT: [Recurrence, string][] = [["once", "Doesn’t repeat"], ["daily", "Every day"], ["weekly", "Every week"], ["biweekly", "Every 2 weeks"], ["monthly", "Every month"], ["quarterly", "Every 3 months"], ["yearly", "Every year"]];
 const localInput = (iso: string) => { const d = new Date(iso); return { date: d.toLocaleDateString("en-CA"), time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }; };
 type Result = { error?: string };
+const SOON: Bucket[] = ["Late", "Today", "Tomorrow"];
 
 export default function TasksClient({ items, done, today, tz, failed }: { items: TaskItem[]; done: TaskItem[]; today: string; tz: string; failed: boolean }) {
   const router = useRouter();
@@ -61,25 +62,8 @@ export default function TasksClient({ items, done, today, tz, failed }: { items:
   const steps = (t: TaskItem, l: string[]) => run(() => updateReminder(t.id, { next_steps: l }), () => setEdit((e) => (e ? { ...e, step: "", item: { ...t, steps: l } } : e)));
 
   const list = sortTasks(items.filter((t) => !gone.has(t.id)));
-  return (
-    <div className="page-pad stack stack--lg">
-      {failed && <p className="err" role="alert">Some of your tasks didn’t load. Pull down to try again.</p>}
-      {!adding ? <button type="button" className="btn2 btn2--primary" onClick={() => setAdding(true)}>Add a task</button> : (
-        <form className="plain-card stack" style={{ padding: 16 }} onSubmit={add}>
-          <label className="field-lg field-lg--sm">What<input autoFocus value={n.title} maxLength={200} onChange={(e) => setN({ ...n, title: e.target.value })} /></label>
-          <div className="two-up">
-            <label className="field-lg field-lg--sm">Day (optional)<input type="date" value={n.date} onChange={(e) => setN({ ...n, date: e.target.value })} /></label>
-            <label className="field-lg field-lg--sm">Time (optional)<input type="time" value={n.time} onChange={(e) => setN({ ...n, time: e.target.value })} /></label>
-          </div>
-          <label className="field-lg field-lg--sm">Repeat<select value={n.repeat} onChange={(e) => setN({ ...n, repeat: e.target.value as Recurrence })}>{REPEAT.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label className="check-row"><input type="checkbox" checked={n.family} onChange={(e) => setN({ ...n, family: e.target.checked })} />Show it to the family</label>
-          <div className="two-up"><button type="button" className="btn2" onClick={() => setAdding(false)}>Cancel</button><button type="submit" className="btn2 btn2--primary" disabled={busy || !n.title.trim()}>{busy ? "Saving…" : "Save"}</button></div>
-        </form>
-      )}
-      {err && <p className="err" role="alert">{err}</p>}
-      {!list.length && !failed && <p className="muted">Nothing to do. Enjoy it.</p>}
-
-      {BUCKETS.map((b) => {
+  const has = (b: Bucket) => list.some((t) => bucketOf(t, today) === b);
+  const bucket = (b: Bucket) => {
         const l = list.filter((t) => bucketOf(t, today) === b);
         return l.length > 0 && (
           <section key={b} className="stack" style={{ gap: 8 }}>
@@ -119,13 +103,34 @@ export default function TasksClient({ items, done, today, tz, failed }: { items:
             </div>
           </section>
         );
-      })}
+      };
 
+  return (
+    <div className="page-pad stack stack--lg">
+      {failed && <p className="err" role="alert">Some of your tasks didn’t load. Pull down to try again.</p>}
+      {!adding ? <button type="button" className="btn2 btn2--primary" onClick={() => setAdding(true)}>Add a task</button> : (
+        <form className="plain-card stack" style={{ padding: 16 }} onSubmit={add}>
+          <label className="field-lg field-lg--sm">What<input autoFocus value={n.title} maxLength={200} onChange={(e) => setN({ ...n, title: e.target.value })} /></label>
+          <div className="two-up">
+            <label className="field-lg field-lg--sm">Day (optional)<input type="date" value={n.date} onChange={(e) => setN({ ...n, date: e.target.value })} /></label>
+            <label className="field-lg field-lg--sm">Time (optional)<input type="time" value={n.time} onChange={(e) => setN({ ...n, time: e.target.value })} /></label>
+          </div>
+          <label className="field-lg field-lg--sm">Repeat<select value={n.repeat} onChange={(e) => setN({ ...n, repeat: e.target.value as Recurrence })}>{REPEAT.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="check-row"><input type="checkbox" checked={n.family} onChange={(e) => setN({ ...n, family: e.target.checked })} />Show it to the family</label>
+          <div className="two-up"><button type="button" className="btn2" onClick={() => setAdding(false)}>Cancel</button><button type="submit" className="btn2 btn2--primary" disabled={busy || !n.title.trim()}>{busy ? "Saving…" : "Save"}</button></div>
+        </form>
+      )}
+      {err && <p className="err" role="alert">{err}</p>}
+      {!list.length && !failed && <p className="muted">Nothing to do. Enjoy it.</p>}
+
+      <div className="cols"><div className="col">{SOON.some(has) ? SOON.map(bucket) : null}</div><div className="col">
+        {BUCKETS.filter((b) => !SOON.includes(b)).map(bucket)}
       {done.length > 0 && (
         <details className="coach"><summary>Finished lately</summary>
           <div className="plain-card">{done.map((t) => <div key={t.id} className="line"><span className="line-main muted">{t.title}</span><button type="button" className="text-btn" disabled={busy} onClick={() => reopen(t)}>Put back</button></div>)}</div>
         </details>
       )}
+      </div></div>
       {undo && <div className="undo-bar" role="status"><span>{undo.title} is done</span><button type="button" onClick={() => reopen(undo)}>Undo</button></div>}
     </div>
   );

@@ -180,6 +180,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
         </Group>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 20, paddingTop: 4 }}>
+<div className="cols cols--bare"><div className="col">
           <div id="trend" className="page-pad stack stack--lg" style={{ paddingBottom: 0, "--section": MONEY } as React.CSSProperties}>
             <div className="hero hero--money">
               <div>
@@ -213,6 +214,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             <InsightCards insights={report.insights} evidence={evidence} />
           </div>
 
+</div><div className="col">
           <div style={{ padding: "0 16px" }}>
             <MonthlyTrendChart data={monthlyTrend} />
           </div>
@@ -221,6 +223,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             <CategoryBreakdown rows={categoryBreakdown.slice(0, 12)} />
           </div>
 
+</div></div>
           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, padding: "0 16px" }}>
             <span className="ios-footnote muted">Show top</span>
             {[10, 20, 50, 100].map((n) => (

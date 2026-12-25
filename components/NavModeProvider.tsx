@@ -10,17 +10,21 @@ interface NavMode {
   /** Current scope. Drives the Today content and the footer's Family/Me tab. */
   mode: ViewMode;
   setMode: (m: ViewMode) => void;
+  /** Apps this person has, or null for all. Only for what to show: each app checks access itself. */
+  apps: string[] | null;
 }
 
-const NavModeContext = createContext<NavMode>({ personal: false, mode: "family", setMode: () => {} });
+const NavModeContext = createContext<NavMode>({ personal: false, mode: "family", setMode: () => {}, apps: null });
 
 const STORAGE_KEY = "morris:navMode";
 
 export function NavModeProvider({
   personal,
+  apps = null,
   children,
 }: {
   personal: boolean;
+  apps?: string[] | null;
   children: React.ReactNode;
 }) {
   const [mode, setModeState] = useState<ViewMode>(personal ? "personal" : "family");
@@ -50,7 +54,7 @@ export function NavModeProvider({
   const effectiveMode: ViewMode = personal ? "personal" : mode;
 
   return (
-    <NavModeContext.Provider value={{ personal, mode: effectiveMode, setMode }}>
+    <NavModeContext.Provider value={{ personal, mode: effectiveMode, setMode, apps }}>
       {children}
     </NavModeContext.Provider>
   );

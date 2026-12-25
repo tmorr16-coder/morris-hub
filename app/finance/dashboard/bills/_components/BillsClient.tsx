@@ -74,6 +74,7 @@ export default function BillsClient({ today, saved, due, subs, foundPayday, hasB
       )}
       {err && !open && <p className="err" role="alert">{err}</p>}
 
+<div className="cols"><div className="col">
       <section className="stack">
         <div className="row-between"><h2 className="sec-title">Next 45 days</h2>{due.length > 0 && <span className="muted">{usd(Math.round(total))}</span>}</div>
         {due.length === 0 ? <p className="muted">{hasBank ? "No bills found yet. One shows here after it has come out twice, or as soon as you add it." : "Add your bills here. If you connect a bank, the regular ones are found for you."}</p> : (
@@ -93,6 +94,7 @@ export default function BillsClient({ today, saved, due, subs, foundPayday, hasB
         {due.some((d) => d.found) && <p className="ios-footnote muted">Most of these come from your past transactions. Tap one to correct it or take it off the list.</p>}
       </section>
 
+</div><div className="col">
       {subs.length > 0 && (
         <section className="stack">
           <h2 className="sec-title">Subscriptions</h2>
@@ -129,6 +131,7 @@ export default function BillsClient({ today, saved, due, subs, foundPayday, hasB
         </details>
       )}
 
+</div></div>
       {undo && (
         <div className="undo-bar" role="status">
           <span>{undo.text}</span>

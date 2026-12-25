@@ -159,6 +159,7 @@ export default async function TrainPage() {
     <div className="ios-scroll">
       <LargeTitle title="Health" />
       <HealthTabs current="Train" />
+<div className="cols"><div className="col">
       <div className="page-pad stack" style={{ paddingBottom: 0 }}>
         <section className="hero hero--health">
           <div><strong>Build a workout</strong><p>Pick muscles, your time and your level.</p></div>
@@ -180,6 +181,7 @@ export default async function TrainPage() {
         <ScheduledWorkoutCard workouts={scheduledWorkouts} />
       </div>
 
+</div><div className="col">
       <Group header="History, last 30 days">
         <Cell href="/health/workout/log?past=1" title="Log a past workout" />
       </Group>
@@ -199,6 +201,7 @@ export default async function TrainPage() {
           />
         </details>
       </div>
+</div></div>
     </div>
   );
 }

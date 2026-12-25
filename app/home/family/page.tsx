@@ -228,6 +228,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
               )}
             </section>
             <div className="ios-list" style={{ margin: 0 }}><WeekStrip days={weekStripDays} /></div>
+            <div className="flow">
             {weekDays.map(([date, evs]) => (
               <section className="stack" key={date}>
                 <h2 className="sec-title">{weekDayLabel(date, today, userTz)}</h2>
@@ -241,11 +242,12 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
                 </div>
               </section>
             ))}
+            </div>
             {weekDays.length === 0 && <p className="ios-subhead muted">Nothing on the family calendar in the next four weeks.</p>}
           </div>
         )}
 
-        {home && <>
+        {home && <div className="flow">
         <Group header={`Members · ${familyMembers.length + 1}`} footer="Tap a member to see their schedule and tasks.">
           <Cell lead={<Avatar color={MEMBER_COLORS[0]} initial={(user.user_metadata?.full_name || user.email || "?")[0]?.toUpperCase() ?? "?"} />} title="You" href="/home/me" />
           {familyMembers.map((m, i) => (
@@ -276,7 +278,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
           <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Manage circle" href="/home/settings/family" />
         </Group>
 
-        </>}
+        </div>}
 
         <div style={{ height: 12 }} />
       </div>

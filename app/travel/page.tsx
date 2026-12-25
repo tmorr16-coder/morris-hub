@@ -50,6 +50,7 @@ export default async function TravelPage() {
         </div>
       )}
 
+<div className="cols"><div className="col">
       <div className="page-pad stack" style={{ paddingBottom: 0 }}>
         {nextTrip ? (
           <div className="hero hero--travel">
@@ -68,6 +69,7 @@ export default async function TravelPage() {
         <Link className="btn2" href="/travel/search">Search flights and hotels</Link>
       </div>
 
+</div><div className="col">
       <Group header="Your details">
         <Cell lead={<IconBadge color="#3E6E8E"><Icons.PeopleIcon /></IconBadge>} title="Travelers" subtitle="Who you book for · from your family" href="/travel/travelers" />
         <Cell lead={<IconBadge color="#8E44AD"><Icons.SparkleIcon /></IconBadge>} title="Loyalty programs" subtitle={loyaltyCount ? `${loyaltyCount} saved` : "Add airlines, hotels, cards"} href="/travel/loyalty" />
@@ -76,6 +78,7 @@ export default async function TravelPage() {
 
       <WatchList />
 
+</div></div>
       <div style={{ height: 24 }} />
     </div>
   );

@@ -61,6 +61,7 @@ export default async function SettingsHubPage() {
           <span aria-hidden className="today-avatar">{initial}</span>
           <span className="line-main"><b>{name}</b><small className="muted" style={{ overflowWrap: "anywhere" }}>{email}</small></span>
         </div>
+        <div className="flow">
         {sec("Family and home", <>
           {row("Family", "Who’s in it and what they see", "/home/settings/family")}
           {row("Google Calendar", calendars ? `${calendars} connected` : "Show your events on Today", "/home/settings/calendar", calendars > 0)}
@@ -86,6 +87,7 @@ export default async function SettingsHubPage() {
         <div className="bleed">
           <GeneralSettings initialTimezone={getUserTimezone(user.user_metadata)} initialMoveGoal={Number((user.user_metadata as { move_goal?: number })?.move_goal) || 1300} />
           <AppearanceAccount />
+        </div>
         </div>
       </div>
     </div>
