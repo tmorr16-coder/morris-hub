@@ -33,7 +33,7 @@ interface Props {
   /** "buddy" opens straight into the tutor. The link is bookmarkable, so the
       iPad can have Buddy on its home screen and never show this menu at all. */
   openTo?: "home" | "buddy";
-  /** Buddy's own voices on this deployment (Kokoro, OpenAI), best first.
+  /** Buddy's own voices on this deployment (MAI-Voice when set up), best first.
       Empty means the device voice only. */
   cloudVoices?: CloudVoice[];
   /** On the child's own iPad (/kid): no links into the grown-ups' pages,
@@ -75,7 +75,9 @@ const PRAISE = ["Yes!", "You got it!", "Super!", "Great job!", "Wow!", "Nice wor
  * sounded it. Now: the saved voice when the device has it, the best-ranked
  * voice only until the preference arrives or when it is missing.
  */
-const BUDDY_VOICE_KEY = "buddy-voice";
+// Renamed when Buddy moved to MAI-Voice, so a voice picked before then does not
+// keep an iPad on the old one. Picking again still sticks.
+const BUDDY_VOICE_KEY = "buddy-voice-mai";
 const BUDDY_RATE_KEY = "buddy-rate";
 
 /**

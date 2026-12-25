@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getPreferences } from "@/lib/prefs";
+import { menuChildren } from "@/app/children/_lib/children";
 import { isCurrentUserAdmin } from "@/lib/supabase/auth-utils";
 import { IOSScreen, LargeTitle, TabBar } from "@/components/ios";
 import AppFinder, { type AppEntry } from "./_components/AppFinder";
@@ -37,8 +38,9 @@ export default async function AppsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/");
 
-  const [prefs, isAdmin] = await Promise.all([getPreferences(user.id), isCurrentUserAdmin()]);
+  const [prefs, isAdmin, kids] = await Promise.all([getPreferences(user.id), isCurrentUserAdmin(), menuChildren(user.id, new Date()).catch(() => [])]);
   const access = prefs.app_access;
+  const kidLinks: AppEntry[] = kids.map((k) => ({ group: "Quick reference", title: k.name, sub: "This week, jobs and progress", href: `/children/${k.id}`, color: "children", icon: "Person", find: "child buddy school homework spelling" }));
   const apps = APPS
     .filter((a) => (!a.needs || !access?.length || access.includes(a.needs)) && (!a.admin || isAdmin))
     .map(({ group, title, sub, href, color, icon, find }) => ({ group, title, sub, href, color, icon, find }));
@@ -46,7 +48,7 @@ export default async function AppsPage() {
   return (
     <IOSScreen>
       <LargeTitle title="Apps" avatarInitial={(user.user_metadata?.full_name || user.email || "?")[0]?.toUpperCase()} />
-      <AppFinder apps={apps} />
+      <AppFinder apps={[...kidLinks, ...apps]} />
       <TabBar current="more" currentUserId={user.id} sourceApp="hub" />
     </IOSScreen>
   );

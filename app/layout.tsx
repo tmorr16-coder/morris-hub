@@ -10,6 +10,7 @@ import { NavModeProvider } from "@/components/NavModeProvider";
 import { createServiceClient, getCurrentClaims } from "@/lib/supabase/server";
 import { unstable_cache } from "next/cache";
 import { isPersonalPersona } from "@/lib/prefs";
+import { menuChildren } from "@/app/children/_lib/children";
 import "./globals.css";
 import "./ios.css";
 // After ios.css and globals.css on purpose: the skin overrides both by
@@ -28,24 +29,23 @@ import "./desktop.css";
  * render of every route, because the root layout needs it.
  */
 const cachedShell = unstable_cache(
-  async (userId: string): Promise<{ persona: string | null; apps: string[] | null }> => {
+  async (userId: string): Promise<{ persona: string | null; apps: string[] | null; kids: { id: string; name: string }[] }> => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = createServiceClient() as any;
-    const { data } = await service
-      .schema("hub")
-      .from("preferences")
-      .select("persona, app_access")
-      .eq("user_id", userId)
-      .maybeSingle();
-    return { persona: (data?.persona as string | null) ?? null, apps: Array.isArray(data?.app_access) ? data.app_access : null };
+    const [{ data }, kids] = await Promise.all([
+      service.schema("hub").from("preferences").select("persona, app_access").eq("user_id", userId).maybeSingle(),
+      menuChildren(userId, new Date()).catch(() => []),
+    ]);
+    return { persona: (data?.persona as string | null) ?? null, apps: Array.isArray(data?.app_access) ? data.app_access : null, kids };
   },
-  ["layout-shell"],
+  ["layout-shell-kids"],
   { revalidate: 300 },
 );
 
 /**
  * What the navigation needs: whether this is a solo user ("Me" rather than
- * "Family"), and which apps they have, for the menu on a computer.
+ * "Family"), which apps they have, and their young children, for the menu on a
+ * computer.
  *
  * Every route in the app waits on this before a single byte of HTML is sent,
  * because it is awaited in the root layout. That put it in front of even the
@@ -59,14 +59,14 @@ const cachedShell = unstable_cache(
  * round trips at all. A logged-out visitor (the landing and sign-in pages) does
  * no work here whatsoever.
  */
-async function resolveShell(): Promise<{ personal: boolean; apps: string[] | null }> {
+async function resolveShell(): Promise<{ personal: boolean; apps: string[] | null; kids: { id: string; name: string }[] }> {
   try {
     const claims = await getCurrentClaims();
-    if (!claims) return { personal: false, apps: null };
-    const { persona, apps } = await cachedShell(claims.id);
-    return { personal: isPersonalPersona(persona), apps };
+    if (!claims) return { personal: false, apps: null, kids: [] };
+    const { persona, apps, kids } = await cachedShell(claims.id);
+    return { personal: isPersonalPersona(persona), apps, kids };
   } catch {
-    return { personal: false, apps: null };
+    return { personal: false, apps: null, kids: [] };
   }
 }
 
@@ -141,7 +141,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [{ personal, apps }, claims] = await Promise.all([resolveShell(), getCurrentClaims().catch(() => null)]);
+  const [{ personal, apps, kids }, claims] = await Promise.all([resolveShell(), getCurrentClaims().catch(() => null)]);
   const workoutUserId = claims?.id ?? (process.env.NEXT_PUBLIC_AUTH_BYPASS === "true" ? DEV_USER_ID : null);
   return (
     <html
@@ -156,7 +156,7 @@ export default async function RootLayout({
         <ThemeApplier />
         <GlobalBackButton />
         <PullToRefresh />
-        <NavModeProvider personal={personal} apps={apps}>
+        <NavModeProvider personal={personal} apps={apps} kids={kids}>
           <RateLimitErrorBoundary>{children}</RateLimitErrorBoundary>
           {workoutUserId && <ActiveWorkoutBar userId={workoutUserId} />}
         </NavModeProvider>

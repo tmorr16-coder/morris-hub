@@ -18,7 +18,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { currentKidDevice, touchKidDevice } from "@/app/children/_lib/kid-device";
 import { loadLearning } from "@/app/children/_lib/learning";
 import KidClient from "@/app/children/_components/KidClient";
-import { availableCloudVoices } from "@/lib/buddy-voice";
+import { buddyVoices } from "@/lib/buddy-voice";
 import KidPair from "./KidPair";
 import KidPinPad from "./KidPinPad";
 
@@ -62,7 +62,7 @@ export default async function KidFrontDoor({ searchParams }: { searchParams: Pro
         streak={L?.streakDays ?? 0}
         path={L?.path ?? null}
         openTo={open === "buddy" ? "buddy" : "home"}
-        cloudVoices={availableCloudVoices()}
+        cloudVoices={buddyVoices()}
         kidMode
       />
     </div>

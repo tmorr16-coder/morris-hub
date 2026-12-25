@@ -91,3 +91,29 @@ test("the synthesis engine preserves scripture hyphens and line breaks while ret
   await voices.synthesise(text, "af_heart");
   assert.match(inputs[1], /B, E, A, R/);
 });
+
+test("Buddy speaks with MAI-Voice: its own endpoint, full voice name, a pace, and spelled letters", async () => {
+  const calls = [];
+  const voices = compile(voiceSource, { "@/lib/system-events": { recordFailure: async () => {}, clearFailures: async () => {} } }, {
+    process: { env: { OPENROUTER_API_KEY: "test-only" } }, AbortSignal,
+    fetch: async (url, opts) => { calls.push({ url, body: JSON.parse(opts.body) }); return new Response(new Uint8Array([1, 2]), { headers: { "content-type": "audio/mpeg" } }); },
+  });
+  assert.deepEqual([...new Set(voices.buddyVoices().map((v) => v.provider))], ["mai"]);
+  const out = await voices.synthesise("Spell it: B-E-A-R.", voices.buddyVoices()[0].id, 0.87);
+  assert.equal(out.contentType, "audio/mpeg");
+  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/audio/speech");
+  assert.equal(calls[0].body.model, "microsoft/mai-voice-2.1-flash");
+  assert.equal(calls[0].body.voice, "en-US-Harper:MAI-Voice-2.1-Flash");
+  assert.equal(calls[0].body.speed, 0.87);
+  assert.match(calls[0].body.input, /B, E, A, R/);
+  // Scripture narration keeps the voice it had.
+  assert.notEqual(voices.voiceById(voices.defaultCloudVoice()).provider, "mai");
+});
+
+test("an MAI-Voice error is an error, never played as sound", async () => {
+  const voices = compile(voiceSource, { "@/lib/system-events": { recordFailure: async () => {}, clearFailures: async () => {} } }, {
+    process: { env: { OPENROUTER_API_KEY: "test-only" } }, AbortSignal, console: { error() {}, warn() {}, log() {} },
+    fetch: async () => new Response("{\"error\":{}}", { status: 402, headers: { "content-type": "application/json" } }),
+  });
+  await assert.rejects(voices.synthesise("Hi", "mai-harper"), (e) => e.status === 402);
+});

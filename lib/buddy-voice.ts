@@ -5,7 +5,14 @@
 // Premium voices downloaded it sounds like a 2005 satnav, and a six-year-old
 // being read to notices.
 //
-// Three providers, chosen by which keys are set, in this order:
+// Buddy speaks with Microsoft's MAI-Voice, through OpenRouter's speech endpoint
+// and the same OPENROUTER_API_KEY as the rest of the platform. It is a real
+// text-to-speech model: it says the words it is given, takes a speed, and
+// answers in MP3. When it cannot be reached Buddy uses the voice below, and
+// the device voice after that. Scripture and study narration, which has its
+// own saved voice, uses the providers below.
+//
+// Three other providers, chosen by which keys are set, in this order:
 //
 //   Kokoro (hexgrad/Kokoro-82M), hosted on DeepInfra — DEEPINFRA_API_KEY.
 //   The same open model the `kokoro-tts` command-line tool runs. That tool is
@@ -30,7 +37,7 @@ import { recordFailure, clearFailures } from "@/lib/system-events";
 
 export type SpeechStyle = "buddy" | "narration";
 
-export type Provider = "kokoro" | "openrouter" | "openai";
+export type Provider = "mai" | "kokoro" | "openrouter" | "openai";
 
 export interface CloudVoice {
   id: string;
@@ -39,6 +46,20 @@ export interface CloudVoice {
   note: string;
   provider: Provider;
 }
+
+/**
+ * The American English voices in MAI-Voice, as OpenRouter lists them. Harper
+ * is first because she is the one Microsoft offers a teaching style for.
+ */
+const MAI_VOICES: CloudVoice[] = [
+  { id: "mai-harper", label: "Harper", note: "A warm, clear woman\u2019s voice. Start here.", provider: "mai" },
+  { id: "mai-olivia", label: "Olivia", note: "A lively woman\u2019s voice.", provider: "mai" },
+  { id: "mai-iris", label: "Iris", note: "An even woman\u2019s voice.", provider: "mai" },
+  { id: "mai-sage", label: "Sage", note: "A relaxed, easygoing voice.", provider: "mai" },
+  { id: "mai-ethan", label: "Ethan", note: "An expressive man\u2019s voice.", provider: "mai" },
+  { id: "mai-grant", label: "Grant", note: "A steady man\u2019s voice.", provider: "mai" },
+  { id: "mai-jasper", label: "Jasper", note: "An everyday man\u2019s voice.", provider: "mai" },
+];
 
 /**
  * Kokoro's American English voices worth offering a child, best first. The
@@ -95,8 +116,10 @@ const OPENROUTER_VOICES: CloudVoice[] = [
 ];
 
 /** Every voice any provider could speak, whether or not it is configured. */
-export const CLOUD_VOICES: CloudVoice[] = [...KOKORO_VOICES, ...OPENROUTER_VOICES, ...OPENAI_VOICES];
+export const CLOUD_VOICES: CloudVoice[] = [...MAI_VOICES, ...KOKORO_VOICES, ...OPENROUTER_VOICES, ...OPENAI_VOICES];
 
+/** The quicker of the two MAI models: a child is waiting for the answer. */
+export const MAI_MODEL = process.env.MAI_VOICE_MODEL ?? "microsoft/mai-voice-2.1-flash";
 export const KOKORO_MODEL = process.env.KOKORO_MODEL ?? "hexgrad/Kokoro-82M";
 /** OpenAI-compatible speech endpoint. Overridable for another Kokoro host. */
 export const KOKORO_API_URL = process.env.KOKORO_API_URL ?? "https://api.deepinfra.com/v1/openai/audio/speech";
@@ -126,6 +149,11 @@ export function availableCloudVoices(): CloudVoice[] {
   ];
 }
 
+/** What Buddy may speak with: MAI-Voice when it is set up, otherwise whatever is. */
+export function buddyVoices(): CloudVoice[] {
+  return openrouterConfigured() ? MAI_VOICES : availableCloudVoices();
+}
+
 export function defaultCloudVoice(): string | null {
   return availableCloudVoices()[0]?.id ?? null;
 }
@@ -139,12 +167,13 @@ export function voiceById(id: string | null | undefined): CloudVoice | null {
 export function isAvailableVoice(id: string | null | undefined): boolean {
   const v = voiceById(id);
   if (!v) return false;
-  return v.provider === "kokoro" ? kokoroConfigured() : v.provider === "openrouter" ? openrouterConfigured() : openaiConfigured();
+  return v.provider === "kokoro" ? kokoroConfigured() : v.provider === "openrouter" || v.provider === "mai" ? openrouterConfigured() : openaiConfigured();
 }
 
 /** What goes in the cache key: the thing that would change the sound. */
 export function modelFor(voice: CloudVoice): string {
-  return voice.provider === "kokoro" ? `kokoro:${KOKORO_MODEL}`
+  return voice.provider === "mai" ? `mai:${MAI_MODEL}`
+    : voice.provider === "kokoro" ? `kokoro:${KOKORO_MODEL}`
     : voice.provider === "openrouter" ? `openrouter:${OPENROUTER_AUDIO_MODEL}:v2`   // v2: sentence by sentence; older clips may be missing words
     : `openai:${OPENAI_TTS_MODEL}`;
 }
@@ -217,6 +246,38 @@ export function contentTypeFor(ext: string): SynthesisResult["contentType"] {
 
 export class VoiceError extends Error {
   constructor(message: string, public status: number, public provider: Provider) { super(message); }
+}
+
+/** Microsoft's full name for a voice: the person, then the model that speaks. */
+function maiVoiceName(id: string): string {
+  const person = id.replace(/^mai-/, "");
+  const model = (MAI_MODEL.split("/")[1] ?? "").split("-").map((w) => (w === "mai" ? "MAI" : w[0].toUpperCase() + w.slice(1))).join("-");
+  return `en-US-${person[0].toUpperCase()}${person.slice(1)}:${model}`;
+}
+
+async function synthesiseMai(text: string, id: string, speed: number, style: SpeechStyle): Promise<SynthesisResult> {
+  const key = process.env.OPENROUTER_API_KEY;
+  if (!key) throw new VoiceError("OPENROUTER_API_KEY is not set", 503, "mai");
+  const voice = maiVoiceName(id);
+  const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "HTTP-Referer": "https://morrisai.family", "X-Title": "morrisai.family" },
+    body: JSON.stringify({
+      model: MAI_MODEL, voice, response_format: "mp3",
+      input: style === "buddy" ? prepareForReading(text) : text,
+      speed: Math.max(0.7, Math.min(1.3, speed)),
+    }),
+    // Leaves time to answer with the other voice inside the route's limit.
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok || (res.headers.get("content-type") ?? "").includes("json")) {
+    const detail = await res.text().catch(() => "");
+    console.error(JSON.stringify({ tts: "mai-failed", status: res.status, model: MAI_MODEL, voice, detail: detail.slice(0, 400) }));
+    throw new VoiceError(`MAI-Voice ${res.status}: ${detail.slice(0, 300)}`, res.ok ? 502 : res.status, "mai");
+  }
+  const audio = new Uint8Array(await res.arrayBuffer());
+  if (audio.byteLength === 0) throw new VoiceError("MAI-Voice: no audio in the reply", 502, "mai");
+  return { audio, contentType: "audio/mpeg" };
 }
 
 async function kokoroOnce(text: string, voice: string, speed: number, key: string): Promise<Uint8Array> {
@@ -433,7 +494,9 @@ export async function synthesise(text: string, voiceId: string, speed = 1, style
   const voice = voiceById(voiceId);
   if (!voice) throw new VoiceError(`Unknown voice ${voiceId}`, 400, "kokoro");
   try {
-    const out = voice.provider === "kokoro"
+    const out = voice.provider === "mai"
+      ? await synthesiseMai(text, voice.id, speed, style)
+      : voice.provider === "kokoro"
       ? await synthesiseKokoro(text, voice.id, speed, style)
       : voice.provider === "openrouter"
         ? await synthesiseOpenRouter(text, voice.id.replace(/^or-/, ""), speed, style)
@@ -446,7 +509,7 @@ export async function synthesise(text: string, voiceId: string, speed = 1, style
       source: style === "buddy" ? "children" : "app",
       subject: `${style}-voice-${voice.provider}`,
       severity: "warning",
-      message: `MAI voice (${voice.provider}) failed: ${msg.slice(0, 300)}`,
+      message: `${voice.provider === "mai" ? "MAI-Voice" : `Voice (${voice.provider})`} failed: ${msg.slice(0, 300)}`,
       detail: { voice: voice.id, chars: text.length },
     }).catch(() => undefined);
     throw e;
