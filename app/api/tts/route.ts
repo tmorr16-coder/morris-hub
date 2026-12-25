@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { synthesise, defaultCloudVoice, isAvailableVoice, voiceById, modelFor, extensionFor, contentTypeFor } from "@/lib/buddy-voice";
+import { synthesiseOrStandIn, buddyVoices, voiceById, modelFor, extensionFor, contentTypeFor } from "@/lib/buddy-voice";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -15,8 +15,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.text !== "string" || !body.text.trim() || body.text.length > 600)
     return Response.json({ error: "Provide up to 600 characters." }, { status: 400 });
-  const voiceId = isAvailableVoice(body.voice) ? body.voice : defaultCloudVoice();
-  const voice = voiceById(voiceId);
+  const voices = buddyVoices();
+  const voice = voiceById((voices.find((v) => v.id === body.voice) ?? voices[0])?.id);
   if (!voice) return Response.json({ error: "The voice is not available yet." }, { status: 503 });
   const now = Date.now();
   for (const [id, times] of recent) if (times.at(-1)! < now - 600_000) recent.delete(id);
@@ -35,8 +35,8 @@ export async function POST(request: Request) {
     if (data) return new Response(await data.arrayBuffer(), { headers });
   } catch { /* speak without the cache */ }
   try {
-    const result = await synthesise(body.text, voice.id, 1, "narration");
-    try {
+    const result = await synthesiseOrStandIn(body.text, voice.id, 1, "narration");
+    if (!result.standIn) try {
       const { data: bucket } = await svc.storage.getBucket(BUCKET);
       if (!bucket) await svc.storage.createBucket(BUCKET, { public: false });
       await svc.storage.from(BUCKET).upload(

@@ -5,12 +5,11 @@
 // Premium voices downloaded it sounds like a 2005 satnav, and a six-year-old
 // being read to notices.
 //
-// Buddy speaks with Microsoft's MAI-Voice, through OpenRouter's speech endpoint
+// Buddy, scripture and study reading all speak with Microsoft's MAI-Voice, through OpenRouter's speech endpoint
 // and the same OPENROUTER_API_KEY as the rest of the platform. It is a real
 // text-to-speech model: it says the words it is given, takes a speed, and
-// answers in MP3. When it cannot be reached Buddy uses the voice below, and
-// the device voice after that. Scripture and study narration, which has its
-// own saved voice, uses the providers below.
+// answers in MP3. When it cannot be reached the voice below reads instead, and
+// the device voice after that.
 //
 // Three other providers, chosen by which keys are set, in this order:
 //
@@ -149,11 +148,12 @@ export function availableCloudVoices(): CloudVoice[] {
   ];
 }
 
-/** What Buddy may speak with: MAI-Voice when it is set up, otherwise whatever is. */
+/** What Buddy and reading aloud may speak with: MAI-Voice when it is set up, otherwise whatever is. */
 export function buddyVoices(): CloudVoice[] {
   return openrouterConfigured() ? MAI_VOICES : availableCloudVoices();
 }
 
+/** The voice that stands in when MAI-Voice is out of reach. */
 export function defaultCloudVoice(): string | null {
   return availableCloudVoices()[0]?.id ?? null;
 }
@@ -268,7 +268,8 @@ async function synthesiseMai(text: string, id: string, speed: number, style: Spe
       speed: Math.max(0.7, Math.min(1.3, speed)),
     }),
     // Leaves time to answer with the other voice inside the route's limit.
-    signal: AbortSignal.timeout(8_000),
+    // A long passage takes longer to make than one of Buddy's sentences.
+    signal: AbortSignal.timeout(style === "buddy" ? 8_000 : 14_000),
   });
   if (!res.ok || (res.headers.get("content-type") ?? "").includes("json")) {
     const detail = await res.text().catch(() => "");
@@ -513,5 +514,26 @@ export async function synthesise(text: string, voiceId: string, speed = 1, style
       detail: { voice: voice.id, chars: text.length },
     }).catch(() => undefined);
     throw e;
+  }
+}
+
+// When MAI-Voice last failed, so nobody waits for it on every sentence.
+let maiRestsUntil = 0;
+
+/**
+ * The chosen voice, or the stand-in when MAI-Voice cannot be reached. A
+ * stand-in clip is marked so it is never kept: the next request asks MAI again.
+ * Out of credits is the same account, so there is no point asking twice.
+ */
+export async function synthesiseOrStandIn(text: string, voiceId: string, speed = 1, style: SpeechStyle = "buddy"): Promise<SynthesisResult & { standIn: boolean }> {
+  const isMai = voiceById(voiceId)?.provider === "mai";
+  try {
+    if (isMai && Date.now() < maiRestsUntil) throw new VoiceError("MAI-Voice is resting after a failure", 503, "mai");
+    return { ...(await synthesise(text, voiceId, speed, style)), standIn: false };
+  } catch (e) {
+    const other = defaultCloudVoice();
+    if (!isMai || !other || (e instanceof VoiceError && e.status === 402)) throw e;
+    if (Date.now() >= maiRestsUntil) maiRestsUntil = Date.now() + 2 * 60_000;
+    return { ...(await synthesise(text, other, speed, style)), standIn: true };
   }
 }

@@ -367,7 +367,7 @@ export default function ChapterReader({
         marginBottom: 22,
       }}>
         {/* Speed */}
-        <span className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>AI narration · MAI voice</span>
+        <span className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>Read by AI, MAI voice</span>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span className="ios-footnote" style={{ color: "var(--ios-label-2)", fontWeight: 600 }}>Speed</span>
           <input

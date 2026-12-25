@@ -9,7 +9,7 @@ export function VoiceControls({ audio }: { audio: ReturnType<typeof useReadAloud
       <label className="ios-body">
         Voice
         <select value={audio.voice} onChange={(e) => { audio.stop(); audio.setVoice(e.target.value); }} className="ios-input" style={{ width: "100%", marginTop: 6 }}>
-          <option value="buddy">MAI voice · recommended</option>
+          <option value="buddy">MAI voice (recommended)</option>
           {audio.voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
         </select>
       </label>
