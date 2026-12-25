@@ -144,6 +144,7 @@ export async function POST(req: NextRequest) {
     nl?.read_aloud ? `Read-aloud book: ${nl.read_aloud}.` : "",
     nl?.memory_verse ? `Memory verse: ${nl.memory_verse}.` : "",
     nl?.recitation ? `Recitation: ${nl.recitation}.` : "",
+    L.path?.some((p) => p.current) ? `${first}'s own practice path, which may be ahead of school: ${L.path.filter((p) => p.current).map((p) => `${p.label}: ${p.current!.title}`).join("; ")}. Help with these too when asked.` : "",
     L.assessments.length ? `Recent things to work on (from graded papers): ${L.assessments.flatMap((a) => a.observations).slice(0, 6).join("; ")}.` : "",
   ].filter(Boolean).join("\n");
 

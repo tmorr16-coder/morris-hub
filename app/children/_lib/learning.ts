@@ -4,6 +4,9 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { loadPath } from "./path/data";
+import type { PathSummary } from "./path/mastery";
+
 export type DocumentKind = "newsletter" | "graded_work" | "word_list" | "other";
 export type ExerciseFrequency = "daily" | "three_a_week" | "weekly" | "once";
 export type ExerciseStatus = "suggested" | "active" | "done" | "dismissed";
@@ -213,6 +216,8 @@ export interface LearningData {
   exercises: Exercise[];
   documents: ChildDocument[];
   practiceDaysThisWeek: number;
+  /** His own path in math and reading, apart from the school's week. Null when it cannot be read. */
+  path: PathSummary[] | null;
 }
 
 /** US grade from age at the start of the school year; null when unknown. */
@@ -250,7 +255,7 @@ function streakFrom(doneDates: string[], today: string): number {
 
 export async function loadLearning(db: any, childId: string, birthYear: number | null, now: Date): Promise<LearningData> {
   const today = isoDay(now);
-  const [{ data: docRows }, { data: weekRows }, { data: assessRows }, { data: exRows }, { data: logRows }, { data: taskRows }, { data: starRows }, { data: tutorRows }] = await Promise.all([
+  const [{ data: docRows }, { data: weekRows }, { data: assessRows }, { data: exRows }, { data: logRows }, { data: taskRows }, { data: starRows }, { data: tutorRows }, path] = await Promise.all([
     db.schema("hub").from("child_documents")
       .select("id, kind, title, doc_date, week_start, week_end, summary, extracted, file_paths, created_at")
       .eq("child_id", childId)
@@ -291,6 +296,7 @@ export async function loadLearning(db: any, childId: string, birthYear: number |
       .eq("child_id", childId)
       .order("created_at", { ascending: false })
       .limit(12),
+    loadPath(db, childId, now),
   ]);
   const tutorRecent: TutorMessage[] = ((tutorRows ?? []) as any[]).map((m) => ({ id: m.id, sessionId: m.session_id, role: m.role, content: m.content, createdAt: m.created_at }));
 
@@ -415,5 +421,6 @@ export async function loadLearning(db: any, childId: string, birthYear: number |
     exercises,
     documents,
     practiceDaysThisWeek: practiceDays.size,
+    path,
   };
 }

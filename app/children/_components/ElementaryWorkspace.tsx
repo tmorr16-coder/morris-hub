@@ -34,6 +34,7 @@ import { LargeTitle, Group, Cell, IconBadge, Icons, Chip, Sparkline, Segmented }
 import type { ChildWorkspaceData, ChildActivity, ChildHealthNote } from "../_lib/children";
 import type { Exercise, SchoolDate, ChildTask } from "../_lib/learning";
 import { resourcesFor, STAPLES, KIND_LABEL } from "../_lib/resources";
+import PathPanel from "./PathPanel";
 import { Fold } from "./Fold";
 import { TopicGroup } from "./TopicGroup";
 import { WeekProgress, WeekRows, type WeekItem } from "./WeekBoard";
@@ -980,6 +981,20 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
           ))}
         </div>
       ),
+    });
+  }
+
+  if (L?.path) {
+    const on = L.path.filter((p) => p.started);
+    sections.push({
+      id: "path",
+      tab: "progress",
+      title: `${kid}'s own path`,
+      count: on.length ? `${on.reduce((n, p) => n + p.solid, 0)} solid` : undefined,
+      summary: on.length ? on.map((p) => `${p.label}: ${p.current?.title ?? "finished"}`).join(". ") + "." : "Daily practice at their own pace, apart from school work. Not started yet.",
+      defaultOpen: true,
+      search: L.path.flatMap((p) => p.skills.map((k) => hit(`pt-${k.id}`, k.title, `${p.label}, ${k.state === "solid" ? "solid" : k.state === "current" ? "working on it" : "still ahead"}`, `path skill grade ${k.grade}`))),
+      body: <PathPanel childId={data.childId} first={kid} gradeLabel={L.gradeLabel} path={L.path} kidHref={kidHref} canEdit={isGuardian} />,
     });
   }
 
