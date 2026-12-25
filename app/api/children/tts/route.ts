@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { childScreenAccess } from "@/app/children/_lib/kid-device";
-import { synthesise, ttsConfigured, defaultCloudVoice, buddyVoices, voiceById, modelFor, extensionFor, contentTypeFor, VoiceError, type SynthesisResult } from "@/lib/buddy-voice";
+import { synthesiseOrStandIn, ttsConfigured, buddyVoices, voiceById, modelFor, extensionFor, contentTypeFor, VoiceError, type SynthesisResult } from "@/lib/buddy-voice";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -36,9 +36,6 @@ function allow(userId: string, limit = 120, windowMs = 10 * 60 * 1000): boolean 
   rateBuckets.set(userId, arr);
   return true;
 }
-
-// When MAI-Voice last failed, so a child does not wait for it on every sentence.
-let maiRestsUntil = 0;
 
 // Created once per process, not per request.
 let bucketReady = false;
@@ -101,23 +98,10 @@ export async function POST(req: NextRequest) {
 
   let audio: Uint8Array;
   let contentType: SynthesisResult["contentType"];
-  const isMai = voiceById(voice)?.provider === "mai";
+  let standIn: boolean;
   try {
-    if (isMai && Date.now() < maiRestsUntil) throw new VoiceError("MAI-Voice is resting after a failure", 503, "mai");
-    ({ audio, contentType } = await synthesise(text, voice, speed));
-  } catch (first) {
-    let e: unknown = first;
-    // MAI-Voice out of reach: say it with the other cloud voice rather than the
-    // device's. Never kept, so the next time asks MAI again. Out of credits is
-    // the same account, so there is no point asking twice.
-    const backup = defaultCloudVoice();
-    if (isMai && Date.now() >= maiRestsUntil) maiRestsUntil = Date.now() + 2 * 60_000;
-    if (isMai && backup && !(first instanceof VoiceError && first.status === 402)) {
-      try {
-        const spare = await synthesise(text, backup, speed);
-        return new NextResponse(spare.audio as unknown as BodyInit, { headers: { "Content-Type": spare.contentType, "X-Cache": "none", "X-Voice": "backup" } });
-      } catch (second) { e = second; }
-    }
+    ({ audio, contentType, standIn } = await synthesiseOrStandIn(text, voice, speed));
+  } catch (e) {
     // The client falls back to the device voice on any non-200, so a provider
     // outage costs quality rather than silence. The code says which kind of
     // outage, because "out of credits" is a message for a grown-up and a
@@ -130,7 +114,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: msg, code }, { status: 502 });
   }
 
-  console.log(JSON.stringify({ tts: "miss", voice, chars: text.length, bytes: audio.byteLength }));
+  console.log(JSON.stringify({ tts: standIn ? "stand-in" : "miss", voice, chars: text.length, bytes: audio.byteLength }));
+  if (standIn) return new NextResponse(audio as unknown as BodyInit, { headers: { "Content-Type": contentType, "X-Cache": "none", "X-Voice": "stand-in" } });
   // Store, but never at the cost of answering: a failed upload just means the
   // next identical request pays again.
   const storedPath = `${digest.slice(0, 2)}/${digest}.${extensionFor(contentType)}`;

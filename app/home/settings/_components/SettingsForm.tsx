@@ -885,7 +885,7 @@ function TtsVoicePicker({ value, onChange }: { value: string; onChange: (v: stri
     return () => { active = false; };
   }, []);
   return <select aria-label="Read-aloud voice" value={voices.some((v) => v.id === value) ? value : "buddy"} onChange={(e) => onChange(e.target.value)} style={inputBase}>
-    <option value="buddy">MAI voice · recommended</option>
+    <option value="buddy">MAI voice (recommended)</option>
     {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
   </select>;
 }

@@ -15,7 +15,7 @@ function compile(source, dependencies, extra = {}) {
   }, exports, ...Object.values(extra));
   return exports;
 }
-function route({ signedIn = true, cache = null, unavailable = false, providerFails = false, cacheFails = false } = {}) {
+function route({ signedIn = true, cache = null, unavailable = false, providerFails = false, cacheFails = false, standIn = false } = {}) {
   const spoken = [];
   let uploads = 0;
   const storage = {
@@ -32,11 +32,10 @@ function route({ signedIn = true, cache = null, unavailable = false, providerFai
       createServiceClient: () => ({ storage }),
     },
     "@/lib/buddy-voice": {
-      defaultCloudVoice: () => unavailable ? null : "af_heart",
-      isAvailableVoice: (id) => id === "af_heart",
+      buddyVoices: () => unavailable ? [] : [{ id: "af_heart", provider: "kokoro" }],
       voiceById: (id) => id ? { id, provider: "kokoro" } : null,
       modelFor: () => "kokoro:model", extensionFor: () => "mp3", contentTypeFor: () => "audio/mpeg",
-      synthesise: async (...args) => { spoken.push(args); if (providerFails) throw new Error("private provider details"); return { audio: new Uint8Array([1, 2, 3]), contentType: "audio/mpeg" }; },
+      synthesiseOrStandIn: async (...args) => { spoken.push(args); if (providerFails) throw new Error("private provider details"); return { audio: new Uint8Array([1, 2, 3]), contentType: "audio/mpeg", standIn }; },
     },
   });
   return { post: exports.POST, spoken, uploads: () => uploads };
@@ -106,7 +105,7 @@ test("Buddy speaks with MAI-Voice: its own endpoint, full voice name, a pace, an
   assert.equal(calls[0].body.voice, "en-US-Harper:MAI-Voice-2.1-Flash");
   assert.equal(calls[0].body.speed, 0.87);
   assert.match(calls[0].body.input, /B, E, A, R/);
-  // Scripture narration keeps the voice it had.
+  // The stand-in is a different service.
   assert.notEqual(voices.voiceById(voices.defaultCloudVoice()).provider, "mai");
 });
 
@@ -116,4 +115,22 @@ test("an MAI-Voice error is an error, never played as sound", async () => {
     fetch: async () => new Response("{\"error\":{}}", { status: 402, headers: { "content-type": "application/json" } }),
   });
   await assert.rejects(voices.synthesise("Hi", "mai-harper"), (e) => e.status === 402);
+});
+
+test("when MAI-Voice is down the stand-in reads the same words, and is not asked for again at once", async () => {
+  const urls = [];
+  const audio = btoa(String.fromCharCode(1, 0));
+  const voices = compile(voiceSource, { "@/lib/system-events": { recordFailure: async () => {}, clearFailures: async () => {} } }, {
+    process: { env: { OPENROUTER_API_KEY: "test-only" } }, AbortSignal, console: { error() {}, warn() {}, log() {} },
+    fetch: async (url) => { urls.push(url); return url.endsWith("/audio/speech") ? new Response("down", { status: 500 }) : new Response(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: audio } } }] })}\n\n`); },
+  });
+  const first = await voices.synthesiseOrStandIn("In the beginning.", "mai-harper", 1, "narration");
+  assert.equal(first.standIn, true); assert.equal(first.contentType, "audio/wav");
+  await voices.synthesiseOrStandIn("God created.", "mai-harper", 1, "narration");
+  assert.equal(urls.filter((u) => u.endsWith("/audio/speech")).length, 1);
+});
+
+test("a stand-in clip is played but never kept as the chosen voice", async () => {
+  const api = route({ standIn: true });
+  assert.equal((await api.post(request({ text: "Read me" }))).status, 200); assert.equal(api.uploads(), 0);
 });

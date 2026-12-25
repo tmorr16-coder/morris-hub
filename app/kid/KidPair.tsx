@@ -3,7 +3,7 @@
 // Setting up the child's iPad. This screen is for the grown-up, once.
 //
 // The code comes from the child's page on a parent's phone (Children → the
-// child → iPad → "Set up an iPad"). Entering it here gives this iPad its own
+// child → Setup → "Set up an iPad"). Entering it here gives this iPad its own
 // key; the child's PIN does the rest from then on.
 
 import { useState, useTransition } from "react";
@@ -23,7 +23,7 @@ export default function KidPair({ initialCode }: { initialCode: string }) {
     // The button is never greyed out: a disabled button with no reason read
     // as broken. Tapping it without a code says where the code comes from.
     if (code.replace(/[^A-Za-z0-9]/g, "").length < 8) {
-      setError("First make a code on your phone: open your child's page, tap their iPad section, then “Set up an iPad”. Type the 8-character code here.");
+      setError("First make a code on your phone: open your child's page, tap Setup, then “Set up an iPad”. Type the 8-character code here.");
       return;
     }
     start(async () => {
@@ -39,7 +39,7 @@ export default function KidPair({ initialCode }: { initialCode: string }) {
         <Mascot size={110} />
         <h1 style={{ fontSize: 34, fontWeight: 600, lineHeight: 1.1 }}>Set up this iPad</h1>
         <p style={{ fontSize: 18, color: "var(--mist)" }}>
-          For a grown-up. On your phone, open your child&rsquo;s page in Morris, tap <strong>iPad</strong>, then <strong>Set up an iPad</strong>. Type the code it shows here.
+          For a grown-up. On your phone, open your child&rsquo;s page in Morris, tap <strong>Setup</strong>, then <strong>Set up an iPad</strong>. Type the code it shows here.
         </p>
         <label htmlFor="pair-code" style={{ fontSize: 17, fontWeight: 500 }}>Setup code</label>
         <input
