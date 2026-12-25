@@ -24,7 +24,7 @@ export interface WorkResult {
 }
 
 /** Small seeded generator, so one day's set is the same if reopened. */
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -33,7 +33,7 @@ function rng(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const int = (r: () => number, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+export const int = (r: () => number, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
 
 type Fact = Omit<Extract<WorkItem, { type: "math" }>, "id" | "type" | "skill">;
 const BOX = "\u25A1";   // □ — the number to find

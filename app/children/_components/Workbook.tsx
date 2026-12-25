@@ -30,7 +30,7 @@ const SHOW_MISS_MS = 1100;
 const INK = "#1c3d8f";
 
 /** A short two-note chime: instant, where a spoken "Yes!" would talk over the next question. */
-function chime(good: boolean) {
+export function chime(good: boolean) {
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new AC();
@@ -52,7 +52,7 @@ function chime(good: boolean) {
  * The writing box. Pointer events, so the Apple Pencil's pressure thickens the
  * line; once a pencil has been seen, fingers and the resting palm are ignored.
  */
-function usePad(onInk: () => void) {
+export function usePad(onInk: () => void) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -501,7 +501,7 @@ function Dots({ n, colour, crossed = 0 }: { n: number; colour: string; crossed?:
 }
 
 /** Two groups to count for adding; one group with some struck out for taking away. */
-function Counters({ a, b, op }: { a: number; b: number; op: "+" | "-" }) {
+export function Counters({ a, b, op }: { a: number; b: number; op: "+" | "-" }) {
   return (
     <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 18, marginBottom: 12, flexWrap: "wrap" }}>
       {op === "+" ? (

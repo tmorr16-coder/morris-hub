@@ -14,6 +14,9 @@ import Link from "next/link";
 import { pickBestVoice } from "@/lib/tts-voices";
 import type { CloudVoice } from "@/lib/buddy-voice";
 import Workbook from "./Workbook";
+import MyPath from "./MyPath";
+import type { PathSummary } from "../_lib/path/mastery";
+import type { PathSubject } from "../_lib/path/types";
 import { heardAsNumbers } from "../_lib/workbook";
 import type { ChildTask } from "../_lib/learning";
 import { completeTask, markWordPracticed } from "../_lib/learning-actions";
@@ -38,9 +41,11 @@ interface Props {
   kidMode?: boolean;
   /** Days in a row with a finished job, counting today or yesterday as the latest. */
   streak?: number;
+  /** His own path in math and reading. Null leaves it off the screen. */
+  path?: PathSummary[] | null;
 }
 
-type View = { kind: "home" } | { kind: "task"; task: ChildTask } | { kind: "practice" } | { kind: "workbook"; mode?: "mixed" | "math"; taskId?: string } | { kind: "tutor"; starter?: string; mode?: BuddyMode };
+type View = { kind: "home" } | { kind: "task"; task: ChildTask } | { kind: "practice" } | { kind: "path"; subject: PathSubject } | { kind: "workbook"; mode?: "mixed" | "math"; taskId?: string } | { kind: "tutor"; starter?: string; mode?: BuddyMode };
 
 /** Things to do with Buddy. One tap starts each; nothing to type or read first. */
 /** What Buddy and the child are doing right now. Sent with every message so the right rules apply. */
@@ -470,7 +475,7 @@ const big: React.CSSProperties = { fontSize: 28, fontWeight: 800, lineHeight: 1.
 const cardStyle: React.CSSProperties = { background: "var(--ios-cell)", borderRadius: 22, padding: "18px 20px", boxShadow: "0 8px 24px -16px rgba(0,0,0,0.4)", border: "1px solid var(--ios-separator)" };
 const bigBtn = (bg: string, ledge = "rgba(0,0,0,0.18)"): React.CSSProperties => ({ width: "100%", padding: "18px 20px", borderRadius: 20, border: "none", background: bg, color: "#fff", fontSize: 22, fontWeight: 800, cursor: "pointer", boxShadow: `0 6px 0 ${ledge}` });
 
-export default function KidClient({ childId, name, gradeLabel, tasks: initialTasks, exercises, spelling, stars: initialStars, openTo = "home", cloudVoices = [], kidMode = false, streak: initialStreak = 0 }: Props) {
+export default function KidClient({ childId, name, gradeLabel, tasks: initialTasks, exercises, spelling, stars: initialStars, openTo = "home", cloudVoices = [], kidMode = false, streak: initialStreak = 0, path = null }: Props) {
   const { speak, stop, speaking, loading, voiceLabel, cloudVoice, cloudTrouble, choices, choose } = useSpeech(childId, cloudVoices);
   const hasCloud = cloudVoices.length > 0;
   const [pickingVoice, setPickingVoice] = useState(false);
@@ -480,6 +485,7 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
   const [streak, setStreak] = useState(initialStreak);
   const [view, setView] = useState<View>(openTo === "buddy" ? { kind: "tutor" } : { kind: "home" });
   const [burst, setBurst] = useState<string | null>(null);
+  const [pathDone, setPathDone] = useState<PathSubject[]>(() => (path ?? []).filter((p) => p.doneToday).map((p) => p.subject));
   const open = tasks.filter((t) => !t.completedAt);
   const doneToday = tasks.filter((t) => t.completedAt);
 
@@ -605,10 +611,30 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
         <button type="button" className="kid-press" onClick={() => setView({ kind: "workbook" })} style={{ ...bigBtn("#2ACF5F"), marginTop: 18, fontSize: 26, padding: "22px 20px" }}>
           ✏️ {doneToday.some((t) => t.title === "Buddy workbook") ? "Do more pages" : "Start today’s pages"}
         </button>
-        {/* A whole sitting of math: Buddy teaches the skill, then ten to try. */}
-        <button type="button" className="kid-press" onClick={() => setView({ kind: "workbook", mode: "math" })} style={{ ...bigBtn(KID.teal, KID.tealDark), marginTop: 14, fontSize: 21 }}>
-          ➕ Math pages
-        </button>
+        {path ? (
+          // His own path, apart from what school sent home. It takes the place of
+          // the extra math pages, which climb the same first steps.
+          <section aria-label="Level up" style={{ marginTop: 20 }}>
+            <SectionTitle>Level up</SectionTitle>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              {path.map((p) => {
+                const done = pathDone.includes(p.subject), math = p.subject === "math";
+                return (
+                  <button key={p.subject} type="button" className="kid-press" onClick={() => setView({ kind: "path", subject: p.subject })}
+                    style={{ display: "grid", justifyItems: "start", gap: 4, minHeight: 128, padding: "16px 16px", borderRadius: 22, border: "none", background: math ? KID.tealDark : KID.purple, boxShadow: `0 6px 0 ${math ? "#08656D" : KID.purpleDark}`, color: "#fff", cursor: "pointer", textAlign: "left" }}>
+                    <span aria-hidden style={{ fontSize: 34, lineHeight: 1 }}>{math ? "🚀" : "📚"}</span>
+                    <span style={{ fontSize: 22, fontWeight: 800 }}>{p.label}</span>
+                    <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{!p.started ? "Find my starting place" : done ? "✅ Done today" : p.solid > 0 ? `${p.solid} solid` : "Today's practice"}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : (
+          <button type="button" className="kid-press" onClick={() => setView({ kind: "workbook", mode: "math" })} style={{ ...bigBtn(KID.teal, KID.tealDark), marginTop: 14, fontSize: 21 }}>
+            ➕ Math pages
+          </button>
+        )}
 
         {stones.length > 0 && (
           <>
@@ -677,6 +703,24 @@ export default function KidClient({ childId, name, gradeLabel, tasks: initialTas
               ? ts.map((t) => (t.id === assigned ? { ...t, completedAt: new Date().toISOString(), stars: earned } : t))
               : [...ts, { id: `wb-${Date.now()}`, kind: "custom", exerciseId: null, title: "Buddy workbook", instructions: null, payload: {}, assignedOn: new Date().toISOString().slice(0, 10), dueOn: null, completedAt: new Date().toISOString(), stars: earned, childNote: null }]);
             celebrate(`${right} of ${total} right the first time! ${earned} star${earned === 1 ? "" : "s"}!`);
+            setView({ kind: "home" });
+          }} />
+      </Shell>
+    );
+  }
+
+  // ── His own path: one short set, then back home ─────────────────────────
+  if (view.kind === "path") {
+    return (
+      <Shell burst={burst} speaking={speaking} loading={loading} onStop={stop}>
+        <MyPath childId={childId} first={first} subject={view.subject} speak={speak} onBack={() => { stop(); setView({ kind: "home" }); }}
+          onFinish={(earned, words) => {
+            setStars((st) => ({ total: st.total + earned, week: st.week + earned }));
+            if (doneToday.length === 0) setStreak((n) => n + 1);
+            const title = `Daily practice: ${view.subject === "math" ? "Math" : "Reading"}`;
+            setTasks((ts) => [...ts, { id: `path-${ts.length}-${view.subject}`, kind: "custom", exerciseId: null, title, instructions: null, payload: {}, assignedOn: "", dueOn: null, completedAt: new Date().toISOString(), stars: earned, childNote: null }]);
+            setPathDone((d) => (d.includes(view.subject) ? d : [...d, view.subject]));
+            celebrate(`${words} ${earned} star${earned === 1 ? "" : "s"}!`);
             setView({ kind: "home" });
           }} />
       </Shell>

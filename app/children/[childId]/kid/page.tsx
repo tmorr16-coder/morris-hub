@@ -42,6 +42,7 @@ export default async function KidScreenPage({
         spelling={L?.spellingWeek ? { weekId: L.spellingWeek.id, words: L.spellingWeek.words, sightWords: L.spellingWeek.sightWords, pattern: L.spellingWeek.pattern } : null}
         stars={L?.stars ?? { total: 0, week: 0 }}
         streak={L?.streakDays ?? 0}
+        path={L?.path ?? null}
         openTo={open === "buddy" ? "buddy" : "home"}
         cloudVoices={availableCloudVoices()}
       />
