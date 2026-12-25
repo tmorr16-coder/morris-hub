@@ -500,6 +500,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Link className="btn2" href={planned?.plan_encoded ? `/health/workout?plan=${encodeURIComponent(planned.plan_encoded)}` : planned ? "/health/train" : "/health/workout/builder"}>{planned?.plan_encoded ? "Start" : planned ? "Open" : "Choose body parts"}</Link>
         </section>
 
+<div className="cols"><div className="col">
         <section className="stack">
           <h2 className="sec-title">Log something</h2>
           <div className="two-up">
@@ -510,6 +511,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </div>
         </section>
 
+</div><div className="col">
         <section className="stack">
           <h2 className="sec-title">Right now</h2>
           {hasDeviceData || trendsWithData.length > 0 ? (
@@ -528,6 +530,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Link className="line" href="/health/advisor"><span className="line-main"><b>Advisor</b><small>Your last 30 days, and what to do next</small></span></Link>
           <Link className="line" href="/health/settings/integrations"><span className="line-main"><b>Devices</b><small>{syncSources.length ? syncSources.map((x) => `${x.label} ${relativeTime(x.ts)}`).join(", ") : "None connected"}</small></span></Link>
         </div>
+</div></div>
       </div>
       )}
       <div style={{ height: 12 }} />

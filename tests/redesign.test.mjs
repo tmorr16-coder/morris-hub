@@ -304,3 +304,14 @@ test("connecting a calendar keeps the address encrypted and off the page", async
   const day = `${soon.slice(0, 4)}-${soon.slice(4, 6)}-${soon.slice(6)}`;
   assert.deepEqual((await lib.feedEvents("u", day, day, "America/Indianapolis")).map((e) => [e.title, e.time, e.calendar]), [["Recital", "12:00", "Sample Family"]].map((x) => [x[0], new Date(`${day}T17:00:00Z`).toLocaleTimeString("en-GB", { timeZone: "America/Indianapolis", hour: "2-digit", minute: "2-digit" }), x[2]]));
 });
+
+test("the computer layout leaves phones alone", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../app/desktop.css", import.meta.url), "utf8");
+  const phone = css.slice(0, css.indexOf("@media"));
+  assert.match(phone, /\.cols.*\.col.*\{ display: contents; \}/); // wrappers have no box on a phone
+  assert.match(phone, /\.side-nav \{ display: none; \}/);
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  assert.ok(layout.indexOf("./desktop.css") > layout.indexOf("./redesign.css"));
+  assert.ok(!/^\s*orientation:/m.test(readFileSync(new URL("../app/manifest.ts", import.meta.url), "utf8")));
+});

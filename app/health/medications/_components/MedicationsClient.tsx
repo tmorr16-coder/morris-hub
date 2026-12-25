@@ -432,6 +432,7 @@ export default function MedicationsClient({ today, initialMeds, initialTaken, fa
   return (
     <div className="page-pad stack stack--lg" style={{ "--section": "light-dark(#14833F, #5FD08A)" } as React.CSSProperties}>
       {err && <p className="err" role="alert">{err}</p>}
+<div className="cols"><div className="col">
       {due.length > 0 && (
         <section className="stack">
           <h2 className="sec-title">{left ? `${left} dose${left === 1 ? "" : "s"} left today` : "All taken today"}</h2>
@@ -457,6 +458,7 @@ export default function MedicationsClient({ today, initialMeds, initialTaken, fa
       ) : <button type="button" className={`btn2${meds.length ? "" : " btn2--primary"}`} onClick={() => setForm({ name: "", dose: "", schedule: "Daily · AM" })}>Add a medicine</button>}
 
       {coming.length > 0 && <section className="stack"><h2 className="sec-title">Coming up</h2><div className="plain-card">{coming.map(({ m, d }) => <div key={m.id} className="line"><span className="line-main"><b>{m.name}</b><small>{m.dose}</small></span><span className="muted">{new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</span></div>)}</div></section>}
+</div><div className="col">
       {asNeeded.length > 0 && <section className="stack"><h2 className="sec-title">Only when needed</h2><div className="plain-card">{asNeeded.map((m) => { const on = taken.find((t) => t.med === m.id); return <div key={m.id} className="line"><span className="line-main"><b>{m.name}</b><small>{on ? `Last marked at ${on.at} today` : m.dose}</small></span><button type="button" className={on ? "text-btn" : "btn2 btn2--sm"} disabled={busy} aria-label={`${on ? "Undo" : "Took"} ${m.name}`} onClick={() => dose(m.id, 0, !on)}>{on ? "Undo" : "Took it"}</button></div>; })}</div></section>}
 
       {meds.length > 0 && (
@@ -469,6 +471,7 @@ export default function MedicationsClient({ today, initialMeds, initialTaken, fa
 
       {tracker ? <section className="stack"><h2 className="sec-title">Injection tracker</h2><ZepboundCard /><button type="button" className="text-btn" onClick={hideTracker}>Hide this tracker</button></section>
         : <div className="plain-card"><div className="line"><span className="line-main"><b>Track a weekly injection</b><small>Doses and which side is next, for Zepbound and others like it</small></span><button type="button" className="text-btn" onClick={startTracker}>Turn on</button></div></div>}
+</div></div>
     </div>
   );
 }

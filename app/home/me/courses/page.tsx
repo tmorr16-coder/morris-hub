@@ -89,10 +89,12 @@ export default async function CoursesPage() {
       />
 
       <div className="page-pad stack stack--lg">
+<div className="cols"><div className="col">
         <Suspense fallback={<div style={{ color: "var(--ios-label-2)" }}>Loading reminders...</div>}>
           <UpcomingRemindersSection reminders={reminders} />
         </Suspense>
 
+</div><div className="col">
         <Suspense fallback={<div style={{ color: "var(--ios-label-2)" }}>Loading courses...</div>}>
           <CoursesSection courses={courses} />
         </Suspense>
@@ -104,6 +106,7 @@ export default async function CoursesPage() {
         )}
 
         <Link className="text-btn text-btn--start" href="/home/me/courses/settings">Reminder settings</Link>
+</div></div>
       </div>
 
       <div style={{ height: 12 }} />

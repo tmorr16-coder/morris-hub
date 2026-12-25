@@ -85,6 +85,7 @@ export default async function InvestmentsPage() {
         )}
         {brokerageConnected && equity == null && <p className="err" role="alert">Your brokerage didn’t answer. Try again in a moment.</p>}
 
+<div className="cols"><div className="col">
         {hasStockPlan && (
           <section className="stack">
             <h2 className="sec-title">Company stock</h2>
@@ -114,6 +115,7 @@ export default async function InvestmentsPage() {
           </section>
         )}
 
+</div><div className="col">
         <section className="stack">
           <div className="row-between"><h2 className="sec-title">Watching</h2><Link className="text-btn" href="/investments/stocks">{watched.length ? "Edit" : "Add"}</Link></div>
           {quotes.length > 0 ? <div className="plain-card">{lines(quotes)}</div> : <p className="muted">{watched.length ? "Prices didn’t load. Try again in a moment." : "Add a stock and its price shows here."}</p>}
@@ -132,6 +134,7 @@ export default async function InvestmentsPage() {
           <h2 className="sec-title">{brokerageConnected ? "Your brokerage connection" : "Connect a brokerage"}</h2>
           <AlpacaCard configured={brokerageConnected} isPaper={alpaca.isPaper} />
         </section>
+</div></div>
       </div>
     </div>
   );

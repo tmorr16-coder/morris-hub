@@ -50,6 +50,7 @@ export default async function DashboardPage() {
       <BibleTabs current="Read" />
 
       {/* First, because a sermon starts with a passage. */}
+<div className="cols"><div className="col">
       <div className="page-pad" style={{ paddingBottom: 0 }}><ScriptureFinder /></div>
 
       {/* Quick access to reading — first thing in the module. */}
@@ -71,6 +72,7 @@ export default async function DashboardPage() {
         <HeatStrip days={heatDays} color="var(--ios-orange)" weeks={10} />
       </div>
 
+</div><div className="col">
       {userPlans.length > 0 ? (
         <Group header="Your plans">
           {userPlans.map((p) => (
@@ -109,6 +111,7 @@ export default async function DashboardPage() {
         <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Bible settings" subtitle="Translation, text size and voice" href="/bible/settings" />
       </Group>
 
+</div></div>
       <div style={{ height: 12 }} />
     </div>
   );

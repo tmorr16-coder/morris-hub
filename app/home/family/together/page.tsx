@@ -31,7 +31,7 @@ export default async function TogetherPage({ searchParams }: { searchParams: Pro
     <IOSScreen>
       <LargeTitle title="Family" />
       <FamilyTabs current="Together" />
-      <div className="page-pad stack stack--lg">
+      <div className="page-pad hold stack stack--lg">
         {planned.length > 0 && (
           <section className="stack">
             <h2 className="sec-title">Coming up</h2>

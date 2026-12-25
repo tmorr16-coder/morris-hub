@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TodayIcon, PeopleIcon, HeartIcon, GridIcon } from "./icons";
 import { CaptureSheet, type CaptureType, type FamilyMember } from "./CaptureSheet";
 import { QuickSheet } from "./QuickSheet";
+import { SideNav } from "./SideNav";
 import { useNavMode } from "@/components/NavModeProvider";
 
 type TabKey = "today" | "family" | "health" | "more";
@@ -23,7 +24,7 @@ const DEFAULT_TABS: { key: TabKey; label: string; href: string }[] = [
 ];
 
 /**
- * The bar at the bottom of every screen. The button in the middle opens Quick:
+ * The bar at the bottom of every screen, and the menu down the side on a computer. The button in the middle opens Quick:
  * one box for a verse or a question, plus the panel, the news and adding a
  * reminder, so the things reached for most are one tap from anywhere.
  */
@@ -45,6 +46,12 @@ export function TabBar({
 }) {
   const [quickOpen, setQuickOpen] = useState(false);
   const [capture, setCapture] = useState<CaptureType | null>(null);
+  // Ctrl or ⌘ and K opens Quick from anywhere, for hands already on a keyboard.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) { e.preventDefault(); setQuickOpen((o) => !o); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const { mode } = useNavMode();
   // The Family/Me slot follows the current scope: solo users (and anyone who
   // toggled "Me" on Today) get a "Me" tab → their personal dashboard.
@@ -82,6 +89,7 @@ export function TabBar({
 
   return (
     <>
+      <SideNav onQuick={() => setQuickOpen(true)} />
       <nav className="ios-tabbar" aria-label="Primary">
         {left.map(tab)}
         <button

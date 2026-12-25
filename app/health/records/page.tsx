@@ -197,6 +197,7 @@ export default async function HealthRecordsPage() {
         {!hasAnything && <p className="ios-subhead">Add a lab report, body scan or visit summary as a photo or PDF. Each value is read off it and checked against its range, so you can see which way it’s moving.</p>}
       </div>
 
+      <div className="flow">
       {/* Standing of the most recent draw, in one line of counts. */}
       {latestPanel.length > 0 && (
         <div className="ios-list" style={{ margin: "8px 16px 0", padding: "16px 18px" }}>
@@ -367,6 +368,7 @@ export default async function HealthRecordsPage() {
         </Group>
       )}
 
+      </div>
       <p className="ios-caption" style={{ color: "var(--ios-label-2)", padding: "18px 16px 0", lineHeight: 1.5 }}>
         Your records are private to your account and are never shared with family members.
         Reference ranges come from the report itself where printed. This is a record-keeping

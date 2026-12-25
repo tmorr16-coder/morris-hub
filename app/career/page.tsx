@@ -71,6 +71,7 @@ export default async function CareerPage() {
             </div>
           )}
 
+<div className="cols"><div className="col">
         {overdue.length > 0 && (
           <div className="ios-list" style={{ margin: 0 }}>
             <Cell href="/career/20" title={`Catch up with ${overdue[0].p.name}`} subtitle={`${last.has(overdue[0].p.id) ? "It’s been a while" : "No conversation logged yet"}${overdue.length > 1 ? `. ${overdue.length - 1} more waiting` : ""}`} />
@@ -105,6 +106,7 @@ export default async function CareerPage() {
           {goals.length > active.length && <Link className="text-btn text-btn--start" href="/career/goals">Finished and paused goals</Link>}
         </section>
 
+</div><div className="col">
         <section className="stack">
           <h2 className="sec-title">Your 70/20/10</h2>
           <div className="ios-list stack" style={{ margin: 0, padding: 16 }}>
@@ -117,8 +119,7 @@ export default async function CareerPage() {
             {bal.total > 0 && <p className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>From {bal.total} {bal.total === 1 ? "thing" : "things"} you logged in the last 90 days. The dark mark is the goal.</p>}
           </div>
         </section>
-      </div>
-
+<div className="bleed bleed--join">
       <Group header="More">
         {yearRes.data?.done && <Cell lead={<IconBadge color="var(--ios-career)"><Icons.ChecklistIcon /></IconBadge>} title={`Your ${year} plan`} href="/career/plan" />}
         <Cell lead={<IconBadge color="var(--ios-orange)"><Icons.BookIcon /></IconBadge>} title="Learning" subtitle="Courses and reading" href="/career/10" />
@@ -127,6 +128,9 @@ export default async function CareerPage() {
         <Cell lead={<IconBadge color="var(--ios-morris)"><Icons.PersonIcon /></IconBadge>} title="Profile and assessment" href="/career/profile" />
         <Cell lead={<IconBadge color="#8E8E93"><Icons.GearIcon /></IconBadge>} title="Career settings" href="/career/settings" />
       </Group>
+</div>
+</div></div>
+      </div>
       <div style={{ height: 24 }} />
     </div>
   );

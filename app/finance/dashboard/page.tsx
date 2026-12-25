@@ -507,6 +507,7 @@ export default async function DashboardPage() {
 
       <MoneyTabs current="Overview" />
 
+<div className="cols"><div className="col">
       {free && (
         <div className="page-pad stack" style={{ paddingBottom: 0 }}>
           <div className="hero hero--money">
@@ -734,6 +735,7 @@ export default async function DashboardPage() {
         </div>
       )}
 
+</div><div className="col">
       {/* ── Plan ────────────────────────────────────────────────────────────
           These answer "will I be all right", which is the question people open
           a money app carrying. They used to sit at the very bottom in a list
@@ -875,6 +877,7 @@ export default async function DashboardPage() {
       </Group>
 
 
+</div></div>
       <div style={{ height: 12 }} />
     </div>
   );

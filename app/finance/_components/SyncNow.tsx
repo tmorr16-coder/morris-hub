@@ -36,9 +36,10 @@ export default function SyncNow({ last, behind }: { last: string | null; behind:
       {!busy && behind.length > 0 && (
         <section className="stack" style={{ gap: 8, marginTop: 12 }}>
           <h2 className="sec-title">{behind.length === 1 ? "1 bank is behind" : `${behind.length} banks are behind`}</h2>
-          <BankLines banks={behind} />
+          <div className="cols"><div className="col"><BankLines banks={behind} /></div><div className="col col--tight">
           <a className="btn2" href="https://beta-bridge.simplefin.org/" target="_blank" rel="noreferrer">Fix it at SimpleFIN</a>
           <p className="ios-footnote muted">Sign in to the bank you already have there. Adding it a second time makes duplicate accounts here. Then come back and sync.</p>
+          </div></div>
         </section>
       )}
       {res?.ok && !busy && <p className="ios-footnote muted">SimpleFIN, the bank feed, gets new activity from most banks about once a day, so today’s purchases may not be in yet.</p>}

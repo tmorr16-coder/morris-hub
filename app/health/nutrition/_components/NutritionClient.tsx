@@ -271,6 +271,7 @@ export default function NutritionClient({ date, meals: initialMeals, favorites, 
   return (
     <div className="page-pad stack stack--lg" style={{ "--section": "light-dark(#14833F, #5FD08A)" } as React.CSSProperties}>
       {err && <p className="err" role="alert">{err}</p>}
+<div className="cols"><div className="col">
       <section className="stack" style={{ gap: 10 }}>
         <p><span className="ios-num" style={{ fontSize: 36, fontWeight: 600 }}>{cal.toLocaleString()}</span> <span className="muted">{goal ? `of ${goal.toLocaleString()} calories` : "calories today"}</span></p>
         {goal && <div className="meter"><i style={{ width: `${Math.min(100, (cal / goal) * 100)}%` }} /></div>}
@@ -287,6 +288,7 @@ export default function NutritionClient({ date, meals: initialMeals, favorites, 
         </section>
       )}
 
+</div><div className="col">
       <section className="stack">
         <h2 className="sec-title">Eaten today</h2>
         {meals.length === 0 ? <p className="muted">Nothing yet.</p> : MEAL_SECTIONS.map((s) => {
@@ -313,6 +315,7 @@ export default function NutritionClient({ date, meals: initialMeals, favorites, 
         <ChatWidget coach="nutrition" placeholder="Ask about calories or meal ideas" welcomeMessage="Ask me to estimate calories, suggest meals, or talk through your goals." addProfileContext />
       </details>
 
+</div></div>
       {adding && <AddMealSheet date={date} defaultType={adding} onClose={() => setAdding(null)} onAdded={(m) => { setMeals((l) => [...l, m]); setAdding(null); router.refresh(); }} />}
       {undo && <div className="undo-bar" role="status"><span>{undo.name} removed</span><button type="button" onClick={() => log(undo, undo.meal_type, undo.is_favorite)}>Undo</button></div>}
     </div>
