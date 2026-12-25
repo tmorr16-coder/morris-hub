@@ -186,7 +186,7 @@ test("every way into finance data asks for the PIN", async () => {
     const s = readFileSync(f, "utf8");
     assert.equal((s.match(/await lockedResponse\(/g) ?? []).length, (s.match(/export async function (GET|POST|PUT|PATCH|DELETE)/g) ?? []).length, f);
   }
-  for (const f of files("app/finance").filter((f) => f.endsWith("page.tsx") && !/no-access|finance\/page\.tsx$/.test(f))) assert.match(readFileSync(f, "utf8"), /requireFinanceAccess\(|await loadPlan\(\)/, f);
+  for (const f of files("app/finance").filter((f) => f.endsWith("page.tsx") && !/(no-access|finance\/page\.tsx)$/.test(f))) assert.match(readFileSync(f, "utf8"), /requireFinanceAccess\(|await loadPlan\(\)/, f);
   // Anything outside Money that reads finance tables has to ask too, or be on this list with a reason.
   const known = new Set(["app/home/settings/privacy/page.tsx" /* a count of shares */, "app/home/admin/status/page.tsx" /* sync health, admins only */]);
   for (const f of files("app").filter((f) => /\.tsx?$/.test(f) && !/^app\/(finance|api\/finance|api\/cron)\//.test(f))) {
