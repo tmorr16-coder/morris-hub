@@ -276,13 +276,20 @@ export function simpleFinStartDate(lastSynced: string | null, now = Date.now()):
   return Math.floor(Math.max(oldest, Math.min(usual, previous - 5 * 86_400_000)) / 1000);
 }
 
+/** Has this account been away longer than the usual window reaches, or never been seen? */
+export function cameBack(known: boolean, lastBalance: string | null, balanceDate: number | undefined): boolean {
+  if (!known) return true;
+  const before = lastBalance ? Date.parse(lastBalance) : NaN, now = (balanceDate ?? 0) * 1000;
+  return Number.isFinite(before) && now - before > 7 * 86_400_000;
+}
+
 /** Advice about the request itself. Nothing is missing, so it isn't a failure. */
 export const isAdvice = (message: string) => /date range|recommended range|in the future, this may|deprecat/i.test(message);
 
 /** A provider message, said the way a person needs to hear it. */
 export function plainSyncProblem(message: string): string {
   const m = message.match(/^Connection to (.+?) may need attention\.?\s*(.*)$/i);
-  if (m) return /upgrading/i.test(m[2]) ? `${m[1]} is being upgraded by SimpleFIN. Nothing for you to do yet.` : `${m[1]} needs you to sign in again at SimpleFIN.`;
+  if (m) return /upgrading/i.test(m[2]) ? "SimpleFIN is upgrading this connection. Nothing for you to do yet." : "It needs you to sign in again at SimpleFIN.";
   if (/status (401|403)/.test(message)) return "SimpleFIN turned this connection off. Connect it again.";
   if (/status 402/.test(message)) return "Your SimpleFIN plan needs renewing.";
   if (/status 429/.test(message)) return "SimpleFIN has had enough requests for today. Try again tomorrow.";

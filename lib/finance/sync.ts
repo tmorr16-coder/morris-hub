@@ -1,4 +1,4 @@
-import { fetchSimpleFinAccounts, mapSimpleFinAccount, mapSimpleFinTransaction, simpleFinStartDate } from '@/lib/finance/simplefin';
+import { cameBack, fetchSimpleFinAccounts, mapSimpleFinAccount, mapSimpleFinTransaction, simpleFinStartDate } from '@/lib/finance/simplefin';
 import { decrypt } from '@/lib/finance/encryption';
 import { createServiceClient } from '@/lib/supabase/server';
 import { recordFailure, clearFailures } from '@/lib/system-events';
@@ -37,7 +37,9 @@ export async function syncItem(itemId: string): Promise<SyncResult> {
   try {
     const accessUrl = decrypt(item.access_token_encrypted);
     const startDate = simpleFinStartDate(item.last_synced_at);
-    const { accounts, providerErrors } = await fetchSimpleFinAccounts(accessUrl, startDate);
+    const firstRead = await fetchSimpleFinAccounts(accessUrl, startDate);
+    const providerErrors = firstRead.providerErrors;
+    let accounts = firstRead.accounts;
 
     // SimpleFIN reports per-connection trouble in an `errors` array and simply
     // OMITS the accounts it could not reach. Both callers destructured only
@@ -62,16 +64,25 @@ export async function syncItem(itemId: string): Promise<SyncResult> {
     const { data: existing } = await supabase
       .schema('finance')
       .from('accounts')
-      .select('id, plaid_account_id, deleted_at')
+      .select('id, plaid_account_id, deleted_at, balance_as_of')
       .eq('item_id', item.id);
 
-    const existingRows = (existing ?? []) as { id: string; plaid_account_id: string; deleted_at: string | null }[];
+    const existingRows = (existing ?? []) as { id: string; plaid_account_id: string; deleted_at: string | null; balance_as_of?: string | null }[];
     const deletedExternalIds = new Set(
       existingRows.filter((a) => a.deleted_at).map((a) => a.plaid_account_id)
     );
     const accountMap = new Map<string, string>(
       existingRows.filter((a) => !a.deleted_at).map((a) => [a.plaid_account_id, a.id])
     );
+
+    // A bank that was stuck, or was linked again under new account ids, has more
+    // to catch up on than the usual window holds. Read it once more, further
+    // back, or the weeks it was down would be lost for good.
+    const asOf = new Map(existingRows.map((a) => [a.plaid_account_id, a.balance_as_of ?? null]));
+    if (item.last_synced_at && accounts.some((a) => !deletedExternalIds.has(a.id) && cameBack(asOf.has(a.id), asOf.get(a.id) ?? null, a['balance-date']))) {
+      const wide = await fetchSimpleFinAccounts(accessUrl, simpleFinStartDate(null)).catch(() => null);
+      if (wide && wide.accounts.length >= accounts.length) accounts = wide.accounts;
+    }
 
     const insertFailures: string[] = [];
     for (const a of accounts) {
@@ -278,7 +289,7 @@ export async function syncItem(itemId: string): Promise<SyncResult> {
       .update({
         last_synced_at: incomplete.length && !gotData ? item.last_synced_at : new Date().toISOString(),
         status: incomplete.length && !gotData ? 'error' : 'active',
-        last_error: incomplete.length ? incomplete.join(' · ').slice(0, 300) : null,
+        last_error: incomplete.length ? incomplete.join(' · ').slice(0, 2000) : null,
         last_error_at: incomplete.length ? new Date().toISOString() : null,
       })
       .eq('id', item.id);
@@ -293,7 +304,7 @@ export async function syncItem(itemId: string): Promise<SyncResult> {
       metadata: { added: totalAdded, modified: 0, removed: 0 },
     });
 
-    return { item_id: item.id, added: totalAdded, modified: 0, removed: 0, ...(incomplete.length ? { error: incomplete.join(" · ").slice(0, 300), partial: gotData } : {}) };
+    return { item_id: item.id, added: totalAdded, modified: 0, removed: 0, ...(incomplete.length ? { error: incomplete.join(" · ").slice(0, 2000), partial: gotData } : {}) };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'unknown';
     console.error('[sync] item %s failed: %s', logValue(itemId), logValue(msg));
