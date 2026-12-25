@@ -12,16 +12,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { openPath, savePath, stepCheck } from "../_lib/path-actions";
 import type { CheckAnswer } from "../_lib/path/mastery";
 import type { PathExample, PathItem, PathSubject } from "../_lib/path/types";
-import { KID, StepDots } from "./KidUi";
+import { Icon, Mascot, SoundButton, StepDots } from "./KidUi";
 import { chime, Counters, usePad } from "./Workbook";
 
 type Phase = "loading" | "error" | "example" | "ask" | "right" | "shown" | "saving" | "unsaved" | "placed";
 const newId = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID()
   : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b, i) => (i === 6 ? (b & 15) | 64 : i === 8 ? (b & 63) | 128 : b).toString(16).padStart(2, "0")).join("").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5"));
 
-const btn = (bg: string, ledge: string): React.CSSProperties => ({ padding: "16px 18px", borderRadius: 18, border: "none", background: bg, color: "#fff", fontSize: 22, fontWeight: 800, cursor: "pointer", boxShadow: `0 5px 0 ${ledge}` });
-const soft: React.CSSProperties = { padding: "14px 18px", borderRadius: 18, border: "none", background: "var(--ios-fill)", color: "var(--ios-label)", fontSize: 19, fontWeight: 800, cursor: "pointer" };
-const card: React.CSSProperties = { background: "var(--ios-cell)", borderRadius: 22, border: "1px solid var(--ios-separator)", padding: "16px 18px" };
 const now = () => Date.now();
 const label = (it: PathItem) => (it.written ? it.answer : it.display.replace(/\s*=\s*$/, "")).slice(0, 60);
 
@@ -132,13 +129,13 @@ export default function MyPath({ childId, first, subject, speak, onBack, onFinis
   }
 
   // ── Screens ───────────────────────────────────────────────────────────────
-  if (phase === "loading" || phase === "saving") return <Center>{phase === "saving" ? "Saving your work…" : checking ? "Next one…" : "Getting your practice…"}</Center>;
-  if (phase === "error") return <Center>The practice didn&rsquo;t open.<Row><button type="button" style={soft} onClick={onBack}>← Back</button><button type="button" style={btn(KID.green, KID.greenDark)} onClick={() => void open()}>Try again</button></Row></Center>;
-  if (phase === "unsaved") return <Center>That didn&rsquo;t save. Your answers are still here.<Row><button type="button" style={soft} onClick={onBack}>← Leave</button><button type="button" style={btn(KID.green, KID.greenDark)} onClick={() => void (checking ? askNext() : finish())}>Save again</button></Row></Center>;
+  if (phase === "loading" || phase === "saving") return <Center mood="thinking">{phase === "saving" ? "Saving your work" : checking ? "Next one" : "Getting your practice"}</Center>;
+  if (phase === "error") return <Center>The practice didn&rsquo;t open.<Row><button type="button" className="b-btn" onClick={onBack}>Back</button><button type="button" className="b-btn b-btn--go" onClick={() => void open()}>Try again</button></Row></Center>;
+  if (phase === "unsaved") return <Center>That didn&rsquo;t save. Your answers are still here.<Row><button type="button" className="b-btn" onClick={onBack}>Leave</button><button type="button" className="b-btn b-btn--go" onClick={() => void (checking ? askNext() : finish())}>Save again</button></Row></Center>;
   if (phase === "placed") return (
-    <Center>🎯 Found it, {first}!
-      <div style={{ fontSize: 20, fontWeight: 600, color: "var(--ios-label-2)", marginTop: 8 }}>You start with: {startsAt}</div>
-      <Row><button type="button" style={soft} onClick={onBack}>Later</button><button type="button" style={btn(KID.green, KID.greenDark)} onClick={() => void open()}>Start practice →</button></Row>
+    <Center mood="cheer">Found it, {first}!
+      <div style={{ fontSize: 22, fontWeight: 400, color: "var(--mist)", marginTop: 6 }}>You start with: {startsAt}</div>
+      <Row><button type="button" className="b-btn" onClick={onBack}>Later</button><button type="button" className="b-btn b-btn--go kid-press" onClick={() => void open()}>Start practice</button></Row>
     </Center>
   );
   if (phase === "example" && example) {
@@ -147,89 +144,99 @@ export default function MyPath({ childId, first, subject, speak, onBack, onFinis
     const forward = () => { if (finished) { setExample(null); toItem(item!); return; } setExample({ ex, step: step + 1 }); speak(ex.steps[step + 1], 0.92); };
     return (
       <div>
-        <TopBar onBack={onBack}><span style={{ fontSize: 17, fontWeight: 800, color: "var(--ios-label-2)" }}>Watch one</span></TopBar>
-        <h1 style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.2, margin: "16px 0 14px", textAlign: "center" }}>🎯 {goal}</h1>
-        <div style={{ ...card, textAlign: "center" }}>
-          {ex.dots && <Counters {...ex.dots} />}
-          {(ex.clock || ex.bar) && <div style={{ display: "grid", placeItems: "center", marginBottom: 12 }}>{ex.clock && <Clock {...ex.clock} />}{ex.bar && <Bar {...ex.bar} />}</div>}
-          <div style={{ whiteSpace: "pre-wrap", fontSize: ex.problem.length > 60 ? 20 : ex.problem.length > 13 ? 27 : "clamp(30px, 9vw, 42px)", fontWeight: 800, lineHeight: 1.3 }}>{!finished || ex.choices ? ex.problem : ex.problem.length > 16 ? `${ex.problem}\n${ex.result}` : ex.result}</div>
-          {/* The choices, to look at rather than tap. The answer lights up at the end. */}
-          {ex.choices && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginTop: 12 }}>{ex.choices.map((c) => <span key={c} style={{ fontSize: 20, fontWeight: 800, padding: "8px 14px", borderRadius: 12, border: `3px solid ${finished && c === ex.result ? KID.green : "var(--ios-separator)"}`, opacity: finished && c !== ex.result ? 0.55 : 1 }}>{finished && c === ex.result ? "✓ " : ""}{c}</span>)}</div>}
+        <TopBar onBack={onBack}><span style={{ color: "var(--mist)" }}>Watch one</span></TopBar>
+        <h1 style={{ fontSize: "clamp(27px, 5vw, 38px)", fontWeight: 600, lineHeight: 1.15, margin: "18px 0" }}>{goal}</h1>
+        <div className="b-split">
+          <div className="b-paper" style={{ textAlign: "center" }}>
+            {ex.dots && <Counters {...ex.dots} />}
+            {(ex.clock || ex.bar) && <div style={{ display: "grid", placeItems: "center", marginBottom: 12 }}>{ex.clock && <Clock {...ex.clock} />}{ex.bar && <Bar {...ex.bar} />}</div>}
+            <div style={{ whiteSpace: "pre-wrap", fontSize: ex.problem.length > 60 ? 22 : ex.problem.length > 13 ? 28 : "clamp(34px, 9vw, 52px)", fontWeight: ex.problem.length > 60 ? 500 : 600, lineHeight: 1.3 }}>{!finished || ex.choices ? ex.problem : ex.problem.length > 16 ? `${ex.problem}\n${ex.result}` : ex.result}</div>
+            {/* The choices, to look at rather than tap. The answer lights up at the end. */}
+            {ex.choices && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginTop: 14 }}>{ex.choices.map((c) => { const on = finished && c === ex.result; return <span key={c} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 21, fontWeight: 500, padding: "8px 16px", borderRadius: 16, background: on ? "var(--ink)" : "#EFE3CB", color: on ? "#fff" : "var(--ink)", opacity: finished && !on ? 0.6 : 1 }}>{on && <Icon name="check" size={20} />}{c}</span>; })}</div>}
+          </div>
+          <div>
+            <Steps list={ex.steps.slice(0, step + 1)} at={step} />
+            <Row>
+              <button type="button" className="b-btn kid-press" onClick={() => speak(ex.steps[step], 0.92)}><Icon name="sound" />Again</button>
+              <button type="button" className="b-btn b-btn--go b-grow kid-press" onClick={forward}>{finished ? "My turn" : "Next step"}</button>
+            </Row>
+          </div>
         </div>
-        <ol aria-live="polite" style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "grid", gap: 8 }}>
-          {ex.steps.slice(0, step + 1).map((s, i) => <li key={i} style={{ fontSize: 20, lineHeight: 1.35, fontWeight: i === step ? 800 : 600, color: i === step ? "var(--ios-label)" : "var(--ios-label-2)" }}>{i + 1}. {s}</li>)}
-        </ol>
-        <Row>
-          <button type="button" style={soft} onClick={() => speak(ex.steps[step], 0.92)}>🔊 Again</button>
-          <button type="button" className="kid-press" style={{ ...btn(KID.green, KID.greenDark), flex: 1 }} onClick={forward}>{finished ? "My turn →" : "Next step →"}</button>
-        </Row>
       </div>
     );
   }
   if (!item) return null;
 
   const hint = !checking && phase === "ask" && tries >= (item.kind === "choice" ? 1 : 2);
-  const edge = phase === "right" ? KID.green : tries > 0 ? KID.orange : "var(--ios-separator)";
+  const long = item.kind === "choice" && item.choices!.some((c) => c.length > 10);
   return (
     <div>
       <TopBar onBack={onBack}>
-        {checking ? <span style={{ fontSize: 17, fontWeight: 800, color: "var(--ios-label-2)" }}>Finding your starting place</span>
-          : pos >= size ? <span style={{ fontSize: 17, fontWeight: 800, color: "var(--ios-label-2)" }}>One more look at this one</span>
+        {checking ? <span style={{ color: "var(--mist)" }}>Finding your starting place</span>
+          : pos >= size ? <span style={{ color: "var(--mist)" }}>One more look at this one</span>
           : <StepDots total={size} at={pos} />}
       </TopBar>
 
-      {item.passage && <p style={{ ...card, fontSize: 22, lineHeight: 1.5, fontWeight: 500, margin: "16px 0 0" }}>{item.passage}</p>}
-      <div style={{ ...card, border: `4px solid ${edge}`, marginTop: 16, textAlign: "center", minHeight: 110, display: "grid", placeItems: "center", alignContent: "center", gap: 12 }}>
-        {item.clock && <Clock {...item.clock} />}
-        {item.bar && <Bar {...item.bar} />}
-        {item.dots && (hint || phase === "shown") && <Counters {...item.dots} />}
-        <div style={{ display: "flex", alignItems: "center", gap: 14, justifyContent: "center" }}>
-          <div style={{ fontSize: item.display.length > 60 ? 23 : item.display.length > 13 ? 28 : "clamp(30px, 9vw, 50px)", fontWeight: 800, lineHeight: 1.3, fontVariantNumeric: "tabular-nums" }}>{item.display}</div>
-          <button type="button" className="kid-press" onClick={() => speak(item.say, 0.92)} aria-label="Hear it again" style={{ background: KID.blue, color: "#fff", border: "none", borderRadius: 999, width: 54, height: 54, fontSize: 23, flexShrink: 0, boxShadow: `0 4px 0 ${KID.blueDark}`, cursor: "pointer" }}>🔊</button>
+      <div className="b-split" style={{ marginTop: 20 }}>
+        <div>
+          <div className="b-paper" style={{ display: "grid", gap: 16, boxShadow: phase === "right" ? "0 0 0 6px var(--mint)" : tries > 0 ? "0 0 0 6px var(--peach)" : "none", transition: "box-shadow .15s" }}>
+            {item.passage && <p style={{ fontSize: 23, lineHeight: 1.5 }}>{item.passage}</p>}
+            {item.clock && <div style={{ justifySelf: "center" }}><Clock {...item.clock} /></div>}
+            {item.bar && <Bar {...item.bar} />}
+            {item.dots && (hint || phase === "shown") && <Counters {...item.dots} />}
+            <div style={{ display: "flex", alignItems: "center", gap: 16, justifyContent: "space-between", minHeight: 72 }}>
+              <h1 style={{ flex: 1, minWidth: 0, fontSize: item.display.length > 60 ? 24 : item.passage || item.display.length > 13 ? 28 : "clamp(38px, 10vw, 68px)", fontWeight: 600, lineHeight: 1.25, fontVariantNumeric: "tabular-nums", textAlign: item.passage || item.display.length > 13 ? "left" : "center" }}>{item.display}</h1>
+              <SoundButton onTap={() => speak(item.say, 0.92)} />
+            </div>
+          </div>
+          <div aria-live="polite">
+            {note && phase === "ask" && <p style={{ fontSize: 21, fontWeight: 500, marginTop: 14 }}>{note}</p>}
+            {hint && <Steps list={item.steps.slice(0, -1)} />}
+            {phase === "shown" && <><Steps list={item.steps} at={item.steps.length - 1} /><p style={{ fontSize: 34, fontWeight: 600, marginTop: 14, color: "var(--moon)" }}>{item.answer}</p></>}
+          </div>
+        </div>
+
+        <div>
+          {phase === "right" && <p role="status" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, fontSize: 40, fontWeight: 600, marginTop: 26 }}><Icon name="star" size={46} style={{ color: "var(--moon)" }} />Yes!</p>}
+          {phase === "shown" && <Row><button type="button" className="b-btn b-btn--go b-grow kid-press" autoFocus onClick={() => advance(true)}>I see it now</button></Row>}
+
+          {phase === "ask" && item.kind === "choice" && (
+            <div className="b-choices" style={{ display: "grid", gridTemplateColumns: long ? "1fr" : `repeat(${item.choices!.length === 4 ? 2 : item.choices!.length}, minmax(0, 1fr))`, gap: 12, marginTop: 16 }}>
+              {item.choices!.map((c) => <button key={c} type="button" className={`b-choice kid-press${long ? " b-choice--long" : ""}`} disabled={ruledOut.includes(c)} onClick={() => answer(c)}>{c}</button>)}
+            </div>
+          )}
+
+          {phase === "ask" && item.kind === "number" && (
+            <div style={{ marginTop: 14 }}>
+              <output aria-label="Your answer" className="b-field" style={{ display: "grid", placeItems: "center", minHeight: 76, fontSize: 44, fontWeight: 600, fontVariantNumeric: "tabular-nums", boxShadow: typed ? "inset 0 0 0 3px var(--moon)" : "none", color: typed ? "#fff" : "var(--ios-label-3)" }}>{typed || "?"}</output>
+              {pencil && !typed
+                ? <Pencil key={`${pos}-${tries}`} childId={childId} onRead={(v) => { setNote(""); setTyped(v); }} onTrouble={(words, down) => { setNote(words); if (down) setPencil(false); }} />
+                : <Keys typed={typed} hideDigits={pencil} onType={setTyped} onErase={() => setTyped((t) => (pencil ? "" : t.slice(0, -1)))} onDone={() => answer(typed)} />}
+            </div>
+          )}
+
+          {phase === "ask" && (
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10, marginTop: 18 }}>
+              {checking ? <button type="button" className="b-btn b-btn--tool kid-press" onClick={() => { if (busy.current) return; busy.current = true; void checked(false); }}>I don&rsquo;t know this yet</button>
+                : <button type="button" className="b-btn b-btn--tool kid-press" onClick={showHow}><Icon name="eye" size={22} />Show me how</button>}
+              {item.kind === "number" && <button type="button" className="b-btn b-btn--tool kid-press" onClick={() => { setPencil((v) => !v); setTyped(""); }}><Icon name={pencil ? "numbers" : "pencil"} size={22} />{pencil ? "Tap the numbers" : "Write it"}</button>}
+            </div>
+          )}
         </div>
       </div>
-
-      <div aria-live="polite">
-        {note && phase === "ask" && <p style={{ fontSize: 19, fontWeight: 800, margin: "12px 0 0", textAlign: "center" }}>{note}</p>}
-        {hint && <Steps list={item.steps.slice(0, -1)} />}
-        {phase === "shown" && <><Steps list={item.steps} /><p style={{ fontSize: 26, fontWeight: 900, textAlign: "center", margin: "12px 0 0" }}>{item.answer}</p></>}
-        {phase === "right" && <p style={{ fontSize: 30, fontWeight: 900, textAlign: "center", margin: "14px 0 0" }}>⭐ Yes!</p>}
-      </div>
-
-      {phase === "shown" && <Row><button type="button" className="kid-press" autoFocus style={{ ...btn(KID.green, KID.greenDark), flex: 1 }} onClick={() => advance(true)}>I see it now →</button></Row>}
-
-      {phase === "ask" && item.kind === "choice" && (
-        <div style={{ display: "grid", gridTemplateColumns: item.choices!.some((c) => c.length > 10) ? "1fr" : `repeat(${item.choices!.length === 4 ? 2 : item.choices!.length}, minmax(0, 1fr))`, gap: 12, marginTop: 16 }}>
-          {item.choices!.map((c) => {
-            const out = ruledOut.includes(c);
-            return <button key={c} type="button" className="kid-press" disabled={out} onClick={() => answer(c)} style={{ ...btn(out ? "var(--ios-fill)" : KID.blue, out ? "transparent" : KID.blueDark), fontSize: c.length > 10 ? 21 : 25, minHeight: 70, color: out ? "var(--ios-label-3)" : "#fff", textDecoration: out ? "line-through" : "none", overflowWrap: "anywhere" }}>{c}</button>;
-          })}
-        </div>
-      )}
-
-      {phase === "ask" && item.kind === "number" && (
-        <div style={{ marginTop: 14 }}>
-          <output aria-label="Your answer" style={{ display: "block", minHeight: 58, borderRadius: 16, border: "3px solid var(--ios-separator)", background: "var(--ios-cell)", fontSize: 38, fontWeight: 900, textAlign: "center", lineHeight: "52px", fontVariantNumeric: "tabular-nums", color: typed ? "var(--ios-label)" : "var(--ios-label-3)" }}>{typed || "?"}</output>
-          {pencil && !typed
-            ? <Pencil key={`${pos}-${tries}`} childId={childId} onRead={(v) => { setNote(""); setTyped(v); }} onTrouble={(words, down) => { setNote(words); if (down) setPencil(false); }} />
-            : <Keys typed={typed} hideDigits={pencil} onType={setTyped} onErase={() => setTyped((t) => (pencil ? "" : t.slice(0, -1)))} onDone={() => answer(typed)} />}
-          <button type="button" onClick={() => { setPencil((v) => !v); setTyped(""); }} style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", fontSize: 16, fontWeight: 700, color: "var(--ios-label-2)", padding: 10, cursor: "pointer" }}>{pencil ? "Tap the numbers instead" : "✏️ Write it instead"}</button>
-        </div>
-      )}
-
-      {phase === "ask" && !checking && <button type="button" onClick={showHow} style={{ ...soft, display: "block", margin: "14px auto 0", fontSize: 17 }}>🦉 Show me how</button>}
-      {checking && phase === "ask" && <button type="button" onClick={() => { if (busy.current) return; busy.current = true; void checked(false); }} style={{ ...soft, display: "block", margin: "14px auto 0" }}>I don&rsquo;t know this yet</button>}
     </div>
   );
 }
 
-function Center({ children }: { children: React.ReactNode }) { return <div role="status" style={{ fontSize: 26, fontWeight: 800, textAlign: "center", marginTop: 70, lineHeight: 1.35 }}>{children}</div>; }
-function Row({ children }: { children: React.ReactNode }) { return <div style={{ display: "flex", gap: 12, marginTop: 16, justifyContent: "center" }}>{children}</div>; }
-function TopBar({ children, onBack }: { children: React.ReactNode; onBack: () => void }) {
-  return <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 46 }}><button type="button" onClick={onBack} aria-label="Stop" style={{ background: "var(--ios-fill)", border: "none", borderRadius: 999, width: 46, height: 46, fontSize: 20, fontWeight: 800, color: "var(--ios-label)", flexShrink: 0, cursor: "pointer" }}>✕</button>{children}</div>;
+function Center({ children, mood = "idle" }: { children: React.ReactNode; mood?: "idle" | "thinking" | "cheer" }) {
+  return <div role="status" style={{ display: "grid", justifyItems: "center", gap: 10, fontSize: 32, fontWeight: 600, textAlign: "center", marginTop: "min(12vh, 110px)", lineHeight: 1.25 }}><Mascot mood={mood} size={190} /><div>{children}</div></div>;
 }
-function Steps({ list }: { list: string[] }) {
-  return <ol style={{ ...card, listStyle: "none", margin: "12px 0 0", display: "grid", gap: 6 }}>{list.map((s, i) => <li key={i} style={{ fontSize: 19, lineHeight: 1.35, fontWeight: 600 }}>{i + 1}. {s}</li>)}</ol>;
+function Row({ children }: { children: React.ReactNode }) { return <div className="b-row">{children}</div>; }
+function TopBar({ children, onBack }: { children: React.ReactNode; onBack: () => void }) {
+  return <div style={{ display: "flex", alignItems: "center", gap: 16, minHeight: 52 }}><button type="button" className="b-btn b-round kid-press" onClick={onBack} aria-label="Stop"><Icon name="close" /></button>{children}</div>;
+}
+function Steps({ list, at }: { list: string[]; at?: number }) {
+  return <ol className="b-steps">{list.map((s, i) => <li key={i} aria-current={at === undefined || i === at ? "step" : undefined}><span>{s}</span></li>)}</ol>;
 }
 
 /** Writing the number. What was read is shown back first, so a misread is never counted as a miss. */
@@ -252,10 +259,10 @@ function Pencil({ childId, onRead, onTrouble }: { childId: string; onRead: (v: s
   }
   return (
     <>
-      <div style={{ position: "relative", height: 200, borderRadius: 20, background: "#fff", border: "3px solid var(--ios-separator)", overflow: "hidden", marginTop: 10 }}>
+      <div className="b-pad" style={{ position: "relative", height: 230, borderRadius: 28, background: "var(--paper)", overflow: "hidden", marginTop: 12 }}>
         <canvas ref={attach} aria-label="Write the number here" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: "crosshair" }} />
       </div>
-      <Row><button type="button" style={soft} onClick={clear}>Erase</button><button type="button" className="kid-press" disabled={looking} style={{ ...btn(KID.blue, KID.blueDark), flex: 1, opacity: looking ? 0.6 : 1 }} onClick={() => void read()}>{looking ? "Looking…" : "Read my number"}</button></Row>
+      <Row><button type="button" className="b-btn kid-press" onClick={clear}><Icon name="eraser" />Erase</button><button type="button" className="b-btn b-btn--go b-grow kid-press" disabled={looking} onClick={() => void read()}>{looking ? "Looking" : "Read my number"}</button></Row>
     </>
   );
 }
@@ -275,27 +282,26 @@ function Keys({ typed, hideDigits, onType, onErase, onDone }: { typed: string; h
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  const key: React.CSSProperties = { minHeight: 56, borderRadius: 16, border: "1px solid var(--ios-separator)", background: "var(--ios-cell)", color: "var(--ios-label)", fontSize: 27, fontWeight: 800, cursor: "pointer" };
   return (
-    <div style={{ display: "grid", gridTemplateColumns: hideDigits ? "1fr 2fr" : "repeat(3, 1fr)", gap: 8, marginTop: 10 }}>
-      {!hideDigits && ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => <button key={d} type="button" className="kid-press" style={key} onClick={() => typed.length < 5 && onType(typed + d)}>{d}</button>)}
-      <button type="button" className="kid-press" style={{ ...key, fontSize: 18 }} onClick={onErase}>Erase</button>
-      {!hideDigits && <button type="button" className="kid-press" style={key} onClick={() => typed.length < 5 && onType(`${typed}0`)}>0</button>}
-      <button type="button" className="kid-press" disabled={!typed} style={{ ...btn(KID.green, KID.greenDark), padding: "10px 12px", opacity: typed ? 1 : 0.5 }} onClick={onDone}>{hideDigits ? `Yes, ${typed}` : "Done"}</button>
+    <div style={{ display: "grid", gridTemplateColumns: hideDigits ? "1fr 2fr" : "repeat(3, 1fr)", gap: 10, marginTop: 12 }}>
+      {!hideDigits && ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => <button key={d} type="button" className="b-key kid-press" onClick={() => typed.length < 5 && onType(typed + d)}>{d}</button>)}
+      <button type="button" className="b-key kid-press" style={{ display: "grid", placeItems: "center", color: "var(--mist)" }} aria-label="Erase" onClick={onErase}><Icon name="eraser" size={30} /></button>
+      {!hideDigits && <button type="button" className="b-key kid-press" onClick={() => typed.length < 5 && onType(`${typed}0`)}>0</button>}
+      <button type="button" className="b-key kid-press" disabled={!typed} style={{ background: "var(--moon)", color: "var(--ink)", fontWeight: 600, fontSize: 24, opacity: typed ? 1 : 0.45 }} onClick={onDone}>{hideDigits ? `Yes, ${typed}` : "Done"}</button>
     </div>
   );
 }
 
 function Clock({ h, m }: { h: number; m: number }) {
-  const hand = (deg: number, len: number, w: number) => { const a = ((deg - 90) * Math.PI) / 180; return <line x1={80} y1={80} x2={80 + Math.cos(a) * len} y2={80 + Math.sin(a) * len} stroke="#1c1c1e" strokeWidth={w} strokeLinecap="round" />; };
+  const hand = (deg: number, len: number, w: number) => { const a = ((deg - 90) * Math.PI) / 180; return <line x1={80} y1={80} x2={80 + Math.cos(a) * len} y2={80 + Math.sin(a) * len} stroke="#1B2559" strokeWidth={w} strokeLinecap="round" />; };
   return (
     <svg viewBox="0 0 160 160" width={190} height={190} role="img" aria-label="A clock with two hands">
-      <circle cx={80} cy={80} r={76} fill="#fff" stroke="#1c1c1e" strokeWidth={4} />
-      {Array.from({ length: 12 }, (_, i) => { const a = ((i + 1) * 30 - 90) * Math.PI / 180; return <text key={i} x={80 + Math.cos(a) * 62} y={80 + Math.sin(a) * 62 + 5} textAnchor="middle" fontSize={15} fontWeight={700} fill="#1c1c1e">{i + 1}</text>; })}
-      {hand((h % 12) * 30 + m / 2, 32, 7)}{hand(m * 6, 48, 4)}<circle cx={80} cy={80} r={5} fill="#1c1c1e" />
+      <circle cx={80} cy={80} r={76} fill="#fff" stroke="#1B2559" strokeWidth={4} />
+      {Array.from({ length: 12 }, (_, i) => { const a = ((i + 1) * 30 - 90) * Math.PI / 180; return <text key={i} x={80 + Math.cos(a) * 62} y={80 + Math.sin(a) * 62 + 5} textAnchor="middle" fontSize={15} fontWeight={700} fill="#1B2559">{i + 1}</text>; })}
+      {hand((h % 12) * 30 + m / 2, 32, 7)}{hand(m * 6, 48, 4)}<circle cx={80} cy={80} r={5} fill="#1B2559" />
     </svg>
   );
 }
 function Bar({ parts, shaded }: { parts: number; shaded: number }) {
-  return <div role="img" aria-label="A bar cut into equal parts, some colored in" style={{ display: "flex", width: "min(100%, 340px)", height: 64, border: "3px solid #1c1c1e", borderRadius: 8, overflow: "hidden", background: "#fff" }}>{Array.from({ length: parts }, (_, i) => <span key={i} style={{ flex: 1, background: i < shaded ? KID.orange : "#fff", borderLeft: i ? "2px solid #1c1c1e" : "none" }} />)}</div>;
+  return <div role="img" aria-label="A bar cut into equal parts, some colored in" style={{ display: "flex", width: "min(100%, 340px)", height: 64, border: "3px solid #1B2559", borderRadius: 14, overflow: "hidden", background: "#fff" }}>{Array.from({ length: parts }, (_, i) => <span key={i} style={{ flex: 1, background: i < shaded ? "#F28A3B" : "#fff", borderLeft: i ? "2px solid #1B2559" : "none" }} />)}</div>;
 }

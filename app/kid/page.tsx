@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 // It lives outside /children on purpose: everything under /children asks for
 // a parent's account, and this page must work on a device that has none.
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { createServiceClient } from "@/lib/supabase/server";
 import { currentKidDevice, touchKidDevice } from "@/app/children/_lib/kid-device";
 import { loadLearning } from "@/app/children/_lib/learning";
@@ -22,11 +22,13 @@ import { availableCloudVoices } from "@/lib/buddy-voice";
 import KidPair from "./KidPair";
 import KidPinPad from "./KidPinPad";
 
+export const viewport: Viewport = { themeColor: "#1B2559", viewportFit: "cover" };
+
 export const metadata: Metadata = {
   title: "My Learning",
   manifest: "/kid/manifest",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "Learn", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Learn", statusBarStyle: "black-translucent" },
 };
 
 export default async function KidFrontDoor({ searchParams }: { searchParams: Promise<{ code?: string; open?: string }> }) {

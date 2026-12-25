@@ -11,8 +11,8 @@ export function GET() {
     start_url: "/kid",
     scope: "/kid",
     display: "standalone",
-    background_color: "#FFFFFF",
-    theme_color: "#2ACF5F",
+    background_color: "#1B2559",
+    theme_color: "#1B2559",
     orientation: "any",
     icons: [
       { src: "/icon", sizes: "64x64", type: "image/png" },

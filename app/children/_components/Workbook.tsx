@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startWorkbook, recordWorkbook } from "../_lib/learning-actions";
 import { answerOf, labelOf, matches, demoFor, guidedFor, MATH_SKILLS, type Demo, type WorkItem, type WorkResult } from "../_lib/workbook";
+import { Icon, Mascot, StepDots } from "./KidUi";
 
 type Phase = "loading" | "writing" | "checking" | "right" | "retry" | "trace" | "selfcheck" | "done" | "error";
 
@@ -27,7 +28,7 @@ const WAIT_TRACE_MS = 2000;
 /** How long a miss stays on the page before it is wiped, so the child sees what was marked. */
 const SHOW_MISS_MS = 1100;
 
-const INK = "#1c3d8f";
+const INK = "#1B2559";
 
 /** A short two-note chime: instant, where a spoken "Yes!" would talk over the next question. */
 export function chime(good: boolean) {
@@ -165,7 +166,7 @@ export default function Workbook({ childId, first, mode = "mixed", taskId, speak
   const item = queue[pos] ?? null;
 
   const say = useCallback((it: WorkItem) => {
-    if (it.type === "spell") tell(`Write the word: ${it.word}.`, 0.9, "Write the word you hear. Tap 🔊 to hear it again.");
+    if (it.type === "spell") tell(`Write the word: ${it.word}.`, 0.9, "Write the word you hear. Tap the speaker to hear it again.");
     else if (it.type === "copy") tell(`Write this word: ${it.word}.`, 0.9);
     else tell(it.say, 0.95);
   }, [tell]);
@@ -343,14 +344,14 @@ export default function Workbook({ childId, first, mode = "mixed", taskId, speak
     onFinish(r.stars ?? 1, firstTry, all.length);
   }
 
-  if (phase === "loading") return <div style={{ fontSize: 24, fontWeight: 800, textAlign: "center", marginTop: 80 }}>Getting your pages…</div>;
+  if (phase === "loading") return <div role="status" style={{ display: "grid", justifyItems: "center", gap: 10, fontSize: 30, fontWeight: 600, marginTop: "min(12vh, 110px)" }}><Mascot mood="thinking" size={190} />Getting your pages</div>;
   if (phase === "error") return (
-    <div style={{ textAlign: "center", marginTop: 60 }}>
-      <div style={{ fontSize: 24, fontWeight: 800 }}>The pages didn&rsquo;t open.</div>
-      <button type="button" onClick={onBack} style={{ marginTop: 18, fontSize: 20, fontWeight: 800, padding: "14px 22px", borderRadius: 16, border: "none", background: "var(--ios-fill)", color: "var(--ios-label)" }}>← Back</button>
+    <div role="alert" style={{ display: "grid", justifyItems: "center", gap: 18, marginTop: 80 }}>
+      <div style={{ fontSize: 28, fontWeight: 600 }}>The pages didn&rsquo;t open.</div>
+      <button type="button" className="b-btn" onClick={onBack}>Back</button>
     </div>
   );
-  if (phase === "done" || !item) return <div style={{ fontSize: 26, fontWeight: 800, textAlign: "center", marginTop: 80 }}>All done, {first}! ⭐</div>;
+  if (phase === "done" || !item) return <div role="status" style={{ display: "grid", justifyItems: "center", gap: 10, fontSize: 32, fontWeight: 600, marginTop: "min(12vh, 110px)" }}><Mascot mood="cheer" size={190} />All done, {first}!</div>;
 
   if (lesson != null) {
     const k = MATH_SKILLS[lesson.skill - 1];
@@ -358,130 +359,111 @@ export default function Workbook({ childId, first, mode = "mixed", taskId, speak
     const idea = step < 0;
     const finished = step >= demo.steps.length;
     const sayAgain = () => tell(idea ? `${k.goal}. ${k.teach.join(" ")}` : finished ? demo.steps.join(" ") : demo.steps[step], 0.9);
+    const line = finished ? demo.result : demo.problem;
     return (
-      <div style={{ textAlign: "center" }}>
-        <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 4 }}>
-          {["The idea", "Watch me", "Together"].map((label, i) => {
-            const on = i === 0 ? idea : i === 1 ? !idea : false;
-            return <span key={label} style={{ fontSize: 14, fontWeight: 800, padding: "6px 12px", borderRadius: 999, background: on ? "var(--ios-tint)" : "var(--ios-fill)", color: on ? "#fff" : "var(--ios-label-3)" }}>{i + 1}. {label}</span>;
-          })}
+      <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 16, minHeight: 52 }}>
+          <button type="button" className="b-btn b-round kid-press" onClick={onBack} aria-label="Stop"><Icon name="close" /></button>
+          <span style={{ color: "var(--mist)" }}>{idea ? "The idea" : "Watch me"}</span>
         </div>
-        <div style={{ fontSize: 32, fontWeight: 800, margin: "12px 0 14px" }}>🎯 {k.goal}</div>
-
+        <h1 style={{ fontSize: "clamp(27px, 5vw, 38px)", fontWeight: 600, lineHeight: 1.15, margin: "18px 0" }}>{k.goal}</h1>
         {idea ? (
-          <div style={{ display: "grid", gap: 10, textAlign: "left", background: "var(--ios-cell)", borderRadius: 22, border: "1px solid var(--ios-separator)", padding: "18px 18px" }}>
-            {k.teach.map((line, i) => <div key={i} style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.35 }}>{line}</div>)}
-          </div>
+          <div className="b-paper" style={{ display: "grid", gap: 12, fontSize: 24, lineHeight: 1.35 }}>{k.teach.map((l, i) => <p key={i}>{l}</p>)}</div>
         ) : (
           <>
-            <div style={{ background: "#fff", color: "#1c1c1e", borderRadius: 22, border: "4px solid var(--ios-separator)", padding: "18px 14px" }}>
+            <div className="b-paper" style={{ textAlign: "center" }}>
               {demo.dots && <Counters {...demo.dots} />}
               {/* The answer is on the page only once the last step has been walked through. */}
-              <div style={{ fontSize: (finished ? demo.result : demo.problem).length > 22 ? 26 : 46, fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1.25 }}>{finished ? demo.result : demo.problem}</div>
+              <div style={{ fontSize: line.length > 22 ? 28 : "clamp(34px, 9vw, 56px)", fontWeight: 600, fontVariantNumeric: "tabular-nums", lineHeight: 1.25 }}>{line}</div>
             </div>
-            <div style={{ display: "grid", gap: 8, margin: "14px 0 0", textAlign: "left" }}>
-              {demo.steps.slice(0, Math.min(step + 1, demo.steps.length)).map((line, i) => (
-                <div key={i} style={{ fontSize: 21, fontWeight: i === step ? 800 : 600, lineHeight: 1.35, color: i === step || finished ? "var(--ios-label)" : "var(--ios-label-2)" }}>{i + 1}. {line}</div>
-              ))}
-            </div>
+            <ol className="b-steps" aria-live="polite">{demo.steps.slice(0, Math.min(step + 1, demo.steps.length)).map((l, i) => <li key={i} aria-current={i === step || finished ? "step" : undefined}><span>{l}</span></li>)}</ol>
           </>
         )}
-
-        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 12, marginTop: 18 }}>
-          <button type="button" onClick={sayAgain} style={{ padding: "16px 22px", borderRadius: 18, border: "none", background: "var(--ios-fill)", color: "var(--ios-label)", fontSize: 22, fontWeight: 800 }}>🔊 Again</button>
-          <button type="button" onClick={nextLessonStep} style={{ padding: 16, borderRadius: 18, border: "none", background: "#2ACF5F", color: "#fff", fontSize: 22, fontWeight: 800, boxShadow: "0 5px 0 rgba(0,0,0,0.18)" }}>
-            {idea ? "Show me one →" : finished ? "Let\u2019s try one together →" : step === demo.steps.length - 1 ? "So the answer is… →" : "Next step →"}
-          </button>
+        <div className="b-row">
+          <button type="button" className="b-btn kid-press" onClick={sayAgain}><Icon name="sound" />Again</button>
+          <button type="button" className="b-btn b-btn--go b-grow kid-press" onClick={nextLessonStep}>{idea ? "Show me one" : finished ? "Let\u2019s try one together" : step === demo.steps.length - 1 ? "So the answer is" : "Next step"}</button>
         </div>
-        <button type="button" onClick={() => { setLesson(null); const it = firstItem.current ?? item; firstItem.current = null; if (it) say(it); }} style={{ marginTop: 14, background: "none", border: "none", fontSize: 16, fontWeight: 700, color: "var(--ios-label-3)" }}>Skip the lesson</button>
+        <div className="b-foot" style={{ marginTop: 12 }}><button type="button" onClick={() => { setLesson(null); const it = firstItem.current ?? item; firstItem.current = null; if (it) say(it); }}>Skip the lesson</button></div>
       </div>
     );
   }
 
-  const done = Math.min(pos, total);
   const isCorrection = pos >= total;
   const showAnswer = phase === "trace" || phase === "selfcheck";
-  const border = phase === "right" ? "#2ACF5F" : phase === "retry" || phase === "trace" ? "#FF9F0A" : "var(--ios-separator)";
+  const ring = phase === "right" ? "0 0 0 6px var(--mint)" : phase === "retry" || phase === "trace" ? "0 0 0 6px var(--peach)" : "none";
 
   return (
-    <div style={{ userSelect: "none", WebkitUserSelect: "none" }}>
-      {/* Where you are: dots, not numbers to read. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <button type="button" onClick={onBack} aria-label="Stop" style={{ background: "var(--ios-fill)", border: "none", borderRadius: 999, width: 44, height: 44, fontSize: 20, fontWeight: 800, color: "var(--ios-label)", flexShrink: 0 }}>✕</button>
-        <div style={{ display: "flex", gap: 5, flex: 1, flexWrap: "wrap" }}>
-          {Array.from({ length: total }, (_, i) => (
-            <span key={i} style={{ flex: 1, minWidth: 10, height: 10, borderRadius: 5, background: i < done ? "#2ACF5F" : i === done && !isCorrection ? "var(--ios-tint)" : "var(--ios-fill)" }} />
-          ))}
-        </div>
+    <div>
+      {/* Where you are: marks, not numbers to read. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 16, minHeight: 52 }}>
+        <button type="button" className="b-btn b-round kid-press" onClick={onBack} aria-label="Stop"><Icon name="close" /></button>
+        {isCorrection ? <span style={{ color: "var(--mist)" }}>One more look at this one</span> : <StepDots total={total} at={pos} />}
       </div>
-      {isCorrection && <div style={{ fontSize: 16, fontWeight: 700, color: "#FF9F0A", marginTop: 8 }}>One more look at this one</div>}
-      {together && <div style={{ fontSize: 18, fontWeight: 800, color: "var(--ios-tint)", marginTop: 8 }}>🦉 Let&rsquo;s do this one together</div>}
+      {together && <p style={{ fontSize: 20, fontWeight: 500, color: "var(--moon)", marginTop: 12 }}>Let&rsquo;s do this one together</p>}
 
-      {/* The question */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, margin: "22px 0 14px", minHeight: 84 }}>
-        {item.type === "math" && <div style={{ fontSize: item.display.length > 22 ? 28 : item.display.length > 12 ? 46 : 64, fontWeight: 800, letterSpacing: "0.02em", fontVariantNumeric: "tabular-nums", textAlign: "center", lineHeight: 1.25 }}>{item.display}</div>}
-        {item.type === "copy" && <div style={{ fontSize: 60, fontWeight: 700, letterSpacing: "0.08em" }}>{item.word}</div>}
-        {item.type === "spell" && <div style={{ fontSize: 26, fontWeight: 800, color: "var(--ios-label-2)" }}>Write the word you hear</div>}
-        <button type="button" onClick={() => say(item)} aria-label="Hear it again" style={{ background: "var(--ios-tint)", color: "#fff", border: "none", borderRadius: 999, width: 60, height: 60, fontSize: 26, flexShrink: 0, boxShadow: "0 4px 0 rgba(0,0,0,0.18)" }}>🔊</button>
-      </div>
-
-      {/* The hint, after two misses: something to work it out with, not the answer. */}
-      {hint && phase !== "trace" && phase !== "right" && (
-        item.type === "math" ? (
-          item.hint.kind === "dots" ? <Counters {...item.hint} /> : null
-        ) : (
-          <div style={{ textAlign: "center", fontSize: 44, fontWeight: 800, letterSpacing: "0.3em", marginBottom: 12, color: "var(--ios-label-2)" }}>
-            {item.word[0]}{"_".repeat(item.word.length - 1)}
+      <div className="b-split" style={{ marginTop: 18 }}>
+        <div>
+          {/* The question */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, minHeight: 92 }}>
+            <h1 style={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.2, fontVariantNumeric: "tabular-nums", letterSpacing: item.type === "copy" ? "0.06em" : 0,
+              fontSize: item.type === "spell" ? 30 : item.type === "copy" ? 64 : item.display.length > 22 ? 28 : item.display.length > 12 ? "clamp(32px, 8vw, 48px)" : "clamp(48px, 12vw, 76px)" }}>
+              {item.type === "math" ? item.display : item.type === "copy" ? item.word : "Write the word you hear"}
+            </h1>
+            <button type="button" className="b-btn b-round kid-press" onClick={() => say(item)} aria-label="Hear it again"><Icon name="sound" size={28} /></button>
           </div>
-        )
-      )}
 
-      {/* The writing box */}
-      <div style={{ position: "relative", height: item.type === "math" ? 230 : 250, borderRadius: 22, background: "#fff", border: `4px solid ${border}`, overflow: "hidden", transition: "border-color 0.15s" }}>
-        {/* A writing line, like ruled paper */}
-        <div style={{ position: "absolute", left: 18, right: 18, bottom: 58, borderBottom: "2px dashed #c9d3e6", pointerEvents: "none" }} />
-        {showAnswer && (
-          <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: item.type === "math" ? 150 : Math.min(130, 620 / Math.max(3, answerOf(item).length)), fontWeight: 700, color: "#d5dbe8", letterSpacing: "0.06em", pointerEvents: "none" }}>
-            {answerOf(item)}
+          {/* The hint, after two misses: something to work it out with, not the answer. */}
+          {hint && phase !== "trace" && phase !== "right" && (
+            item.type === "math" ? (
+              item.hint.kind === "dots" ? <div className="b-paper" style={{ padding: "18px 14px 6px", marginBottom: 14 }}><Counters {...item.hint} /></div> : null
+            ) : (
+              <div style={{ textAlign: "center", fontSize: 44, fontWeight: 600, letterSpacing: "0.3em", marginBottom: 12, color: "var(--mist)" }}>{item.word[0]}{"_".repeat(item.word.length - 1)}</div>
+            )
+          )}
+
+          {/* Always on the page: what Buddy said, and what he read from the writing. */}
+          <div style={{ display: "flex", alignItems: "center", gap: 14, minHeight: 74, margin: "4px 0 14px" }}>
+            <Mascot mood={phase === "checking" ? "thinking" : phase === "right" ? "cheer" : "idle"} size={64} />
+            <div aria-live="polite" style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 20, lineHeight: 1.3 }}>{caption}</div>
+              {readBack && phase !== "writing" && <div style={{ fontSize: 18, color: "var(--mist)", marginTop: 2 }}>I read: <strong style={{ fontWeight: 600, color: "#fff", letterSpacing: "0.04em" }}>{readBack}</strong></div>}
+            </div>
           </div>
-        )}
-        <canvas
-          ref={pad.attach}
-          onPointerDown={pad.down} onPointerMove={pad.move} onPointerUp={pad.up} onPointerCancel={pad.up}
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: "crosshair" }}
-        />
-        {phase === "right" && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 120, pointerEvents: "none" }}>⭐</div>}
-        {phase === "checking" && <div style={{ position: "absolute", right: 14, top: 10, fontSize: 30, pointerEvents: "none" }}>👀</div>}
-      </div>
+        </div>
 
-      {/* Always on the page: what Buddy said, and what he read from the writing. */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 12, padding: "12px 14px", borderRadius: 16, background: "var(--ios-cell)", border: "1px solid var(--ios-separator)", minHeight: 52 }}>
-        <span aria-hidden style={{ fontSize: 24, lineHeight: 1.2 }}>🦉</span>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.35 }}>{caption || "…"}</div>
-          {readBack && phase !== "writing" && <div style={{ fontSize: 17, fontWeight: 600, color: "var(--ios-label-2)", marginTop: 4 }}>I read: <span style={{ fontWeight: 800, letterSpacing: "0.04em" }}>{readBack}</span></div>}
+        <div>
+          {/* The writing box */}
+          <div className="b-pad" style={{ position: "relative", height: 260, borderRadius: 32, background: "var(--paper)", boxShadow: ring, overflow: "hidden", transition: "box-shadow 0.15s" }}>
+            {/* A writing line, like ruled paper */}
+            <div style={{ position: "absolute", left: 24, right: 24, bottom: 64, borderBottom: "3px dashed #D9CFBB", pointerEvents: "none" }} />
+            {showAnswer && (
+              <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: item.type === "math" ? 150 : `min(130px, ${Math.round(150 / Math.max(3, answerOf(item).length))}vw)`, fontWeight: 600, color: "#DCD2C0", letterSpacing: "0.06em", pointerEvents: "none" }}>
+                {answerOf(item)}
+              </div>
+            )}
+            <canvas
+              ref={pad.attach}
+              aria-label="Write your answer here"
+              onPointerDown={pad.down} onPointerMove={pad.move} onPointerUp={pad.up} onPointerCancel={pad.up}
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: "crosshair" }}
+            />
+            {phase === "right" && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none", color: "var(--moon)" }}><Icon name="star" size={140} /></div>}
+          </div>
+
+          {phase === "selfcheck" ? (
+            <div className="b-row">
+              <button type="button" className="b-btn b-grow kid-press" onClick={() => selfMark(false)}>Not yet</button>
+              <button type="button" className="b-btn b-btn--go b-grow kid-press" onClick={() => selfMark(true)}>I got it</button>
+            </div>
+          ) : (
+            <div className="b-row">
+              <button type="button" className="b-btn kid-press" onClick={() => { if (timer.current) clearTimeout(timer.current); pad.clear(); }} disabled={phase === "checking" || phase === "right"}><Icon name="eraser" />Erase</button>
+              <button type="button" className="b-btn b-btn--go b-grow kid-press" onClick={() => { if (timer.current) clearTimeout(timer.current); void check(true); }} disabled={phase === "checking" || phase === "right"}>{phase === "checking" ? "Looking" : "Check it"}</button>
+            </div>
+          )}
+          {item.type === "math" && <div style={{ display: "flex", justifyContent: "center", marginTop: 14 }}><button type="button" className="b-btn b-btn--tool kid-press" onClick={() => openLesson(item.skill)}><Icon name="eye" size={22} />Teach me</button></div>}
         </div>
       </div>
-
-      {phase === "selfcheck" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 14 }}>
-          <button type="button" onClick={() => selfMark(true)} style={{ padding: 18, borderRadius: 18, border: "none", background: "#2ACF5F", color: "#fff", fontSize: 22, fontWeight: 800 }}>👍 I got it</button>
-          <button type="button" onClick={() => selfMark(false)} style={{ padding: 18, borderRadius: 18, border: "none", background: "#FF9F0A", color: "#fff", fontSize: 22, fontWeight: 800 }}>Not yet</button>
-        </div>
-      ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 12, marginTop: 14 }}>
-          <button type="button" onClick={() => { if (timer.current) clearTimeout(timer.current); pad.clear(); }} disabled={phase === "checking" || phase === "right"} style={{ padding: "16px 22px", borderRadius: 18, border: "none", background: "var(--ios-fill)", color: "var(--ios-label)", fontSize: 22, fontWeight: 800 }}>🧽 Erase</button>
-          <button type="button" onClick={() => { if (timer.current) clearTimeout(timer.current); void check(true); }} disabled={phase === "checking" || phase === "right"} style={{ padding: 16, borderRadius: 18, border: "none", background: "#2ACF5F", color: "#fff", fontSize: 22, fontWeight: 800, boxShadow: "0 5px 0 rgba(0,0,0,0.18)" }}>
-            {phase === "checking" ? "Looking…" : "✓ Done"}
-          </button>
-        </div>
-      )}
-      {item.type === "math" && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 14, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 16, fontWeight: 700, color: "var(--ios-label-2)" }}>🎯 {MATH_SKILLS[item.skill - 1]?.goal}</span>
-          <button type="button" onClick={() => openLesson(item.skill)} style={{ background: "var(--ios-fill)", border: "none", borderRadius: 999, padding: "10px 16px", fontSize: 17, fontWeight: 800, color: "var(--ios-label)" }}>🦉 Teach me</button>
-        </div>
-      )}
     </div>
   );
 }
@@ -490,10 +472,10 @@ export default function Workbook({ childId, first, mode = "mixed", taskId, speak
 function Dots({ n, colour, crossed = 0 }: { n: number; colour: string; crossed?: number }) {
   if (n > 30) return null;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 22px)", gap: 6 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, clamp(15px, 4.4vw, 22px))", gap: "clamp(4px, 1.2vw, 6px)" }}>
       {Array.from({ length: n }, (_, i) => (
-        <span key={i} style={{ width: 22, height: 22, borderRadius: 11, background: i >= n - crossed ? "transparent" : colour, border: `3px solid ${colour}`, opacity: i >= n - crossed ? 0.45 : 1, position: "relative" }}>
-          {i >= n - crossed && <span style={{ position: "absolute", left: -3, right: -3, top: 7, borderTop: `3px solid ${colour}`, transform: "rotate(-45deg)" }} />}
+        <span key={i} style={{ aspectRatio: "1", boxSizing: "border-box", borderRadius: "50%", background: i >= n - crossed ? "transparent" : colour, border: `3px solid ${colour}`, opacity: i >= n - crossed ? 0.45 : 1, position: "relative" }}>
+          {i >= n - crossed && <span style={{ position: "absolute", left: -3, right: -3, top: "calc(50% - 1.5px)", borderTop: `3px solid ${colour}`, transform: "rotate(-45deg)" }} />}
         </span>
       ))}
     </div>
@@ -503,12 +485,12 @@ function Dots({ n, colour, crossed = 0 }: { n: number; colour: string; crossed?:
 /** Two groups to count for adding; one group with some struck out for taking away. */
 export function Counters({ a, b, op }: { a: number; b: number; op: "+" | "-" }) {
   return (
-    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 18, marginBottom: 12, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "clamp(8px, 2.5vw, 18px)", marginBottom: 12 }}>
       {op === "+" ? (
         <>
           <Dots n={a} colour="#3B82F6" />
-          <span style={{ fontSize: 30, fontWeight: 800 }}>+</span>
-          <Dots n={b} colour="#F59E0B" />
+          <span style={{ fontSize: 30, fontWeight: 600 }}>+</span>
+          <Dots n={b} colour="#F28A3B" />
         </>
       ) : <Dots n={a} colour="#3B82F6" crossed={b} />}
     </div>

@@ -100,7 +100,7 @@ test('levels turn stars into somewhere to get to', async () => {
   const source = await readFile(new URL('../app/children/_components/KidUi.tsx', import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, { fileName: 'KidUi.tsx', compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
   const ui = {};
-  new Function('require', 'exports', outputText)(() => ({}), ui);
+  new Function('require', 'exports', outputText)(id => id === 'next/font/local' ? { default: () => ({ className: '' }) } : {}, ui);
   assert.equal(ui.levelFor(0).number, 1);
   assert.equal(ui.levelFor(9).toGo, 1);
   assert.equal(ui.levelFor(10).number, 2);
