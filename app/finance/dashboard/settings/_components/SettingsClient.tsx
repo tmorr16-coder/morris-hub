@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { setAccountHidden, deleteLinkedAccount, disconnectInstitution } from "../actions";
-import { explainSyncFailure } from "@/lib/finance/explain";
+import { bankStatuses } from "@/lib/finance/bank-status";
+import { BankLines } from "../../../_components/BankLines";
 import { shareAccount, revokeShare } from "../share-actions";
 import type { PlatformMember, AccountShare } from "../share-actions";
 
@@ -15,6 +16,7 @@ export interface AccountRow {
   subtype: string | null;
   mask: string | null;
   current_balance: number | null;
+  balance_as_of: string | null;
   is_hidden: boolean;
 }
 
@@ -46,67 +48,6 @@ export interface ItemHealth {
   lastSyncedAt: string | null;
   lastError: string | null;
   lastErrorAt: string | null;
-}
-
-/** "2 hours ago" — coarse is fine here, this is a reassurance, not a log. */
-function ago(iso: string | null): string | null {
-  if (!iso) return null;
-  const ms = Date.now() - new Date(iso).getTime();
-  if (!Number.isFinite(ms) || ms < 0) return null;
-  const mins = Math.floor(ms / 60000);
-  if (mins < 2) return "just now";
-  if (mins < 60) return `${mins} minutes ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
-
-/**
- * One line saying whether this connection is actually working.
- *
- * Sync used to record failures only to the server console, so a link that had
- * been broken for weeks still read "active" and the balances just quietly
- * stopped moving. Green when it last succeeded, amber when it has never synced,
- * red with the reason when the last attempt failed.
- */
-function ConnectionStatus({ health }: { health?: ItemHealth }) {
-  if (!health) return null;
-  const synced = ago(health.lastSyncedAt);
-  const failed = health.status === "error" && health.lastError;
-
-  const tone = failed ? "var(--ios-red)" : synced ? "var(--ios-green)" : "var(--ios-orange, #D9772B)";
-  return (
-    <div className="ios-caption" style={{ color: "var(--ios-label-2)", margin: "0 4px 8px", lineHeight: 1.45 }}>
-      <span style={{ color: tone, fontWeight: 600 }}>
-        {failed ? "Not syncing" : synced ? "Connected" : "Never synced"}
-      </span>
-      {synced && <> · last updated {synced}</>}
-      {failed && (() => {
-        const why = explainSyncFailure(health.lastError);
-        return (
-          <div style={{ marginTop: 3 }}>
-            <div style={{ color: "var(--ios-red)", fontWeight: 600 }}>
-              {why.headline}
-              {ago(health.lastErrorAt) ? <span style={{ fontWeight: 400 }}> · {ago(health.lastErrorAt)}</span> : null}
-            </div>
-            <div style={{ color: "var(--ios-label-2)", marginTop: 2 }}>{why.detail}</div>
-            {synced && (
-              <div style={{ color: "var(--ios-label-3)", marginTop: 2 }}>
-                The balances shown are the ones from {synced}.
-              </div>
-            )}
-            {/* The raw message stays reachable — it is what you need if the
-                explanation above turns out not to fit. */}
-            <details style={{ marginTop: 4 }}>
-              <summary style={{ color: "var(--ios-label-3)", cursor: "pointer" }}>Technical detail</summary>
-              <code style={{ color: "var(--ios-label-2)", wordBreak: "break-word" }}>{health.lastError}</code>
-            </details>
-          </div>
-        );
-      })()}
-    </div>
-  );
 }
 
 export default function SettingsClient({
@@ -432,7 +373,7 @@ export default function SettingsClient({
                 Disconnect
               </button>
             </div>
-            <ConnectionStatus health={itemHealth[itemId]} />
+            <div style={{ margin: "0 0 10px" }}><BankLines banks={bankStatuses([{ id: itemId, institution_name: itemNameById[itemId] ?? null, last_error: itemHealth[itemId]?.lastError ?? null }], accts)} /></div>
             {/* Makes the arithmetic checkable: if SimpleFIN should be sending
                 more accounts than this, the gap is at their end, not a hidden
                 or deleted row here. */}

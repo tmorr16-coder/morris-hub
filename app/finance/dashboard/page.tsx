@@ -12,6 +12,7 @@ import SimpleFinConnect from "./_components/SimpleFinConnect";
 import { summariseCashflow, monthsOfRunway } from "@/lib/finance/spending";
 import { freeToSpend } from "@/lib/finance/free-to-spend";
 import { loadBills } from "@/lib/finance/load";
+import { bankStatuses, isOldBalance, shortDate as balanceDate } from "@/lib/finance/bank-status";
 import { MoneyTabs } from "../_components/MoneyTabs";
 import type { InsightTx } from "@/lib/finance/insights";
 
@@ -36,6 +37,7 @@ interface AccountRow {
   subtype: string | null;
   mask: string | null;
   current_balance: number | null;
+  balance_as_of: string | null;
   iso_currency_code: string;
   is_hidden: boolean;
 }
@@ -81,14 +83,6 @@ function relativeTime(iso: string | null): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-// How fresh a balance timestamp is, for the account-status card.
-function freshnessTone(iso: string | null): "fresh" | "aging" | "stale" {
-  if (!iso) return "stale";
-  const days = (Date.now() - new Date(iso).getTime()) / 86_400_000;
-  if (days <= 2) return "fresh";
-  if (days <= 5) return "aging";
-  return "stale";
-}
 function normName(s: string | null): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24);
 }
@@ -134,7 +128,7 @@ export default async function DashboardPage() {
     ? await service
         .schema("finance")
         .from("accounts")
-        .select("id, item_id, name, official_name, type, subtype, mask, current_balance, iso_currency_code, is_hidden")
+        .select("id, item_id, name, official_name, type, subtype, mask, current_balance, balance_as_of, iso_currency_code, is_hidden")
         .in("item_id", userItemIds)
         .is("deleted_at", null)
         .order("type", { ascending: true })
@@ -468,20 +462,11 @@ export default async function DashboardPage() {
   // ── Account status: freshness + duplicate detection ───────────────────────
   const itemById = new Map(items.map((it) => [it.id, it]));
 
-  // An institution is not updating if the last sync FAILED, regardless of when
-  // it last succeeded. Judging on age alone missed exactly the case that
-  // matters — a connection that broke months ago but whose stale timestamp was
-  // still inside the window, so its balances read as current.
-  const isBroken = (it: ItemRow) => it.status === "error";
-  const isStale = (it: ItemRow) => isBroken(it) || freshnessTone(it.last_synced_at) === "stale";
-  const staleLinked = items.filter(isStale);
-  const brokenLinked = items.filter(isBroken);
-
-  // Which accounts are affected, and how much of the net position rests on
-  // numbers that are no longer being refreshed. The headline figure was
-  // presented with no hint that part of it had stopped moving.
-  const staleItemIds = new Set(staleLinked.map((it) => it.id));
-  const staleAccounts = accounts.filter((a) => staleItemIds.has(a.item_id));
+  // Judged by the date on each balance. One connection spans several banks, and
+  // it can sync perfectly while one of them has been stuck for weeks.
+  const behindBanks = bankStatuses(items, accounts).filter((b) => b.behind);
+  const staleAccounts = accounts.filter((a) => isOldBalance(a.balance_as_of));
+  const oldChecking = checking.filter((a) => isOldBalance(a.balance_as_of));
   const staleValue = staleAccounts.reduce((sum, a) => sum + Math.abs(a.current_balance ?? 0), 0);
 
   // Candidate accounts for duplicate detection (linked + imported/manual not
@@ -529,6 +514,7 @@ export default async function DashboardPage() {
               <p>{free.payday ? `Free to spend until payday, ${shortDate(free.payday)}` : "Free to spend for the next two weeks"}</p>
               <strong className="hero-num">{fmtMoney(free.free)}</strong>
               <p>{fmtMoney(free.checking)} in checking, minus {fmtMoney(free.dueTotal)} expected to come out first</p>
+              {oldChecking.length > 0 && <p><b>Not reliable yet:</b> {[...new Set(oldChecking.map((a) => a.official_name || a.name))].join(" and ")} balances are from {balanceDate(oldChecking.map((a) => a.balance_as_of ?? "").sort()[0] || new Date(0).toISOString())}.</p>}
             </div>
           </div>
           {free.due.length > 0 && (
@@ -575,9 +561,8 @@ export default async function DashboardPage() {
             stopped updating, saying so here is the difference between a
             slightly-old total and a quietly wrong one. */}
         {staleValue > 0 && (
-          <div className="ios-footnote" style={{ color: brokenLinked.length ? "var(--ios-red)" : "var(--ios-orange)", marginTop: 4, lineHeight: 1.45 }}>
-            {fmtMoney(staleValue)} of this hasn&rsquo;t been refreshed
-            {brokenLinked.length ? " — a connection is failing" : ""}.
+          <div className="ios-footnote" style={{ color: "var(--danger)", marginTop: 4, lineHeight: 1.45 }}>
+            {fmtMoney(staleValue)} of this comes from balances that are out of date.
           </div>
         )}
 
@@ -725,40 +710,16 @@ export default async function DashboardPage() {
         <div className="ios-list" style={{ margin: "0 16px 8px", padding: 14 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-              <span style={{ width: 9, height: 9, borderRadius: "50%", flexShrink: 0, background: brokenLinked.length ? "var(--ios-red)" : staleLinked.length ? "var(--ios-orange)" : "var(--ios-green)" }} />
               <div>
-                <div className="ios-subhead" style={{ fontWeight: 600 }}>
-                  {/* Counting institutions but saying "accounts" understated it:
-                      one dead connection can hold several accounts. Name both. */}
-                  {brokenLinked.length
-                    ? `${brokenLinked.length} connection${brokenLinked.length > 1 ? "s are" : " is"} not syncing`
-                    : staleLinked.length
-                    ? `${staleLinked.length} connection${staleLinked.length > 1 ? "s" : ""} may be out of date`
-                    : "Balances up to date"}
-                </div>
-                <div className="ios-caption" style={{ color: "var(--ios-label-2)" }}>
+                <div className="ios-subhead" style={{ fontWeight: 600 }}>{behindBanks.length ? `${behindBanks.map((b) => b.name).join(", ")} ${behindBanks.length === 1 ? "is" : "are"} behind` : staleAccounts.length ? "Some balances are old" : "Balances are up to date"}</div>
+                <div className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>
                   {staleAccounts.length > 0
-                    ? `${staleAccounts.length} account${staleAccounts.length > 1 ? "s" : ""} · ${fmtMoney(staleValue)} of the total isn't being refreshed`
-                    : lastSyncAcrossItems ? `Linked accounts synced ${relativeTime(lastSyncAcrossItems)}` : "Manual & imported balances only"}
+                    ? `${staleAccounts.length} account${staleAccounts.length === 1 ? "" : "s"} with older balances, ${fmtMoney(staleValue)} in all`
+                    : lastSyncAcrossItems ? `Synced ${relativeTime(lastSyncAcrossItems)}` : "Only accounts you added by hand"}
                 </div>
-                {/* Name them, so nobody has to open each account to find out
-                    which ones stopped. */}
-                {staleLinked.length > 0 && (
-                  <div className="ios-caption" style={{ color: "var(--ios-label-3)", marginTop: 3, lineHeight: 1.45 }}>
-                    {staleLinked.map((it) => `${it.institution_name}${it.last_synced_at ? ` (${relativeTime(it.last_synced_at)})` : " (never synced)"}`).join(" · ")}
-                  </div>
-                )}
               </div>
             </div>
           </div>
-          {/* Reporting a broken connection without a route to fixing it just
-              moves the problem. This is where the fix lives. */}
-          {staleLinked.length > 0 && (
-            <a href="/finance/dashboard/settings" className="ios-caption"
-              style={{ display: "inline-block", marginTop: 9, color: "var(--ios-tint)", fontWeight: 700, textDecoration: "none" }}>
-              Review connections &amp; reconnect →
-            </a>
-          )}
           {duplicates.length > 0 && (
             <div style={{ marginTop: 11, paddingTop: 10, borderTop: "1px solid var(--ios-separator)" }}>
               <div className="ios-footnote" style={{ color: "var(--ios-orange)", fontWeight: 700, marginBottom: 4 }}>⚠ Possible duplicate{duplicates.length > 1 ? "s" : ""}</div>
@@ -845,14 +806,8 @@ export default async function DashboardPage() {
                   // retirement module already knows which this is.
                   isLiab && rateFor(a.name) != null ? `${rateFor(a.name)!.toFixed(2)}% APR` : null,
                   a.mask ? `····${a.mask}` : null,
-                  // "updated 3 days ago" buried among the other fragments read
-                  // as detail rather than a warning. A stale account now says
-                  // it plainly, because you cannot tell by looking at a balance.
-                  staleItemIds.has(a.item_id)
-                    ? (itemById.get(a.item_id)?.status === "error"
-                        ? "⚠ not syncing"
-                        : `⚠ stale · ${itemById.get(a.item_id)?.last_synced_at ? relativeTime(itemById.get(a.item_id)!.last_synced_at) : "never synced"}`)
-                    : itemById.get(a.item_id)?.last_synced_at ? `updated ${relativeTime(itemById.get(a.item_id)!.last_synced_at)}` : null,
+                  // The balance's own date: a stuck bank can sit inside a working sync.
+                  a.balance_as_of ? `${isOldBalance(a.balance_as_of) ? "old balance, from" : "from"} ${balanceDate(a.balance_as_of)}` : null,
                 ].filter(Boolean).join(" · ") || undefined}
                 trailing={<span className="ios-num" style={isLiab ? { color: "var(--ios-red)" } : undefined}>{isLiab ? `−${fmtMoney(Math.abs(a.current_balance ?? 0))}` : fmtMoney(a.current_balance ?? 0)}</span>}
               />
@@ -919,28 +874,6 @@ export default async function DashboardPage() {
         <Cell lead={<IconBadge color="#8E8E93"><Icons.PlusIcon /></IconBadge>} title="Add or import accounts" href="/finance/dashboard/import" />
       </Group>
 
-      {items.length > 0 && (
-        <Group header="Institutions">
-          {items.map((it) => (
-            <Cell
-              key={it.id}
-              chevron={false}
-              lead={<IconBadge color="var(--ios-tint)"><Icons.WalletIcon /></IconBadge>}
-              title={it.institution_name}
-              // A raw status token told nobody anything. Say whether it works,
-              // and when it broke it now says why.
-              subtitle={it.status === "error" && it.last_error
-                ? it.last_error
-                : it.status === "active" || it.status === "good" ? "Connected" : (it.status ?? "Unknown")}
-              trailing={
-                <span style={{ color: it.status === "error" ? "var(--ios-red)" : "var(--ios-label-2)" }}>
-                  {it.status === "error" ? "Not syncing" : relativeTime(it.last_synced_at)}
-                </span>
-              }
-            />
-          ))}
-        </Group>
-      )}
 
       <div style={{ height: 12 }} />
     </div>
