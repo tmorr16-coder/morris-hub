@@ -7,38 +7,33 @@
 // The school's week comes home on paper; this is where it lives once it has
 // been photographed.
 //
-// The screen is in two halves. Above the line is this week: one checklist of
-// everything owed — words, scripture, the practice the graded papers argued
-// for, anything sent by hand — then the four places a parent goes over and
-// over, in a row that never changes order. Below the line is the record: the
-// dates, the scores, the newsletters, the tutor transcript. That half only
-// grows, so it stays folded.
+// The page answers one question first: what is left this week. Beside it are
+// one box for giving a job and two lines on how it is going. Everything else
+// is behind four rows (practice, school, routine and health, setup), and each
+// of those opens on its own page with one section open at a time.
 //
-// It used to be one flat stack of thirteen open sections in the order the
-// data arrived. That was fine for a week. By the third newsletter and the
-// tenth graded paper the record was most of the screen's height and none of
-// its purpose, and the two things asked for every single evening — the
-// spelling words and the memory verse — were the fourth section and a
-// subtitle line in the eighth.
+// It has been two bigger things before: a flat stack of thirteen open
+// sections, then three tabs of folds with four shortcuts, a pin, an arranger
+// and a finder above them. Both put everything on the page and left the parent
+// to work out which part mattered tonight.
 //
 // Every tap here can be taken back: a word tapped by mistake, a "Did it",
 // a dismissed exercise, a whole scanned document with everything it created.
 
 import KidIpadPanel from "./KidIpadPanel";
 import { MATH_SKILLS, PAGE_COUNTS } from "../_lib/workbook";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { LargeTitle, Group, Cell, IconBadge, Icons, Chip, Sparkline, Segmented } from "@/components/ios";
+import { LargeTitle, Cell, IconBadge, Icons, Chip, Sparkline } from "@/components/ios";
 import type { ChildWorkspaceData, ChildActivity, ChildHealthNote } from "../_lib/children";
 import type { Exercise, SchoolDate, ChildTask } from "../_lib/learning";
 import { resourcesFor, STAPLES, KIND_LABEL } from "../_lib/resources";
 import PathPanel from "./PathPanel";
 import { Fold } from "./Fold";
 import { TopicGroup } from "./TopicGroup";
-import { WeekProgress, WeekRows, type WeekItem } from "./WeekBoard";
-import { useSectionOrder, useLocalValue, writeLocal } from "../_lib/ui-state";
+import { WeekProgress, WeekList, type WeekItem } from "./WeekBoard";
 import {
   logPractice, unlogPractice, setExerciseStatus, markWordPracticed, childDocumentUrls,
   deleteChildDocument, documentImpact, assignTask, deleteTask, reopenTask, rebuildFromDocument, resetWeekPractice, startNewWeek, undoNewWeek, assignPages,
@@ -57,10 +52,15 @@ const CATEGORY_META: Record<string, { color: string; icon: React.ReactNode }> = 
   church: { color: "#B565A7", icon: <Icons.HeartIcon /> },
   other: { color: "var(--ios-orange)", icon: <Icons.SparkleIcon /> },
 };
+/** What each page holds, in reading order. */
+const PAGE_ORDER: Record<string, string[]> = {
+  practice: ["spelling", "scripture", "practice", "path", "resources"],
+  school: ["dates", "school", "progress", "papers", "docs", "past"],
+  setup: ["ipad", "buddy"],
+};
 const DATE_KIND_LABEL: Record<SchoolDate["kind"], string> = { no_school: "No school", early_dismissal: "Early dismissal", field_trip: "Field trip", test: "Test", event: "Event", other: "" };
 const FREQ_LABEL: Record<string, string> = { daily: "daily", three_a_week: "3× a week", weekly: "weekly", once: "once" };
 const SUBJECT_COLOR: Record<string, string> = { spelling: "var(--ios-tint)", handwriting: "#B565A7", reading: "#5B6B9E", decoding: "#5B6B9E", math: "var(--ios-orange)", science: "var(--ios-green)", bible: "#8FA3DC", other: "#8E8E93" };
-const TASK_EMOJI: Record<string, string> = { exercise: "✏️", spelling: "🔤", reading: "📖", custom: "⭐" };
 
 function fmtDate(iso: string, weekday = true): string {
   return new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", weekday ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric" });
@@ -183,10 +183,12 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const showAll = (id: string) => setExpanded((e) => new Set(e).add(id));
   const LIST_CAP = 6;
-  type Tab = "week" | "progress" | "records";
-  const tab = useLocalValue<string>(`ch-tab-${data.childId}`, "week") as Tab;
-  const setTab = (t: Tab) => { writeLocal(`ch-tab-${data.childId}`, t); setOpenExercise(null); setOpenPaper(null); };
-  const [arranging, setArranging] = useState(false);
+  // Which page: nothing for the week, or one of the four areas. It lives in
+  // the address, so Back works and a link can point at a section.
+  const see = params.get("see");
+  const at = params.get("at");
+  const [openSec, setOpenSec] = useState<{ page: string; id: string | null } | null>(null);
+  const weekScroll = useRef(0);
   const [query, setQuery] = useState("");          // what Find runs on
   const [liveQuery, setLiveQuery] = useState("");  // what is in the box
   const [finding, setFinding] = useState(false);
@@ -196,7 +198,6 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     const t = setTimeout(() => setQuery(liveQuery), 250);
     return () => clearTimeout(t);
   }, [liveQuery]);
-  const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
   const [pinned, setPinned] = useState(data.pinnedToToday);
   const [pending, start] = useTransition();
   const db = createClient() as any;
@@ -204,10 +205,13 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   const week = L?.spellingWeek ?? null;
   const kid = firstName(data.name);
 
+  // A page opens at its top, or at the section that was asked for; the week
+  // comes back where it was left.
   useEffect(() => {
-    if (!jump) return;
-    document.getElementById(jump.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [jump]);
+    const scroller = document.querySelector(".ios-scroll");
+    if (at) document.getElementById(at)?.scrollIntoView({ block: "start" });
+    else scroller?.scrollTo(0, see ? 0 : weekScroll.current);
+  }, [see, at]);
 
   // Each notice owns its own timeout: a new one replaces the old because the
   // effect's cleanup runs first. `at` makes every call a distinct value, so
@@ -283,13 +287,13 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     const words = [...week.words, ...week.sightWords];
     start(async () => {
       const r = await assignTask({
-        childId: data.childId, kind: "spelling", title: `Practise this week's words${week.pattern ? ` — ${week.pattern}` : ""}`,
+        childId: data.childId, kind: "spelling", title: `Practice this week's words${week.pattern ? ` — ${week.pattern}` : ""}`,
         instructions: "Listen to each word, then spell it.", payload: { words },
       });
       if (r.error) { say(`Couldn't send: ${r.error}`); return; }
       if (r.id) {
         setSent((s) => new Set(s).add("words"));
-        setTasks((t) => [{ id: r.id!, kind: "spelling", exerciseId: null, title: "Practise this week's words", instructions: null, payload: { words }, assignedOn: new Date().toISOString().slice(0, 10), dueOn: null, completedAt: null, stars: 0, childNote: null }, ...t]);
+        setTasks((t) => [{ id: r.id!, kind: "spelling", exerciseId: null, title: "Practice this week's words", instructions: null, payload: { words }, assignedOn: new Date().toISOString().slice(0, 10), dueOn: null, completedAt: null, stars: 0, childNote: null }, ...t]);
         say(`Sent ${words.length} words to ${kid}'s screen.`);
       }
     });
@@ -400,13 +404,12 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   const today = activities.filter((a) => !a.completed);
   const done = activities.filter((a) => a.completed);
   const openNotes = healthNotes.filter((h) => !h.resolved);
-  const openTasks = tasks.filter((t) => !t.completedAt);
 
   const trends = trendsBySubject(L?.assessments ?? []);
   const watch = trends[0] ?? null;
   const wordsPracticed = week ? week.words.filter((w) => (practiced[w] ?? 0) > 0).length : 0;
   const totalWords = week ? week.words.length + week.sightWords.length : 0;
-  const allWordsPractised = week ? [...week.words, ...week.sightWords].every((w) => (practiced[w] ?? 0) > 0) : false;
+  const allWordsPracticed = week ? [...week.words, ...week.sightWords].every((w) => (practiced[w] ?? 0) > 0) : false;
   const newsletter = L?.latestNewsletter;
   const nx = newsletter?.extracted;
 
@@ -484,10 +487,10 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   // sections down; they are the most repeated thing the school asks for, so
   // they get a section and a place in the checklist.
   const scripture = [
-    nx?.memory_verse ? { key: "verse", label: "Memory verse", glyph: "\u{1F4D6}", text: nx.memory_verse } : null,
-    nx?.recitation ? { key: "recitation", label: "Recitation", glyph: "\u{1F5E3}️", text: nx.recitation } : null,
-    nx?.read_aloud ? { key: "readaloud", label: "Read aloud", glyph: "\u{1F4DA}", text: nx.read_aloud } : null,
-  ].filter(Boolean) as { key: string; label: string; glyph: string; text: string }[];
+    nx?.memory_verse ? { key: "verse", label: "Memory verse", text: nx.memory_verse } : null,
+    nx?.recitation ? { key: "recitation", label: "Recitation", text: nx.recitation } : null,
+    nx?.read_aloud ? { key: "readaloud", label: "Read aloud", text: nx.read_aloud } : null,
+  ].filter(Boolean) as { key: string; label: string; text: string }[];
 
   const requests = (nx?.parent_requests ?? []) as string[];
 
@@ -509,7 +512,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   // 81 exercises under 78 free-text skills was a backlog, not a plan. The
   // planner in ../_lib/practice.ts picks tonight — a few things, dealt across
   // subjects, about twenty minutes — and everything else is browsable by
-  // subject, shut, with a way to archive what has sat unpractised.
+  // subject, shut, with a way to archive what has sat unpracticed.
   const todayIso = new Date().toISOString().slice(0, 10);
   const plan = planTonight(exercises, todayIso, 4);
   const tonightIds = new Set(plan.tonight.map((e) => e.id));
@@ -547,12 +550,11 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     weekItems.push({
       key: "spelling",
       group: "Words",
-      glyph: "\u{1F524}",
       label: "Spelling words",
-      detail: [week.pattern, week.testOn ? `test ${soon(week.testOn)}` : null].filter(Boolean).join(" · ") || null,
+      detail: [week.pattern, week.testOn ? `test ${soon(week.testOn)}` : null].filter(Boolean).join(", ") || null,
       progress: { done: wordsPracticed + week.sightWords.filter((w) => (practiced[w] ?? 0) > 0).length, total: totalWords },
-      done: allWordsPractised,
-      href: "#spelling",
+      done: allWordsPracticed,
+      section: "spelling",
       action: isGuardian ? { label: sent.has("words") || wordTask ? "Sent" : "Send", run: sendWords, disabled: sent.has("words") || !!wordTask, muted: sent.has("words") || !!wordTask } : null,
     });
   }
@@ -563,12 +565,11 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     weekItems.push({
       key: sc.key,
       group: "Scripture and memory",
-      glyph: sc.glyph,
       label: sc.label,
       detail: sc.text,
       done: !!t?.completedAt,
-      href: "#scripture",
-      action: isGuardian ? { label: t ? (t.completedAt ? "Done ✓" : "Sent") : "Send", run: () => sendTitled(sc.label, sc.text, "reading"), disabled: !!t, muted: !!t } : null,
+      section: "scripture",
+      action: isGuardian ? { label: t ? (t.completedAt ? "Done" : "Sent") : "Send", run: () => sendTitled(sc.label, sc.text, "reading"), disabled: !!t, muted: !!t } : null,
     });
   }
 
@@ -578,12 +579,11 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     weekItems.push({
       key: `ex-${ex.id}`,
       group: "Practice",
-      glyph: "✏️",
       label: ex.title,
-      detail: [ex.minutes ? `${ex.minutes} min` : null, FREQ_LABEL[ex.frequency], ex.streak > 0 ? `${ex.streak}-day streak` : null].filter(Boolean).join(" · "),
+      detail: [ex.minutes ? `${ex.minutes} min` : null, FREQ_LABEL[ex.frequency], ex.streak > 0 ? `${ex.streak}-day streak` : null].filter(Boolean).join(", "),
       done: ex.doneToday,
-      href: "#practice",
-      action: { label: ex.doneToday ? "Done ✓" : "Did it", run: () => toggleDone(ex), disabled: pending, muted: ex.doneToday },
+      section: "practice",
+      action: { label: ex.doneToday ? "Done" : "Did it", run: () => toggleDone(ex), disabled: pending, muted: ex.doneToday },
     });
   }
 
@@ -593,11 +593,10 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     weekItems.push({
       key: `req-${r}`,
       group: "Asked by the teacher",
-      glyph: "\u{1F514}",
       label: r,
       detail: "Asked for in the newsletter",
       done: !!t?.completedAt,
-      action: isGuardian ? { label: t ? (t.completedAt ? "Done ✓" : "Sent") : "Send", run: () => sendTitled(r, null, "custom"), disabled: !!t, muted: !!t } : null,
+      action: isGuardian ? { label: t ? (t.completedAt ? "Done" : "Sent") : "Send", run: () => sendTitled(r, null, "custom"), disabled: !!t, muted: !!t } : null,
     });
   }
 
@@ -608,9 +607,8 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     weekItems.push({
       key: `task-${t.id}`,
       group: "Sent by hand",
-      glyph: TASK_EMOJI[t.kind] ?? "⭐",
       label: t.title,
-      detail: t.completedAt ? `Done · ${"⭐".repeat(Math.max(1, t.stars))}` : `On ${kid}'s screen`,
+      detail: t.completedAt ? null : `On ${kid}'s screen`,
       done: !!t.completedAt,
       action: isGuardian
         ? t.completedAt
@@ -633,49 +631,43 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   const kidHref = `/children/${data.childId}/kid`;
 
   // ── The sections ────────────────────────────────────────────────────────
-  // Built as data rather than written straight into the tree, because the
-  // order is the reader's to choose. What one parent checks nightly the other
-  // never opens, and the useful order in September is not the useful order in
-  // May. Everything below the four tiles is a fold, and every fold can move.
+  // Built as data so that each page can take its own, and Find can search them
+  // all.
+  type Area = "week" | "give" | "practice" | "school" | "care" | "setup";
   interface Section {
     id: string;
     title: string;
     count?: number | string;
     summary?: string;
-    defaultOpen?: boolean;
     accessory?: React.ReactNode;
     body: React.ReactNode;
     /** Plain text for Find. A section with none is simply never a result. */
     search?: Hit[];
-    /** Which of the three screens the section lives on. */
-    tab: "week" | "progress" | "records";
+    /** Which page the section lives on. */
+    area: Area;
   }
   const sections: Section[] = [];
 
   sections.push({
     id: "week",
-    tab: "week",
-    title: sourceStale && sourceWeek ? `Latest week on file · ${fmtDate(sourceWeek, false)}` : "This week",
-    defaultOpen: true,
-    accessory: <>{weekSource}<WeekProgress items={weekItems} weekLabel={week?.weekStart ? `Week of ${fmtDate(week.weekStart, false)}${week.testOn ? ` · spelling test ${soon(week.testOn)}` : ""}` : "Everything owed this week"} /></>,
-    summary: weekItems.length === 0 ? undefined : `${weekItems.filter((i) => !i.done).length} still to do.`,
+    area: "week",
+    title: "This week",
     search: weekItems.map((it) => hit(`w-${it.key}`, it.label, it.detail, `${it.group} ${it.done ? "done" : "to do"}`)),
-    body: <WeekRows items={weekItems} keyPrefix={`ch-topic-week-${data.childId}`} emptyNote="Nothing set for this week yet. Photograph the newsletter or a graded paper and the week fills itself in." />,
+    body: null,
   });
 
   if (week) {
-    const practisedCount = wordsPracticed + week.sightWords.filter((w) => (practiced[w] ?? 0) > 0).length;
+    const practicedCount = wordsPracticed + week.sightWords.filter((w) => (practiced[w] ?? 0) > 0).length;
     sections.push({
       id: "spelling",
-      tab: "week",
+      area: "practice",
       title: "Spelling this week",
-      count: `${practisedCount}/${totalWords}`,
-      defaultOpen: false,
+      count: `${practicedCount}/${totalWords}`,
       accessory: <div style={{ padding: "0 var(--ios-gutter) 6px", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}><span className="ios-caption" style={{ color: "var(--ios-label-3)" }}>Week of {fmtDate(week.weekStart, false)}</span><SourceChip doc={sourceOf(week.documentId)} onOpen={openDoc} /></div>,
-      summary: `${week.pattern ?? `${totalWords} words`}${week.testOn ? ` · test ${soon(week.testOn)}` : ""}.`,
+      summary: `${week.pattern ?? `${totalWords} words`}${week.testOn ? `, test ${soon(week.testOn)}` : ""}.`,
       search: [
         ...(week.pattern ? [hit("sp-pattern", week.pattern, week.testOn ? `Test ${fmtDate(week.testOn)}` : null, "spelling pattern")] : []),
-        ...week.words.map((w) => hit(`sp-${w}`, w, (practiced[w] ?? 0) > 0 ? `Practised ${practiced[w]}×` : "Not practised yet", "spelling word")),
+        ...week.words.map((w) => hit(`sp-${w}`, w, (practiced[w] ?? 0) > 0 ? `Practiced ${practiced[w]}×` : "Not practiced yet", "spelling word")),
         ...week.sightWords.map((w) => hit(`sw-${w}`, w, "Sight word", "spelling sight word")),
       ],
       body: (
@@ -695,7 +687,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
               {isGuardian && <button type="button" className="ios-btn--plain" onClick={resetPractice} style={{ color: "var(--ios-label-3)", fontSize: 13 }}>Reset</button>}
             </div>
           </div>
-          <p className="ios-group-footer ios-footnote">Tap a word each time you practise it together. Sight words are in colour.</p>
+          <p className="ios-group-footer ios-footnote">Tap a word each time you practice it together. Sight words are already in color.</p>
         </>
       ),
     });
@@ -704,10 +696,9 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   if (scripture.length > 0) {
     sections.push({
       id: "scripture",
-      tab: "week",
+      area: "practice",
       title: "Scripture this week",
       count: scripture.length,
-      defaultOpen: false,
       accessory: <div style={{ padding: "0 var(--ios-gutter) 6px", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>{newsletter?.weekStart && <span className="ios-caption" style={{ color: "var(--ios-label-3)" }}>Week of {fmtDate(newsletter.weekStart, false)}</span>}<SourceChip doc={newsletter} onOpen={openDoc} /></div>,
       summary: scripture.map((sc) => sc.label).join(", ") + ".",
       search: scripture.map((sc) => hit(`sc-${sc.key}`, sc.label, sc.text, "scripture memory verse recitation")),
@@ -720,7 +711,6 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
                 <Cell
                   key={sc.key}
                   chevron={false}
-                  lead={<span style={{ fontSize: 22, width: 30, textAlign: "center" }}>{sc.glyph}</span>}
                   title={sc.label}
                   subtitle={<span style={{ whiteSpace: "pre-wrap", lineHeight: 1.45 }}>{sc.text}</span>}
                   trailing={isGuardian ? (
@@ -732,42 +722,35 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
               );
             })}
           </div>
-          <p className="ios-group-footer ios-footnote">The same three every week. Send one and it waits on the child&rsquo;s screen, which reads it aloud.</p>
+          <p className="ios-group-footer ios-footnote">Send one and Buddy reads it aloud.</p>
         </>
       ),
     });
   }
 
   if (L) {
-    const renderExercise = (ex: Exercise, i: number, compact = false) => {
+    const renderExercise = (ex: Exercise, i: number) => {
       const openEx = openExercise === ex.id;
       const sub = subjectOf(ex.skill, ex.title);
       return (
         <div key={ex.id} style={{ borderTop: i === 0 ? undefined : "1px solid var(--ios-separator)" }}>
-          <Cell
-            chevron={false}
-            onClick={() => setOpenExercise(openEx ? null : ex.id)}
-            lead={<IconBadge color={ex.doneToday ? "var(--ios-green)" : "var(--ios-orange)"}>{ex.doneToday ? <Icons.ChecklistIcon /> : <Icons.SparkleIcon />}</IconBadge>}
-            title={ex.title}
-            subtitle={compact
-              ? `${sub} · ${ex.minutes ? `${ex.minutes} min · ` : ""}${FREQ_LABEL[ex.frequency]}`
-              : <><span>{ex.rationale}</span><span style={{ display: "block", color: "var(--ios-label-3)" }}>{sub} · {ex.minutes ? `${ex.minutes} min · ` : ""}{FREQ_LABEL[ex.frequency]}{ex.streak > 0 ? ` · ${ex.streak}-day streak` : ""}</span></>}
-            trailing={
-              <button type="button" className="ios-btn--plain" disabled={pending} onClick={(e) => { e.stopPropagation(); toggleDone(ex); }} style={{ color: ex.doneToday ? "var(--ios-green)" : "var(--ios-tint)", fontWeight: 600, whiteSpace: "nowrap" }}>
-                {ex.doneToday ? "Done ✓" : "Did it"}
-              </button>
-            }
-          />
+          <div className="line" style={{ padding: "9px 16px" }}>
+            <button type="button" className="line-main" aria-expanded={openEx} onClick={() => setOpenExercise(openEx ? null : ex.id)}>
+              <b>{ex.title}</b>
+              <small>{[sub, ex.minutes ? `${ex.minutes} min` : null, FREQ_LABEL[ex.frequency], ex.streak > 0 ? `${ex.streak}-day streak` : null].filter(Boolean).join(", ")}</small>
+            </button>
+            <button type="button" className="text-btn" disabled={pending} aria-label={`${ex.doneToday ? "Done" : "Did it"}: ${ex.title}`} onClick={() => toggleDone(ex)} style={ex.doneToday ? { color: "var(--ios-label-2)" } : undefined}>{ex.doneToday ? "Done" : "Did it"}</button>
+          </div>
           {openEx && (
             <div style={{ padding: "4px 16px 14px 16px", borderTop: "1px solid var(--ios-separator)" }}>
-              {compact && ex.rationale && <div className="ios-footnote" style={{ color: "var(--ios-label-2)", margin: "8px 0 4px" }}>{ex.rationale}</div>}
+              {ex.rationale && <div className="ios-footnote" style={{ color: "var(--ios-label-2)", margin: "8px 0 4px" }}>{ex.rationale}</div>}
               {ex.skill && <div className="ios-caption" style={{ color: "var(--ios-label-3)",  margin: "8px 0 4px" }}>{ex.skill}</div>}
               {ex.steps && <div className="ios-subhead" style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{ex.steps}</div>}
               {ex.materials && <div className="ios-caption" style={{ color: "var(--ios-label-2)", marginTop: 8 }}>Have ready: {ex.materials}</div>}
               {sourceOf(ex.documentId) && <div style={{ marginTop: 8 }}><SourceChip doc={sourceOf(ex.documentId)} onOpen={openDoc} /></div>}
               <div style={{ display: "flex", gap: 14, marginTop: 10, flexWrap: "wrap" }}>
                 {isGuardian && <button type="button" className="ios-btn--plain" disabled={sent.has(ex.id)} onClick={() => sendExercise(ex)} style={{ color: sent.has(ex.id) ? "var(--ios-green)" : "var(--ios-tint)", fontWeight: 700 }}>{sent.has(ex.id) ? `Sent to ${kid} ✓` : `Send to ${kid}'s screen`}</button>}
-                <button type="button" className="ios-btn--plain" onClick={() => dismiss(ex, "done")} style={{ color: "var(--ios-label-2)" }}>Mastered — retire it</button>
+                <button type="button" className="ios-btn--plain" onClick={() => dismiss(ex, "done")} style={{ color: "var(--ios-label-2)" }}>Mastered</button>
                 <button type="button" className="ios-btn--plain" onClick={() => dismiss(ex, "dismissed")} style={{ color: "var(--ios-label-3)" }}>Archive</button>
               </div>
             </div>
@@ -778,11 +761,10 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     const left = plan.tonight.length - plan.doneTonight;
     sections.push({
       id: "practice",
-      tab: "week",
-      title: "Practice tonight",
+      area: "practice",
+      title: "Practice exercises",
       count: plan.tonight.length ? `${plan.doneTonight}/${plan.tonight.length}` : undefined,
-      defaultOpen: false,
-      summary: exercises.length === 0 ? "Nothing planned yet." : plan.tonight.length === 0 ? "Nothing owed tonight." : left === 0 ? "Tonight is done." : `${left} to do · about ${plan.minutes} min · ${exercises.length} on file.`,
+      summary: exercises.length === 0 ? "Nothing planned yet." : plan.tonight.length === 0 ? "Nothing owed tonight." : left === 0 ? "Tonight is done." : `${left} to do, about ${plan.minutes} min, ${exercises.length} on file.`,
       search: exercises.map((ex) => hit(`ex-${ex.id}`, ex.title, ex.rationale, `${subjectOf(ex.skill, ex.title)} ${ex.skill ?? ""} ${ex.steps ?? ""} ${ex.materials ?? ""} ${FREQ_LABEL[ex.frequency]}`)),
       body: (
         <>
@@ -803,7 +785,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
           {plan.alsoDue.length > 0 && (
             <div className="ios-list" style={{ margin: "10px var(--ios-gutter) 0", overflow: "hidden", padding: 0 }}>
               <TopicGroup storageKey={`ch-topic-prac-${data.childId}-also`} title="Also due, not picked tonight" done={0} total={plan.alsoDue.length} first defaultOpen={false}>
-                {plan.alsoDue.slice(0, 12).map((ex, i) => renderExercise(ex, i, true))}
+                {plan.alsoDue.slice(0, 12).map((ex, i) => renderExercise(ex, i))}
                 {plan.alsoDue.length > 12 && <div className="ios-caption" style={{ color: "var(--ios-label-3)", padding: "8px 16px 12px" }}>and {plan.alsoDue.length - 12} more under their subjects below</div>}
               </TopicGroup>
             </div>
@@ -818,7 +800,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
                   const list = bySubject.get(sub)!;
                   return (
                     <TopicGroup key={sub} storageKey={`ch-topic-prac-${data.childId}-${sub}`} title={sub} done={list.filter((e) => e.doneToday).length} total={list.length} first={gi === 0} defaultOpen={false}>
-                      {[...list].sort((x, y) => Number(tonightIds.has(y.id)) - Number(tonightIds.has(x.id)) || Number(y.doneToday) - Number(x.doneToday) || y.createdAt.localeCompare(x.createdAt)).map((ex, i) => renderExercise(ex, i, true))}
+                      {[...list].sort((x, y) => Number(tonightIds.has(y.id)) - Number(tonightIds.has(x.id)) || Number(y.doneToday) - Number(x.doneToday) || y.createdAt.localeCompare(x.createdAt)).map((ex, i) => renderExercise(ex, i))}
                     </TopicGroup>
                   );
                 })}
@@ -831,18 +813,18 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
             <div style={{ margin: "12px var(--ios-gutter) 0", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
               {!confirmArchive ? (
                 <button type="button" className="ios-btn--plain" onClick={() => setConfirmArchive(true)} style={{ color: "var(--ios-label-2)", fontSize: 13 }}>
-                  Tidy up: archive {staleOnes.length} exercises older than three weeks that were never practised
+                  Tidy up: archive {staleOnes.length} exercises older than three weeks that were never practiced
                 </button>
               ) : (
                 <>
                   <span className="ios-footnote" style={{ color: "var(--ios-label-2)" }}>Archive {staleOnes.length}? They go, not get deleted — Undo is offered after.</span>
-                  <button type="button" className="ios-btn ios-btn--primary" onClick={() => archive(staleOnes.map((e) => e.id), `${staleOnes.length} unpractised exercises`)} style={{ fontSize: 14 }}>Yes, archive</button>
+                  <button type="button" className="ios-btn ios-btn--primary" onClick={() => archive(staleOnes.map((e) => e.id), `${staleOnes.length} unpracticed exercises`)} style={{ fontSize: 14 }}>Yes, archive</button>
                   <button type="button" className="ios-btn--plain" onClick={() => setConfirmArchive(false)} style={{ color: "var(--ios-label-3)", fontSize: 14 }}>Keep them</button>
                 </>
               )}
             </div>
           )}
-          <p className="ios-group-footer ios-footnote">Tonight is picked by how often each exercise is owed — daily, three times a week, weekly, once — and dealt across subjects so four maths drills never make an evening. Tap one for the steps; tap Done again to take it back.</p>
+          <p className="ios-group-footer ios-footnote">Four are picked each night across subjects. Tap one for the steps.</p>
         </>
       ),
     });
@@ -851,10 +833,9 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   if (resourceSections.length > 0) {
     sections.push({
       id: "resources",
-      tab: "records",
-      title: "More practice",
+      area: "practice",
+      title: "Practice websites",
       count: resourceSections.reduce((n, sec) => n + sec.items.length, 0) + STAPLES.length,
-      defaultOpen: false,
       summary: `Free sites for ${resourceSections.map((sec) => sec.label).join(", ")}, chosen for what ${kid} is working on now.`,
       search: [
         ...resourceSections.flatMap((sec) => sec.items.map((r) => hit(`rs-${r.url}`, r.name, r.note, `${sec.label} ${KIND_LABEL[r.kind]}`, r.url))),
@@ -886,10 +867,9 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     const onScreen = handSent.filter((t) => !t.completedAt);
     sections.push({
       id: "send",
-      tab: "week",
-      title: `Send ${kid} a job`,
+      area: "give",
+      title: `Set pages for ${kid}`,
       count: onScreen.length || undefined,
-      defaultOpen: false,
       summary: onScreen.length
         ? `${onScreen.length} waiting on ${kid}'s screen: ${onScreen.map((t) => t.title).join(" · ")}`
         : `Type a job in your own words and it appears on ${kid}'s screen as a card he can tap, hear read aloud, and finish for a star.`,
@@ -900,9 +880,9 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
               the skill and how many; he does them with the pencil; the marks
               come back on the job. */}
           <div className="ios-list" style={{ margin: "0 var(--ios-gutter) 12px", padding: "12px 16px 14px" }}>
-            <div className="ios-subhead" style={{ fontWeight: 700, marginBottom: 4 }}>Assign pencil pages</div>
+            <div className="ios-subhead" style={{ fontWeight: 700, marginBottom: 4 }}>Pencil pages</div>
             <p className="ios-footnote" style={{ color: "var(--ios-label-2)", margin: "0 0 10px", lineHeight: 1.45 }}>
-              {kid} writes each answer with the pencil and it marks itself. A math set opens with Buddy&rsquo;s short lesson. When it is done you will see the score and what to practise here.
+              {kid} writes the answers with the pencil. They mark themselves, and the score comes back here.
             </p>
             <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
               <Chip small selected={pagesKind === "math"} onClick={() => setPagesKind("math")}>Math</Chip>
@@ -929,34 +909,14 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
             </button>
           </div>
 
-          <div className="ios-list" style={{ margin: "0 var(--ios-gutter)", padding: "12px 16px 14px" }}>
-            <p className="ios-footnote" style={{ color: "var(--ios-label-2)", margin: "0 0 10px", lineHeight: 1.45 }}>
-              A job in your own words. It appears on {kid}&rsquo;s screen as a card: he taps it, Buddy reads it to him, and he gets a star when he marks it done. It shows up in the week&rsquo;s checklist under <em>Sent by hand</em>.
-            </p>
-            {/* A column, not a row: .ios-btn--primary is full-width by design, and
-                beside the box in a row it took the whole width and left the box
-                with none. A two-line area also fits a job as people write them. */}
-            <textarea
-              value={customTask}
-              onChange={(e) => setCustomTask(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendCustom(); } }}
-              rows={2}
-              placeholder={`e.g. Read one page of Farmer Boy to Mom`}
-              aria-label={`A job for ${kid}`}
-              style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", borderRadius: 12, border: "1px solid var(--ios-separator)", background: "var(--ios-cell)", color: "var(--ios-label)", fontSize: 17, lineHeight: 1.4, fontFamily: "inherit", resize: "none" }}
-            />
-            <button type="button" className="ios-btn ios-btn--primary" disabled={!customTask.trim() || pending} onClick={sendCustom} style={{ marginTop: 10, opacity: !customTask.trim() || pending ? 0.5 : 1 }}>
-              {pending ? "Sending…" : `Send to ${kid}'s screen`}
-            </button>
-          </div>
           {handSent.length > 0 && (
             <div className="ios-list" style={{ margin: "10px var(--ios-gutter) 0" }}>
               {onScreen.map((t) => (
-                <Cell key={t.id} chevron={false} lead={<span style={{ fontSize: 22, width: 30, textAlign: "center" }}>⭐</span>} title={t.title} subtitle={`On ${kid}'s screen · sent ${fmtDate(t.assignedOn, false)}`}
+                <Cell key={t.id} chevron={false} title={t.title} subtitle={`On ${kid}'s screen · sent ${fmtDate(t.assignedOn, false)}`}
                   trailing={<button type="button" className="ios-btn--plain" onClick={() => removeTask(t)} style={{ color: "var(--ios-label-3)" }}>Take back</button>} />
               ))}
               {handSent.filter((t) => t.completedAt).map((t) => (
-                <Cell key={t.id} chevron={false} lead={<span style={{ fontSize: 22, width: 30, textAlign: "center", opacity: 0.5 }}>✅</span>} title={<span style={{ color: "var(--ios-label-2)", textDecoration: "line-through" }}>{t.title}</span>} subtitle={`Done today · ${"⭐".repeat(Math.max(1, t.stars))}${t.childNote ? ` · “${t.childNote}”` : ""}`}
+                <Cell key={t.id} chevron={false} title={<span style={{ color: "var(--ios-label-2)", textDecoration: "line-through" }}>{t.title}</span>} subtitle={`${t.stars} star${t.stars === 1 ? "" : "s"}${t.childNote ? `. “${t.childNote}”` : ""}`}
                   trailing={<button type="button" className="ios-btn--plain" onClick={() => reopen(t)} style={{ color: "var(--ios-label-3)" }}>Undo</button>} />
               ))}
             </div>
@@ -969,10 +929,10 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   if (L && L.upcomingDates.length > 0) {
     sections.push({
       id: "dates",
-      tab: "week",
+      area: "school",
       title: "Coming up",
       count: L.upcomingDates.length,
-      summary: `Next: ${L.upcomingDates[0].title} · ${soon(L.upcomingDates[0].date)}.`,
+      summary: `Next: ${L.upcomingDates[0].title}, ${soon(L.upcomingDates[0].date)}.`,
       search: L.upcomingDates.map((d, i) => hit(`dt-${i}`, d.title, `${fmtDate(d.date)}${DATE_KIND_LABEL[d.kind] ? ` · ${DATE_KIND_LABEL[d.kind]}` : ""}`, `${d.note ?? ""} ${d.kind}`)),
       body: (
         <div className="ios-list" style={{ margin: "0 var(--ios-gutter)" }}>
@@ -988,11 +948,10 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     const on = L.path.filter((p) => p.started);
     sections.push({
       id: "path",
-      tab: "progress",
-      title: `${kid}'s own path`,
+      area: "practice",
+      title: "Daily practice with Buddy",
       count: on.length ? `${on.reduce((n, p) => n + p.solid, 0)} solid` : undefined,
       summary: on.length ? on.map((p) => `${p.label}: ${p.current?.title ?? "finished"}`).join(". ") + "." : "Daily practice at their own pace, apart from school work. Not started yet.",
-      defaultOpen: true,
       search: L.path.flatMap((p) => p.skills.map((k) => hit(`pt-${k.id}`, k.title, `${p.label}, ${k.state === "solid" ? "solid" : k.state === "current" ? "working on it" : "still ahead"}`, `path skill grade ${k.grade}`))),
       body: <PathPanel childId={data.childId} first={kid} gradeLabel={L.gradeLabel} path={L.path} kidHref={kidHref} canEdit={isGuardian} />,
     });
@@ -1001,7 +960,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   if (L && L.assessments.length > 0) {
     sections.push({
       id: "progress",
-      tab: "progress",
+      area: "school",
       title: "How it's going",
       count: `${trends.length} subject${trends.length === 1 ? "" : "s"}`,
       summary: watch ? `Weakest is ${watch.label} at ${watch.latest}%, across ${L.assessments.length} graded paper${L.assessments.length === 1 ? "" : "s"}.` : undefined,
@@ -1046,11 +1005,10 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     const olderPapers = allPapers.length - papers.length;
     sections.push({
       id: "papers",
-      tab: "progress",
+      area: "school",
       title: "Graded papers",
       count: papers.length,
-      accessory: olderPapers > 0 ? <div className="ios-caption" style={{ padding: "0 var(--ios-gutter) 6px", color: "var(--ios-label-3)" }}>Last four weeks. {olderPapers} older paper{olderPapers === 1 ? " is" : "s are"} kept with {olderPapers === 1 ? "its" : "their"} week: pick it in the week strip on This week.</div> : undefined,
-      defaultOpen: true,
+      accessory: olderPapers > 0 ? <div className="ios-caption" style={{ padding: "0 var(--ios-gutter) 6px", color: "var(--ios-label-3)" }}>Last four weeks. {olderPapers} older paper{olderPapers === 1 ? " is" : "s are"} kept with {olderPapers === 1 ? "its" : "their"} week: open Past weeks on This week.</div> : undefined,
       summary: papers.length === 0 ? "None came home in the last four weeks." : `${papers.length} paper${papers.length === 1 ? "" : "s"} in the last four weeks. Tap one for the teacher's note and what went wrong.`,
       search: papers.map((a) => hit(`pp-${a.id}`, a.title, `${SUBJECT_LABEL[a.subject] ?? a.subject}${a.score != null && a.outOf ? ` · ${a.score}/${a.outOf}` : ""}`, `${a.teacherFeedback ?? ""} ${a.observations.join(" ")} ${a.items.map((i) => i.prompt).join(" ")}`)),
       body: (
@@ -1116,7 +1074,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
           {papers.length > LIST_CAP && !expanded.has("papers") && (
             <button type="button" className="ios-btn--plain" onClick={() => showAll("papers")} style={{ margin: "8px var(--ios-gutter) 0", color: "var(--ios-tint)", fontWeight: 600, fontSize: 14 }}>Show all {papers.length} papers</button>
           )}
-          <p className="ios-group-footer ios-footnote">Each paper as the reader saw it. The red items are the ones to practise; Practice tonight was built from them.</p>
+          <p className="ios-group-footer ios-footnote">Each paper as the reader saw it. The red items are the ones to practice; Practice tonight was built from them.</p>
         </>
       ),
     });
@@ -1125,11 +1083,11 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   if (nx && (nx.academics?.length ?? 0) > 0) {
     sections.push({
       id: "school",
-      tab: "week",
+      area: "school",
       title: "This week at school",
       count: nx.academics?.length ?? 0,
       accessory: <div style={{ padding: "0 var(--ios-gutter) 6px", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>{newsletter?.weekStart && <span className="ios-caption" style={{ color: "var(--ios-label-3)" }}>Week of {fmtDate(newsletter.weekStart, false)}</span>}<SourceChip doc={newsletter} onOpen={openDoc} /></div>,
-      summary: `${(nx.academics ?? []).map((a) => a.subject).join(", ")}${newsletter?.docDate ? ` · newsletter of ${fmtDate(newsletter.docDate, false)}` : ""}.`,
+      summary: `${(nx.academics ?? []).map((a) => a.subject).join(", ")}${newsletter?.docDate ? `, newsletter of ${fmtDate(newsletter.docDate, false)}` : ""}.`,
       search: (nx.academics ?? []).map((a, i) => hit(`ac-${i}`, a.subject, a.topics.join(" · "), "this week at school")),
       body: (
         <div className="ios-list" style={{ margin: "0 var(--ios-gutter)" }}>
@@ -1143,7 +1101,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     const ka = data.kidAccess;
     sections.push({
       id: "ipad",
-      tab: "records",
+      area: "setup",
       title: `${kid}'s iPad`,
       count: ka ? ka.devices.length : undefined,
       summary: !ka ? "Not set up yet."
@@ -1156,7 +1114,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   if (isGuardian && L) {
     sections.push({
       id: "buddy",
-      tab: "records",
+      area: "setup",
       title: `What ${kid} asked Buddy`,
       count: L.tutorRecent.length,
       summary: L.tutorRecent.length === 0 ? "Nothing yet. Everything Buddy and the child say to each other is kept here for you." : `Latest: “${L.tutorRecent[0].content.replace(/\[\[([^\]]+)\]\]/g, "$1").slice(0, 70)}…”`,
@@ -1175,9 +1133,10 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
   if (L && L.documents.length > 0) {
     sections.push({
       id: "docs",
-      tab: "records",
-      title: "From school",
+      area: "school",
+      title: "Papers and newsletters",
       count: L.documents.length,
+      accessory: weekSource,
       summary: `${L.documents.length} scanned page${L.documents.length === 1 ? "" : "s"}, newest ${L.documents[0].docDate ? fmtDate(L.documents[0].docDate, false) : "recently"}.`,
       search: L.documents.map((d) => hit(`dc-${d.id}`, d.title, d.docDate ? fmtDate(d.docDate, false) : null, `${d.summary ?? ""} ${d.kind.replace("_", " ")}`)),
       body: (
@@ -1209,7 +1168,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
 
   sections.push({
     id: "routine",
-    tab: "records",
+    area: "care",
     title: "Routine and health",
     count: today.length + openNotes.length,
     summary: today.length === 0 && openNotes.length === 0 ? "Nothing on the list, no notes for the next visit." : `${today.length} on the routine, ${openNotes.length} note${openNotes.length === 1 ? "" : "s"} for the next visit.`,
@@ -1245,253 +1204,201 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
     ),
   });
 
-  const { order, move, reset, customised } = useSectionOrder(`ch-order-${data.childId}`, sections.map((sec) => sec.id));
-  const byId = new Map(sections.map((sec) => [sec.id, sec]));
-  const ordered = order.map((id) => byId.get(id)).filter(Boolean) as Section[];
-  const onTab = ordered.filter((sec) => sec.tab === tab);
+  if (pastWeeks.length > 0) {
+    sections.push({
+      id: "past",
+      area: "school",
+      title: "Past weeks",
+      count: pastWeeks.length,
+      summary: "The words, verses and papers from an earlier week.",
+      body: lookback ? (
+        <WeekLookback
+          {...lookback}
+          childId={data.childId}
+          docById={docById}
+          onOpen={openDoc}
+          onOlder={pastWeeks.indexOf(weekView) < pastWeeks.length - 1 ? () => setWeekView(pastWeeks[pastWeeks.indexOf(weekView) + 1]) : null}
+          onNewer={pastWeeks.indexOf(weekView) > 0 ? () => setWeekView(pastWeeks[pastWeeks.indexOf(weekView) - 1]) : null}
+          onCurrent={() => setWeekView("current")}
+        />
+      ) : (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "0 var(--ios-gutter)" }}>
+          {pastWeeks.map((w) => <Chip key={w} onClick={() => setWeekView(w)}>{fmtDate(w, false)}</Chip>)}
+        </div>
+      ),
+    });
+  }
+
+  // ── The pages ───────────────────────────────────────────────────────────
+  const inArea = (a: Area) => PAGE_ORDER[a]?.map((id) => sections.find((x) => x.id === id)).filter((x): x is Section => !!x) ?? sections.filter((x) => x.area === a);
+  const nextDate = L?.upcomingDates[0];
+  const areas: { id: Area; title: string; now: string }[] = [
+    { id: "practice", title: "Practice", now: "Spelling, verses and exercises" },
+    { id: "school", title: "School", now: nextDate ? `${nextDate.title}, ${soon(nextDate.date)}` : "Grades, papers and past weeks" },
+    { id: "care", title: "Routine and health", now: today.length + openNotes.length === 0 ? "Nothing on the list" : [today.length ? `${today.length} to do` : null, openNotes.length ? `${openNotes.length} for the next visit` : null].filter(Boolean).join(", ") },
+    ...(isGuardian ? [{ id: "setup" as const, title: "Setup", now: `${kid}’s iPad and chats with Buddy` }] : []),
+  ];
+  const page = see === "give" && isGuardian ? { id: "give" as const, title: `Set pages for ${kid}` } : areas.find((a) => a.id === see && inArea(a.id).length > 0) ?? null;
+  const onPage = page ? inArea(page.id) : [];
+  // One section open at a time: the one that was asked for, or the first.
+  const shownSec = page && openSec?.page === page.id ? openSec.id : onPage.find((x) => x.id === at)?.id ?? onPage[0]?.id ?? null;
+
+  function goTo(area: Area, section?: string) {
+    if (!see) weekScroll.current = document.querySelector(".ios-scroll")?.scrollTop ?? 0;
+    setOpenSec(null); setWeekView("current"); setOpenExercise(null); setOpenPaper(null);
+    setQuery(""); setLiveQuery(""); setFinding(false);
+    window.history.pushState(null, "", `/children/${data.childId}?see=${area}${section ? `&at=${section}` : ""}`);
+  }
+  /** Open the page a section lives on, with that section open. */
+  function reveal(id: string) {
+    const sec = sections.find((x) => x.id === id);
+    if (!sec || sec.area === "week") { setQuery(""); setLiveQuery(""); setFinding(false); return; }
+    goTo(sec.area, id);
+  }
 
   // ── Find ────────────────────────────────────────────────────────────────
-  // Results follow the reader's own section order rather than a relevance
-  // score. There is no corpus here to rank against — forty rows across eleven
-  // sections — and a parent who has arranged the screen already knows where
-  // things sit, so honouring that beats guessing at importance.
   const terms = query.trim().length >= 2 ? query.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
-  const results = terms.length === 0 ? [] : ordered
+  const results = terms.length === 0 ? [] : sections
     .map((sec) => ({ sec, hits: (sec.search ?? []).filter((h) => matches(h.text, terms)) }))
     .filter((r) => r.hits.length > 0);
-  const resultCount = results.reduce((n, r) => n + r.hits.length, 0);
 
-  /** Open the section a result lives in, drop the query, and scroll to it. */
-  function reveal(sectionId: string) {
-    const sec = byId.get(sectionId);
-    if (sec && sec.tab !== tab) setTab(sec.tab);
-    writeLocal(`ch-fold-${sectionId}-${data.childId}`, true);
-    setQuery(""); setLiveQuery(""); setFinding(false);
-    setJump((j) => ({ id: sectionId, n: (j?.n ?? 0) + 1 }));
+  function togglePin() {
+    const next = !pinned;
+    setPinned(next);
+    start(async () => {
+      const r = await setPinnedChild(data.childId, next);
+      if (r.error) { setPinned(!next); say(`Couldn't change that: ${r.error}`); return; }
+      say(next ? `${kid}'s week is on your Today screen.` : `Removed ${kid} from your Today screen.`);
+    });
   }
 
   return (
     <>
-      <LargeTitle
-        title={data.name}
-        subtitle={[L?.gradeLabel, data.age != null ? `Age ${data.age}` : null].filter(Boolean).join(" · ") || "Student Success"}
-      />
+      <LargeTitle title={page ? page.title : data.name} subtitle={page ? kid : [L?.gradeLabel, data.age != null ? `age ${data.age}` : null].filter(Boolean).join(", ") || undefined} />
 
       {notice && (
-        <div className="ios-list" style={{ margin: "0 var(--ios-gutter) 8px", padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <div role="status" className="ios-list" style={{ position: "sticky", top: 8, zIndex: 5, margin: "0 var(--ios-gutter) 8px", padding: "4px 14px", minHeight: 52, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, boxShadow: "0 6px 20px rgba(0,0,0,.14)" }}>
           <span className="ios-subhead">{notice.text}</span>
-          {notice.undo && <button type="button" className="ios-btn--plain" onClick={() => { notice.undo?.(); setNotice(null); }} style={{ color: "var(--ios-tint)", fontWeight: 700 }}>Undo</button>}
+          {notice.undo && <button type="button" className="text-btn" onClick={() => { notice.undo?.(); setNotice(null); }}>Undo</button>}
         </div>
       )}
 
-      {isGuardian && (
-        <div style={{ display: "flex", justifyContent: "flex-end", margin: "6px var(--ios-gutter) 0" }}>
-          <button type="button" className="ios-btn--plain" onClick={newWeek} style={{ color: "var(--ios-tint)", fontWeight: 600, fontSize: 15 }}>
-            ↻ New week
-          </button>
-        </div>
-      )}
-
-      {justSaved && !notice && (
-        <div className="ios-list" style={{ margin: "0 var(--ios-gutter) 8px", padding: "12px 14px" }}>
-          <div className="ios-subhead" style={{ fontWeight: 600, color: "var(--ios-green)" }}>Kept.</div>
-          <div className="ios-caption" style={{ color: "var(--ios-label-2)", marginTop: 2 }}>
-            {Number(params.get("reminders") ?? 0) > 0 ? `${params.get("reminders")} reminders and ` : ""}{Number(params.get("todos") ?? 0) > 0 ? `${params.get("todos")} practice to-dos ` : ""}{(Number(params.get("reminders") ?? 0) + Number(params.get("todos") ?? 0)) > 0 ? "are on Today for both of you." : "Nothing was added to Today."}
-            {params.get("pages") === "0" ? " The page photos could not be attached; the plan was kept without them." : ""}
-            {Number(params.get("archived") ?? 0) > 0 ? ` A new week: ${params.get("archived")} items from last week were put away (tap “New week” then Undo to bring them back).` : ""}
-            {" "}Wrong read? Delete it under “From school” and everything it created goes with it.
-          </div>
-        </div>
-      )}
-
-      {/* ── The four places, always in the same order ───────────────────── */}
-      {/* These are navigation, not content, so they are the one part of the
-          screen that does not move and does not fold. */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, margin: "0 var(--ios-gutter)" }}>
-        {[
-          { href: "#spelling", glyph: "\u{1F524}", label: "Spelling", sub: week ? `${wordsPracticed + week.sightWords.filter((w) => (practiced[w] ?? 0) > 0).length}/${totalWords}` : "—" },
-          { href: "#scripture", glyph: "\u{1F4D6}", label: "Scripture", sub: scripture.length > 0 ? `${scripture.length}` : "—" },
-          { href: `${kidHref}?open=buddy`, glyph: "\u{1F989}", label: "Buddy", sub: "Ask" },
-          { href: `/children/${data.childId}/import`, glyph: "\u{1F4F7}", label: "Add", sub: "From school" },
-        ].map((t) => (
-          <Link
-            key={t.label}
-            href={t.href}
-            onClick={() => { if (t.href.startsWith("#")) { if (tab !== "week") setTab("week"); setWeekView("current"); } }}
-            style={{
-              display: "flex", flexDirection: "column", alignItems: "center", gap: 3,
-              padding: "12px 4px 10px", borderRadius: 14, background: "var(--ios-cell)",
-              border: "1px solid var(--ios-separator)", textDecoration: "none", color: "var(--ios-label)",
-            }}
-          >
-            <span aria-hidden style={{ fontSize: 24, lineHeight: 1 }}>{t.glyph}</span>
-            <span style={{ fontSize: 13, fontWeight: 700 }}>{t.label}</span>
-            <span className="ios-caption" style={{ color: "var(--ios-label-3)" }}>{t.sub}</span>
-          </Link>
-        ))}
-      </div>
-
-      {/* ── The child's screen, in one line ─────────────────────────────── */}
-      {isGuardian && terms.length === 0 && (
-        <Link href={kidHref} className="ios-footnote" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px var(--ios-gutter) 0", padding: "8px 12px", borderRadius: 10, background: "var(--ios-fill)", color: "var(--ios-label)", textDecoration: "none" }}>
-          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span aria-hidden>✨ </span><strong>{kid}&rsquo;s screen</strong> · {openTasks.length} waiting · {L?.stars.week ?? 0} ⭐ this week</span>
-          <span aria-hidden style={{ color: "var(--ios-label-3)" }}>›</span>
-        </Link>
-      )}
-
-      {terms.length > 0 && (
-        <>
-          <p className="ios-group-footer ios-footnote" style={{ marginTop: 8 }}>
-            {resultCount === 0
-              ? `Nothing matches “${query.trim()}”.`
-              : `${resultCount} match${resultCount === 1 ? "" : "es"} for “${query.trim()}”.`}
-          </p>
-          {results.map(({ sec, hits }) => (
-            <Group key={sec.id} header={`${sec.title} · ${hits.length}`}>
-              {hits.map((h) => (
-                <Cell
-                  key={h.key}
-                  href={h.href}
-                  onClick={h.href ? undefined : () => reveal(sec.id)}
-                  title={h.title}
-                  subtitle={h.sub}
-                />
-              ))}
-            </Group>
-          ))}
-        </>
-      )}
-
-      {/* ── Which screen, and Find ─────────────────────────────────────── */}
-      <div style={{ display: "flex", alignItems: "stretch", gap: 8, margin: "12px var(--ios-gutter) 0" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <Segmented<Tab>
-            ariaLabel="Section"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "week", label: "This week" },
-              { value: "progress", label: "Progress" },
-              { value: "records", label: "Records" },
-            ]}
-          />
-        </div>
-        <button
-          type="button"
-          aria-label={finding ? "Close find" : `Find anything on ${kid}'s workspace`}
-          aria-expanded={finding}
-          onClick={() => { if (finding) { setQuery(""); setLiveQuery(""); } setFinding((v) => !v); }}
-          style={{ width: 40, borderRadius: 10, border: "none", background: finding || terms.length > 0 ? "var(--ios-tint)" : "var(--ios-fill)", color: finding || terms.length > 0 ? "var(--ios-on-tint, #fff)" : "var(--ios-label-2)", fontSize: 17, cursor: "pointer", flexShrink: 0 }}
-        >
-          {finding ? "✕" : "⌕"}
-        </button>
-      </div>
-      {finding && (
-        <div style={{ margin: "8px var(--ios-gutter) 0" }}>
-          <input
-            autoFocus
-            value={liveQuery}
-            onChange={(e) => setLiveQuery(e.target.value)}
-            type="search"
-            enterKeyHint="search"
-            placeholder="A word, an exercise, a date, a paper…"
-            aria-label={`Find anything on ${kid}'s workspace`}
-            style={{ width: "100%", padding: "11px 12px", borderRadius: 10, border: "none", background: "var(--ios-fill)", color: "var(--ios-label)", fontSize: 16, boxSizing: "border-box" }}
-          />
-        </div>
-      )}
-
-      {/* ── Which week ─────────────────────────────────────────────────── */}
-
-      {tab === "week" && lookback && terms.length === 0 && (() => {
-        const i = pastWeeks.indexOf(weekView);
-        return (
-          <WeekLookback
-            {...lookback}
-            childId={data.childId}
-            docById={docById}
-            onOpen={openDoc}
-            onOlder={i >= 0 && i < pastWeeks.length - 1 ? () => setWeekView(pastWeeks[i + 1]) : null}
-            onNewer={i > 0 ? () => setWeekView(pastWeeks[i - 1]) : i === 0 ? () => setWeekView("current") : null}
-            onCurrent={() => setWeekView("current")}
-          />
-        );
-      })()}
-
-      {/* ── Weeks on the left, the screen's own controls on the right ──── */}
-      {/* The pin is this parent's alone: it puts the child's week on their own
-          Today and does nothing to anyone else's. */}
-      <div style={{ display: terms.length > 0 ? "none" : "flex", alignItems: "center", justifyContent: "space-between", gap: 12, margin: "12px var(--ios-gutter) 0" }}>
-        {tab === "week" && pastWeeks.length > 0 ? (
-          <div style={{ display: "flex", gap: 6, overflowX: "auto", flex: 1, minWidth: 0, scrollbarWidth: "none", paddingBottom: 2 }}>
-            <Chip small selected={weekView === "current"} onClick={() => setWeekView("current")}>This week</Chip>
-            {pastWeeks.map((w) => (
-              <Chip key={w} small selected={weekView === w} onClick={() => setWeekView(w)}>{fmtDate(w, false)}</Chip>
-            ))}
-          </div>
-        ) : <span style={{ flex: 1 }} />}
-        <div style={{ display: tab === "week" && lookback ? "none" : "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
-          {isGuardian && (
-            <button
-              type="button"
-              className="ios-btn--plain"
-              title={pinned ? `${kid}'s week is on your Today screen` : `Put ${kid}'s week on your Today screen`}
-              onClick={() => {
-                const next = !pinned;
-                setPinned(next);
-                start(async () => {
-                  const r = await setPinnedChild(data.childId, next);
-                  if (r.error) { setPinned(!next); say(`Couldn't ${next ? "pin" : "unpin"}: ${r.error}`); return; }
-                  say(next ? `${kid}'s week is on your Today screen.` : `Removed ${kid} from your Today screen.`);
-                });
-              }}
-              style={{ color: pinned ? "var(--ios-tint)" : "var(--ios-label-3)", fontWeight: pinned ? 700 : 500, fontSize: 14, display: "flex", alignItems: "center", gap: 4 }}
+      {page ? (
+        <div style={{ paddingBottom: 28 }}>
+          {page.id === "setup" && (
+            <div className="plain-card" style={{ margin: "14px var(--ios-gutter) 10px" }}>
+              <label className="line"><span className="line-main"><b>Show {kid}&rsquo;s week on my Today screen</b><small>Only changes yours</small></span><input type="checkbox" checked={pinned} onChange={togglePin} /></label>
+              <div className="line"><span className="line-main"><b>Start a new week</b><small>Puts older practice and unfinished jobs away. You can undo it.</small></span><button type="button" className="text-btn" onClick={newWeek}>Start</button></div>
+            </div>
+          )}
+          {onPage.length === 1 && page.id !== "setup" ? <div style={{ paddingTop: 14 }}>{onPage[0].body}</div> : onPage.map((sec) => (
+            <Fold
+              key={sec.id}
+              id={sec.id}
+              storageKey={`ch-fold-${sec.id}-${data.childId}`}
+              title={sec.title}
+              count={sec.count}
+              summary={sec.summary}
+              accessory={sec.id === shownSec ? sec.accessory : undefined}
+              open={sec.id === shownSec}
+              onToggle={() => setOpenSec({ page: page.id, id: sec.id === shownSec ? null : sec.id })}
             >
-              <span aria-hidden>{pinned ? "📌" : "📍"}</span>
-              {pinned ? "Pinned" : "Pin"}
-            </button>
-          )}
-          {arranging && customised && (
-            <button type="button" className="ios-btn--plain" onClick={reset} style={{ color: "var(--ios-label-2)", fontSize: 14 }}>
-              Reset order
-            </button>
-          )}
-          <button
-            type="button"
-            className="ios-btn--plain"
-            onClick={() => setArranging((v) => !v)}
-            style={{ color: arranging ? "var(--ios-tint)" : "var(--ios-label-3)", fontWeight: arranging ? 700 : 500, fontSize: 14 }}
-          >
-            {arranging ? "Done" : "Arrange"}
-          </button>
+              {sec.body}
+            </Fold>
+          ))}
         </div>
-      </div>
+      ) : (
+        <div className="page-pad stack stack--lg">
+          {justSaved && !notice && (
+            <div role="status" className="plain-card" style={{ padding: "12px 16px" }}>
+              <b>Saved</b>
+              <p className="muted" style={{ marginTop: 2 }}>
+                {Number(params.get("reminders") ?? 0) > 0 ? `${params.get("reminders")} reminders and ` : ""}{Number(params.get("todos") ?? 0) > 0 ? `${params.get("todos")} practice to-dos ` : ""}{(Number(params.get("reminders") ?? 0) + Number(params.get("todos") ?? 0)) > 0 ? "are on Today for both of you." : "Nothing was added to Today."}
+                {params.get("pages") === "0" ? " The page photos could not be attached; the plan was kept without them." : ""}
+                {Number(params.get("archived") ?? 0) > 0 ? ` ${params.get("archived")} items from last week were put away.` : ""}
+                {" "}If it was read wrong, delete it under School, Papers and newsletters.
+              </p>
+            </div>
+          )}
 
-      {arranging && !(tab === "week" && lookback) && (
-        <p className="ios-group-footer ios-footnote" style={{ marginTop: 4 }}>
-          Move a section with the arrows, or tap its name to fold it away. This is kept on this device only, so each of you can keep the arrangement you want.
-        </p>
+          {isGuardian && (
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <Link className="btn2 btn2--primary" href={kidHref} style={{ flex: "1 1 130px" }}>{kid}&rsquo;s screen</Link>
+              <Link className="btn2" href={`/children/${data.childId}/import`} style={{ flex: "1 1 130px" }}>Add papers</Link>
+            </div>
+          )}
+
+          <div className="cols">
+            <div className="col">
+              <section className="stack">
+                <h2 className="sec-title">{sourceStale && sourceWeek ? `Week of ${fmtDate(sourceWeek, false)}` : "This week"}</h2>
+                {sourceStale && <p className="muted">This is from the newest newsletter we have.{isGuardian && <> <Link href={`/children/${data.childId}/import`} style={{ color: "var(--ios-tint)", fontWeight: 600 }}>Add this week&rsquo;s</Link></>}</p>}
+                <WeekProgress items={weekItems} note={week?.testOn && daysUntil(week.testOn) >= 0 ? `Spelling test ${soon(week.testOn).replace("Today", "today").replace("Tomorrow", "tomorrow")}` : null} />
+                <WeekList items={weekItems} onOpen={reveal} emptyNote="Nothing yet. Add a photo of the newsletter or a graded paper and this list fills itself in." />
+              </section>
+            </div>
+
+            <div className="col">
+              {isGuardian && (
+                <section className="stack" style={{ gap: 10 }}>
+                  <h2 className="sec-title">Give {kid} a job</h2>
+                  <form className="inline-form" onSubmit={(e) => { e.preventDefault(); sendCustom(); }}>
+                    <input className="field" value={customTask} onChange={(e) => setCustomTask(e.target.value)} placeholder="Read one page to Mom" aria-label={`A job for ${kid}`} enterKeyHint="send" />
+                    <button type="submit" className="btn2" disabled={!customTask.trim() || pending}>Send</button>
+                  </form>
+                  <button type="button" className="text-btn text-btn--start" onClick={() => goTo("give")}>Set math or spelling pages</button>
+                </section>
+              )}
+
+              {((L?.path?.length ?? 0) > 0 || watch) && (
+                <section className="stack" style={{ gap: 10 }}>
+                  <h2 className="sec-title">How {kid} is doing</h2>
+                  <div className="plain-card">
+                    {L?.path?.map((p) => (
+                      <button key={p.subject} type="button" className="line" onClick={() => reveal("path")}>
+                        <span className="line-main"><b>{p.label}</b><small>{p.started ? p.current?.title ?? "Every skill finished" : "Not started"}</small></span>
+                        {p.started && <span className="line-num" style={{ fontWeight: 500, color: "var(--ios-label-2)" }}>{p.solid} of {p.total}</span>}
+                      </button>
+                    ))}
+                    {watch && (
+                      <button type="button" className="line" onClick={() => reveal("progress")}>
+                        <span className="line-main"><b>Schoolwork</b><small>{watch.latest >= 90 ? "Strong in every subject" : `${watch.label} needs the most help`}</small></span>
+                        <span className="line-num" style={{ color: pctColor(watch.latest) }}>{watch.latest}%</span>
+                      </button>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              <section className="stack" style={{ gap: 10 }}>
+                <div className="row-between">
+                  <h2 className="sec-title">More</h2>
+                  <button type="button" className="text-btn" aria-expanded={finding} onClick={() => { setQuery(""); setLiveQuery(""); setFinding((v) => !v); }}>{finding ? "Close" : "Find"}</button>
+                </div>
+                {finding && <input autoFocus className="field" type="search" enterKeyHint="search" value={liveQuery} onChange={(e) => setLiveQuery(e.target.value)} placeholder="A word, a date, a paper" aria-label={`Find anything about ${kid}`} />}
+                {terms.length > 0 ? (
+                  results.length === 0 ? <p className="muted" role="status">Nothing matches “{query.trim()}”.</p> : (
+                    <div className="plain-card">
+                      {results.flatMap(({ sec, hits }) => hits.slice(0, 8).map((h) => h.href
+                        ? <Link key={`${sec.id}-${h.key}`} className="line" href={h.href}><span className="line-main"><b>{h.title}</b><small>{[sec.title, h.sub].filter(Boolean).join(", ")}</small></span></Link>
+                        : <button key={`${sec.id}-${h.key}`} type="button" className="line" onClick={() => reveal(sec.id)}><span className="line-main"><b>{h.title}</b><small>{[sec.title, h.sub].filter(Boolean).join(", ")}</small></span></button>))}
+                    </div>
+                  )
+                ) : (
+                  <div className="plain-card">
+                    {areas.map((a) => (
+                      <button key={a.id} type="button" className="line" onClick={() => goTo(a.id)}>
+                        <span className="line-main"><b>{a.title}</b><small>{a.now}</small></span>
+                        <span aria-hidden style={{ color: "var(--ios-label-3)", display: "inline-flex" }}><Icons.ChevronRight /></span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
+        </div>
       )}
-
-      {/* ── The sections, in this device's order ────────────────────────── */}
-      <div className="fold-grid">{terms.length === 0 && !(tab === "week" && lookback) && onTab.map((sec, i) => (
-        <Fold
-          key={sec.id}
-          id={sec.id}
-          storageKey={`ch-fold-${sec.id}-${data.childId}`}
-          title={sec.title}
-          count={sec.count}
-          summary={sec.summary}
-          accessory={sec.accessory}
-          defaultOpen={sec.defaultOpen}
-          arrange={arranging ? {
-            up: i === 0 ? null : () => move(sec.id, -1),
-            down: i === onTab.length - 1 ? null : () => move(sec.id, 1),
-          } : undefined}
-        >
-          {sec.body}
-        </Fold>
-      ))}</div>
 
       {viewer && <DocumentViewer title={viewer.title} urls={viewer.urls} initialPage={viewer.page ?? 0} onClose={() => setViewer(null)} />}
       {pending && <span className="ios-caption" style={{ position: "fixed", bottom: 90, right: 16, color: "var(--ios-label-3)" }}>Saving…</span>}

@@ -1,15 +1,10 @@
 "use client";
 
-// A section that folds, and that can be moved.
+// A section that folds.
 //
-// Every section on the workspace is one of these. Some open by default and
-// some do not, but the choice belongs to whoever is holding the iPad: what one
-// parent checks nightly the other never opens, and the useful order in
-// September is not the useful order in May.
-//
-// Shut, a fold costs one row and states what is inside it, so nothing is
-// hidden, only quiet. The accessory — a progress bar, a count — stays visible
-// either way, so a folded section can still report.
+// Shut, a fold costs one row and says what is inside it. A page that wants one
+// section open at a time passes `open` and `onToggle`; otherwise the fold
+// remembers its own state on this device.
 
 import { useLocalValue, writeLocal } from "../_lib/ui-state";
 
@@ -21,7 +16,8 @@ export function Fold({
   summary,
   accessory,
   defaultOpen = false,
-  arrange,
+  open: controlled,
+  onToggle,
   children,
 }: {
   /** Anchor target, so a tile above can link straight to this section. */
@@ -36,12 +32,13 @@ export function Fold({
   /** Stays under the header whether the fold is open or shut. */
   accessory?: React.ReactNode;
   defaultOpen?: boolean;
-  /** Present only while the screen is being arranged. */
-  arrange?: { up: (() => void) | null; down: (() => void) | null };
+  /** Set by a page that decides which section is open. */
+  open?: boolean;
+  onToggle?: () => void;
   children: React.ReactNode;
 }) {
-  const open = useLocalValue<boolean>(storageKey, defaultOpen);
-  const arranging = arrange != null;
+  const remembered = useLocalValue<boolean>(storageKey, defaultOpen);
+  const open = controlled ?? remembered;
 
   return (
     <section
@@ -55,16 +52,13 @@ export function Fold({
       style={{ marginTop: open ? undefined : 10, scrollMarginTop: 12 }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "10px var(--ios-gutter) 6px" }}>
-        {arranging && (
-          <span aria-hidden style={{ fontSize: 15, color: "var(--ios-label-3)", cursor: "grab", lineHeight: 1 }}>≡</span>
-        )}
         <button
           type="button"
-          onClick={() => writeLocal(storageKey, !open)}
+          onClick={() => (onToggle ? onToggle() : writeLocal(storageKey, !open))}
           aria-expanded={open}
           style={{
             display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0,
-            padding: 0, background: "none", border: "none", cursor: "pointer",
+            minHeight: 44, padding: 0, background: "none", border: "none", cursor: "pointer",
             textAlign: "left", color: "inherit",
           }}
         >
@@ -75,7 +69,7 @@ export function Fold({
               transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s ease",
             }}
           >
-            ▶
+            <svg width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 1.5 7 7l-5.5 5.5" /></svg>
           </span>
           <span
             className="ios-group-header"
@@ -83,7 +77,7 @@ export function Fold({
           >
             {title}
           </span>
-          {count != null && count !== 0 && !arranging && (
+          {count != null && count !== 0 && (
             <span
               className="ios-caption"
               style={{
@@ -95,12 +89,6 @@ export function Fold({
             </span>
           )}
         </button>
-        {arranging && (
-          <span style={{ display: "flex", gap: 2, flexShrink: 0 }}>
-            <MoveButton label={`Move ${title} up`} glyph="▲" onClick={arrange.up} />
-            <MoveButton label={`Move ${title} down`} glyph="▼" onClick={arrange.down} />
-          </span>
-        )}
       </div>
       {accessory}
       {!open && summary != null && summary !== "" ? (
@@ -116,25 +104,5 @@ export function Fold({
       ) : null}
       {open ? children : null}
     </section>
-  );
-}
-
-function MoveButton({ label, glyph, onClick }: { label: string; glyph: string; onClick: (() => void) | null }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={!onClick}
-      onClick={onClick ?? undefined}
-      style={{
-        width: 34, height: 30, borderRadius: 8, border: "1px solid var(--ios-separator)",
-        background: onClick ? "var(--ios-cell)" : "transparent",
-        color: onClick ? "var(--ios-tint)" : "var(--ios-label-3)",
-        opacity: onClick ? 1 : 0.35, fontSize: 11, cursor: onClick ? "pointer" : "default",
-        display: "flex", alignItems: "center", justifyContent: "center",
-      }}
-    >
-      {glyph}
-    </button>
   );
 }

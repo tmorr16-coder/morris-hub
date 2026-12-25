@@ -81,12 +81,12 @@ export default function WeekLookback({ childId, weekStart, weekEnd, spelling, ne
           <button type="button" onClick={onOlder ?? undefined} disabled={!onOlder} aria-label="Older week" style={navBtn(!!onOlder)}>‹ Older</button>
           <div style={{ textAlign: "center", minWidth: 0 }}>
             <div className="ios-headline" style={{ whiteSpace: "nowrap" }}>Week of {fmtDate(weekStart)}</div>
-            <div className="ios-caption" style={{ color: "var(--ios-label-3)" }}>{fmtDate(weekStart)} – {fmtDate(weekEnd)} · looking back</div>
+            <div className="ios-caption" style={{ color: "var(--ios-label-3)" }}>{fmtDate(weekStart)} – {fmtDate(weekEnd)}</div>
           </div>
           <button type="button" onClick={onNewer ?? undefined} disabled={!onNewer} aria-label="Newer week" style={navBtn(!!onNewer)}>Newer ›</button>
         </div>
         <div style={{ display: "flex", justifyContent: "center", marginTop: 8 }}>
-          <button type="button" onClick={onCurrent} className="ios-btn--plain" style={{ color: "var(--ios-tint)", fontWeight: 700, fontSize: 14 }}>↩ Back to this week</button>
+          <button type="button" onClick={onCurrent} className="ios-btn--plain" style={{ color: "var(--ios-tint)", fontWeight: 700, fontSize: 14 }}>All weeks</button>
         </div>
         <div className="ios-footnote" style={{ color: "var(--ios-label-2)", textAlign: "center", marginTop: 6 }}>
           {empty ? "Nothing on file for this week." : [docs.length ? `${docs.length} document${docs.length === 1 ? "" : "s"}` : null, assessments.length ? `${assessments.length} paper${assessments.length === 1 ? "" : "s"}${wrong ? ` · ${wrong} to go over` : ""}` : null, spelling ? `${spelling.words.length + spelling.sightWords.length} words` : null].filter(Boolean).join(" · ")}
