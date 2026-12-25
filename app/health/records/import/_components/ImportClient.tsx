@@ -407,7 +407,7 @@ async function prepareForUpload(file: File): Promise<File> {
 
   return (
     <>
-      <Group header="Record">
+      <div className="cols cols--notes"><div className="col"><Group header="Record">
         <div style={{ padding: "12px 16px", display: "grid", gap: 12 }}>
           <div>
             <label style={labelStyle} htmlFor="rec-title">Title</label>
@@ -532,9 +532,9 @@ async function prepareForUpload(file: File): Promise<File> {
             ))}
           </div>
         </Group>
-      )}
+      )}</div>
 
-      <Group
+      <div className="col"><Group
         header={`Results (${includedCount})`}
         footer="Check each value against the report before saving. Untick anything you don't want stored."
       >
@@ -614,7 +614,7 @@ async function prepareForUpload(file: File): Promise<File> {
             <span className="ios-cell-title" style={{ color: "var(--ios-tint)" }}>Add a result</span>
           </span>
         </button>
-      </Group>
+      </Group></div></div>
 
       {error && (
         <div className="ios-list" style={{ margin: "12px 16px 0", padding: 14 }}>

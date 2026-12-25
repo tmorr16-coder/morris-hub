@@ -6,10 +6,12 @@
    wrapping its sections in .cols > .col or .flow; on a phone those wrappers
    have no box at all, so the order and spacing there are untouched. */
 
-[data-ui="ios"] .cols, [data-ui="ios"] .col, [data-ui="ios"] .flow, [data-ui="ios"] .day-grid { display: contents; }
+[data-ui="ios"] .cols, [data-ui="ios"] .col, [data-ui="ios"] .flow, [data-ui="ios"] .day-grid, [data-ui="ios"] .books, [data-ui="ios"] .fold-grid { display: contents; }
 /* A list that brings its own top margin, moved inside a spaced column. */
 [data-ui="ios"] .bleed--join { margin-top: -24px; }
 .side-nav { display: none; }
+/* A page that never had the bar on a phone keeps it that way. */
+.no-bar > .ios-tabbar { display: none; }
 
 /* ── Tablets: the same bar, its buttons within reach of each other ───────── */
 @media (min-width: 700px) and (max-width: 1023.98px) {
@@ -38,8 +40,10 @@
   /* ── The page ─────────────────────────────────────────────────────────────
      The scrolling area is the whole width, so the wheel works wherever the
      pointer is; the padding is what holds the content to a readable measure. */
-  [data-ui="ios"] .ios-scroll { --page: 680px; max-width: none; margin: 0; padding-top: 14px; padding-bottom: 40px; padding-left: max(44px, calc((100% - var(--page)) / 2)); padding-right: max(44px, calc((100% - var(--page)) / 2)); }
-  [data-ui="ios"] .ios-scroll:has(.cols, .flow, .wide, .hold) { --page: 1120px; }
+  [data-ui="ios"] .ios-scroll { --page: 1120px; max-width: none; margin: 0; padding-top: 14px; padding-bottom: 40px; padding-left: max(44px, calc((100% - var(--page)) / 2)); padding-right: max(44px, calc((100% - var(--page)) / 2)); }
+  /* Every page starts at the same left edge, so titles stay put from one to the
+     next. A page with nothing to set side by side keeps a readable line length. */
+  [data-ui="ios"] .ios-scroll:not(:has(.cols, .flow, .wide, .hold, .day-grid, .card-grid, .list-2, .books, .fold-grid, .pc-col--wide)) > :not(.ios-title-block, .page-tabs, .ios-sheet, .ios-sheet-backdrop) { max-width: 680px; }
   [data-ui="ios"] .ios-scroll .ios-scroll { padding: 0; }
   [data-ui="ios"] .ios-scroll:has(.cols, .flow, .wide) .page-pad { max-width: none; }
 
@@ -62,6 +66,22 @@
   [data-ui="ios"] .flow { display: block; columns: 2; column-gap: 32px; }
   [data-ui="ios"] .flow > * { break-inside: avoid; margin-top: 0 !important; margin-bottom: 26px; }
   [data-ui="ios"] .ios-scroll > .flow { column-gap: 0; padding-top: 22px; }
+  /* Blocks that already space themselves. */
+  [data-ui="ios"] .col--own { gap: 0; } [data-ui="ios"] .col--own > :first-child { margin-top: 0 !important; } [data-ui="ios"] .flow--own { padding-top: 20px; }
+  [data-ui="ios"] .cols--form:has(> .col:empty) { grid-template-columns: minmax(0, 680px); }
+  /* Cards, rows and books that sit side by side. */
+  [data-ui="ios"] .card-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); align-items: start; gap: 16px !important; }
+  [data-ui="ios"] .list-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-ui="ios"] .books .ios-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  /* Pieces that centred themselves in a phone-width column. */
+  [data-ui="ios"] .fill { max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; } [data-ui="ios"] .measure { max-width: 760px !important; }
+  [data-ui="ios"] .ios-scroll > .page-pad { margin-left: 0; margin-right: 0; } [data-ui="ios"] .pc-col { margin-left: -18px; }
+  [data-ui="ios"] .act { max-width: 320px; }
+  /* A lesson plan's folding sections: rows, so opening one never moves the rest sideways. */
+  [data-ui="ios"] .fold-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  /* Settings screens with a single card let it, and the choices inside it, use the width. */
+  [data-ui="ios"] .flow.flow--one { columns: 1; }
+  [data-ui="ios"] .cols:has(> .col--own) { margin-top: 12px; }
   [data-ui="ios"] .bleed > .ios-group:first-child { margin-top: 0; } [data-ui="ios"] .bleed--join { margin-top: 0; }
 
   /* ── Pieces that were sized for a thumb and a narrow screen ────────────── */
@@ -74,7 +94,7 @@
   [data-ui="ios"] .page-pad > .btn2, [data-ui="ios"] .page-pad > form:not(.inline-form) > .btn2, [data-ui="ios"] .page-pad.wide > .stack > .btn2 { align-self: flex-start; min-width: 220px; }
   [data-ui="ios"] .page-pad > .two-up:has(> .btn2), [data-ui="ios"] .plain-card > .two-up:has(> .btn2) { grid-template-columns: repeat(auto-fit, minmax(140px, 220px)); }
   [data-ui="ios"] .page-pad > .plain-card:has(> .field-lg, > .two-up > .field-lg), [data-ui="ios"] .page-pad > .inline-form { max-width: 680px; }
-  [data-ui="ios"] .sticky-cta { bottom: -40px; }
+  [data-ui="ios"] .sticky-cta { bottom: -40px; } body:has(.active-workout-bar) .sticky-cta { bottom: 44px; }
   [data-ui="ios"] .chip-scroll { flex-wrap: wrap; overflow: visible; }
   [data-ui="ios"] .today-head .ios-large-title { font-size: 40px; }
   [data-ui="ios"] .ios-list:has(> .story) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -83,11 +103,18 @@
   body[data-back="true"] .ios-title-block { padding-top: 8px; }
   body[data-back="true"]:has(.side-nav) .global-back-btn { left: calc(var(--side) + 14px); top: 18px; }
   [data-ui="ios"]:has(> .side-nav) .undo-bar { left: calc(var(--side) + 24px); right: 24px; bottom: 24px; max-width: 520px; }
+  body:has(.side-nav) .rest-pop { left: calc(50% + var(--side) / 2) !important; bottom: 24px !important; }
   body:has(.side-nav) .active-workout-bar { left: calc(50% + var(--side) / 2); bottom: 20px; }
 
   /* ── Pop-ups open in the middle ────────────────────────────────────────── */
   .ios-sheet { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 48px)); max-height: 84vh; border-radius: 20px; padding: 24px; animation: ios-fade 0.16s ease; }
   .ios-grabber { display: none; }
+  .pc-scrim { align-items: center !important; } .pc-modal { border-radius: 20px !important; }
+}
+
+/* Rows with several buttons need the room, so these wait for a wider window. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  [data-ui="ios"] .cols--late { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── A mouse tells you what can be clicked ───────────────────────────────── */

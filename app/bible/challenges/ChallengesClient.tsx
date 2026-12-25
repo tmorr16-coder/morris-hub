@@ -120,7 +120,7 @@ export default function ChallengesClient({
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "14px 0 8px" }}>
+      <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "14px 0 8px" }}>
         {challenges.map((ch) => {
           const isJoined = joined.has(ch.id);
           const participantCount = ch.participants?.[0]?.count ?? 0;

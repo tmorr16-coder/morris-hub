@@ -87,13 +87,13 @@ export default async function WorkoutDetailPage({
     <div className="ios-scroll">
       <LargeTitle title={session.type} subtitle={`${fmtDate(session.date)} · logged in-app`} />
 
-      <Group header="Summary">
+      <div className="cols cols--notes"><div className="col"><Group header="Summary">
         <Cell chevron={false} title="Duration" trailing={<span className="ios-num">{session.duration_min != null ? `${session.duration_min} min` : "—"}</span>} />
         <Cell chevron={false} title="Sets" trailing={<span className="ios-num">{totalSets}</span>} />
         <Cell chevron={false} title="Total volume" trailing={<span className="ios-num">{totalVolume.toLocaleString()} lbs</span>} />
-      </Group>
+      </Group></div>
 
-      {exercises.length === 0 ? (
+      <div className="col">{exercises.length === 0 ? (
         <Group footer="No exercise detail recorded for this session.">
           <Cell chevron={false} title="No exercises logged" />
         </Group>
@@ -121,7 +121,7 @@ export default async function WorkoutDetailPage({
             </Group>
           );
         })
-      )}
+      )}</div></div>
     </div>
   );
 }

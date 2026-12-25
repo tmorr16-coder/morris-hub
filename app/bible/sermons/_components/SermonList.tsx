@@ -26,7 +26,7 @@ export default function SermonList({ sermons }: { sermons: SermonRow[] }) {
     <>
       <input className="field" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search sermons" placeholder="Speaker, topic or verse" />
       {shown.length ? (
-        <div className="ios-list" style={{ margin: 0 }}>
+        <div className="ios-list list-2" style={{ margin: 0 }}>
           {shown.map((s) => (
             <Cell key={s.id} href={`/bible/sermons/${s.id}`} title={s.title || list(s).map(passageLabel).join("; ") || "Untitled sermon"}
               subtitle={[s.speaker, when(s.preached_on), s.title ? list(s).slice(0, 3).map(passageLabel).join("; ") : ""].filter(Boolean).join(", ")} />

@@ -122,7 +122,7 @@ export default function JournalClient({ initialEntries, userId }: { initialEntri
           <div className="ios-footnote" style={{ marginTop: 4, color: "var(--ios-label-2)" }}>Start writing — nobody but you will ever see this.</div>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {entries.map((e) => (
             <div key={e.id} style={{
               background: "var(--ios-cell)", borderRadius: "var(--ios-radius-card)",

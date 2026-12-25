@@ -99,7 +99,7 @@ export default async function LSATPrepPage() {
         <GenerateQuestionsButton questionTypes={questionTypes ?? []} />
       </div>
 
-      <Group header="Practice">
+      <div className="cols"><div className="col"><Group header="Practice">
         <Cell href="/career/lsat/practice" lead={<IconBadge color="var(--ios-tint)"><Icons.PlusIcon /></IconBadge>} title="New session" subtitle="Choose a mode & configure" />
         <Cell href="/career/lsat/practice?mode=drill&section=LR" lead={<IconBadge color="#2E7D46"><Icons.ChecklistIcon /></IconBadge>} title="Drill — LR" subtitle="Specific question types, untimed" />
         <Cell href="/career/lsat/practice?mode=drill&section=RC" lead={<IconBadge color="#8B6A47"><Icons.BookIcon /></IconBadge>} title="Drill — RC" subtitle="Reading comprehension passages" />
@@ -125,9 +125,9 @@ export default async function LSATPrepPage() {
           />
           <div className="ios-footnote" style={{ padding: "0 16px", color: "var(--ios-label-2)" }}>Confident &amp; wrong is your highest-priority gap.</div>
         </div>
-      )}
+      )}</div>
 
-      {flaggedCount > 0 && (
+      <div className="col">{flaggedCount > 0 && (
         <Group header="Blind review queue" footer="Re-examine flagged questions before seeing the answer.">
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           {(flaggedAttempts ?? []).slice(0, 5).map((a: any) => (
@@ -157,7 +157,7 @@ export default async function LSATPrepPage() {
             />
           ))}
         </Group>
-      )}
+      )}</div></div>
 
       <div style={{ height: 12 }} />
     </div>

@@ -64,7 +64,7 @@ export default function TaxClient({ snapshot }: { snapshot: TaxSnapshot }) {
   return (
     <div>
       {/* Hero — effective / marginal rate */}
-      <div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
+      <div className="cols"><div className="col col--own"><div className="ios-list" style={{ margin: "0 0 8px", padding: 18 }}>
         <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
           Estimated income tax · this year
         </div>
@@ -126,10 +126,10 @@ export default function TaxClient({ snapshot }: { snapshot: TaxSnapshot }) {
             <div>SALT (state + property, capped $10k): {money(snapshot.deduction.salt)}</div>
           </div>
         )}
-      </div>
+      </div></div>
 
       {/* Opportunities */}
-      {snapshot.opportunities.length > 0 && (
+      <div className="col col--own">{snapshot.opportunities.length > 0 && (
         <>
           <div className="ios-group-header" style={{ padding: "12px 0 7px" }}>OPPORTUNITIES</div>
           <div className="ios-list" style={{ margin: 0 }}>
@@ -192,7 +192,7 @@ export default function TaxClient({ snapshot }: { snapshot: TaxSnapshot }) {
           />
           <button type="submit" disabled={busy || !input.trim()} style={{ padding: "10px 18px", borderRadius: 999, background: "var(--ios-tint)", color: "var(--ios-on-tint)", fontWeight: 600, border: "none", cursor: busy ? "wait" : "pointer", opacity: busy || !input.trim() ? 0.6 : 1 }}>Ask</button>
         </form>
-      </div>
+      </div></div></div>
     </div>
   );
 }

@@ -73,7 +73,7 @@ export default function BookPickerClient({ books, preferredBibleId }: Props) {
         <button type="button" role="tab" aria-selected={testament === "NT"} onClick={() => { setTestament("NT"); setExpanded(null); }}>New Testament</button>
       </div>
 
-      <List style={{ margin: 0 }}>
+      <div className="books"><List style={{ margin: 0 }}>
         {list.map((book) => {
           const isOpen = expanded === book.id;
           return (
@@ -122,7 +122,7 @@ export default function BookPickerClient({ books, preferredBibleId }: Props) {
             </div>
           );
         })}
-      </List>
+      </List></div>
 
       <div style={{ height: 12 }} />
     </>

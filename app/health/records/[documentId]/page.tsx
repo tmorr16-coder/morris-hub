@@ -173,7 +173,7 @@ export default async function RecordDetailPage({
         </div>
       )}
 
-      {bodyComp && (
+      <div className="flow">{bodyComp && (
         <>
           <Group header="Body composition" footer={bodyComp.device ?? undefined}>
             {(
@@ -288,7 +288,7 @@ export default async function RecordDetailPage({
         <Group header="Notes">
           <Cell chevron={false} title={record.notes} />
         </Group>
-      )}
+      )}</div>
 
       <DocumentActions
         documentId={record.id}

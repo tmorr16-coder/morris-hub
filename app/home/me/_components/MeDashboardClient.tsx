@@ -65,7 +65,7 @@ export default function MeDashboardClient({ domains, order: initialOrder, disabl
         <span>Your Mind and Spirit reflections stay private — never shown in Family views.</span>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
+      <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
         {visibleDomains.map((d) => (
           <DomainCard key={d.key} domain={d} />
         ))}

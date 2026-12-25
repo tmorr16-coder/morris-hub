@@ -77,7 +77,7 @@ export default function CourseDetailClient({
   ];
 
   return (
-    <div>
+    <div className="wide">
       {/* Tabs */}
       <div style={{ overflowX: "auto", scrollbarWidth: "none", margin: "0 0 24px" }}>
         <Segmented<TabType>

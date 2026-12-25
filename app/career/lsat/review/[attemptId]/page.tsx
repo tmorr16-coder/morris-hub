@@ -48,7 +48,7 @@ export default async function ReviewAttemptPage({
         subtitle={[qt?.section, qt?.subcategory].filter(Boolean).join(" · ") || undefined}
       />
 
-      <Group header="Attempt">
+      <div className="cols cols--notes"><div className="col"><Group header="Attempt">
         <Cell
           chevron={false}
           lead={<IconBadge color={attempt.is_correct ? "var(--ios-green)" : "var(--ios-red)"}><Icons.ChecklistIcon /></IconBadge>}
@@ -64,16 +64,16 @@ export default async function ReviewAttemptPage({
         {q.difficulty != null && (
           <Cell chevron={false} lead={<IconBadge color="var(--ios-orange)"><Icons.BookIcon /></IconBadge>} title="Difficulty" trailing={<span className="ios-num">{q.difficulty}</span>} />
         )}
-      </Group>
+      </Group></div>
 
-      <div style={{ padding: "0 16px" }}>
+      <div className="col"><div style={{ padding: "0 16px" }}>
         <ReviewClient
           attempt={attempt}
           question={q}
           choices={choices}
           existingReview={existingReview}
         />
-      </div>
+      </div></div></div>
 
       <div style={{ height: 12 }} />
     </div>

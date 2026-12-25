@@ -82,7 +82,7 @@ export default function PracticeSetupClient({ userId, lrTypes, rcTypes, countByT
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 22, paddingBottom: 24 }}>
       {/* Mode selector */}
-      <section>
+      <div className="cols"><div className="col"><section>
         <div className="ios-group-header" style={{ padding: "0 0 8px" }}>Session Mode</div>
         <div className="ios-list" style={{ margin: 0 }}>
           {MODE_OPTIONS.map((opt) => (
@@ -101,10 +101,10 @@ export default function PracticeSetupClient({ userId, lrTypes, rcTypes, countByT
             />
           ))}
         </div>
-      </section>
+      </section></div>
 
       {/* Section + type picker (drill mode only) */}
-      {mode === "drill" && (
+      <div className="col">{mode === "drill" && (
         <>
           <section>
             <div className="ios-group-header" style={{ padding: "0 0 8px" }}>Section</div>
@@ -191,7 +191,7 @@ export default function PracticeSetupClient({ userId, lrTypes, rcTypes, countByT
         style={{ opacity: isPending || (mode === "drill" && totalAvailable === 0) ? 0.5 : 1 }}
       >
         {isPending ? "Starting…" : mode === "blind_review" ? "Start Blind Review" : "Start Session"}
-      </button>
+      </button></div></div>
     </div>
   );
 }

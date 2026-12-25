@@ -101,7 +101,7 @@ export default function CertChatTab({
 
   return (
     <div
-      className="ios-list"
+      className="ios-list measure"
       style={{
         margin: 0,
         display: "flex",

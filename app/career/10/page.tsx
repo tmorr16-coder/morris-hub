@@ -75,7 +75,7 @@ export default async function TenPercentPage() {
     <div className="ios-scroll">      <LargeTitle title="10% · Learning" subtitle="Structured learning — courses, certs & books" />
 
       {/* Active certifications */}
-      {certExams.length === 0 ? (
+      <div className="cols"><div className="col">{certExams.length === 0 ? (
         <Group header="Certifications" footer="Track a certification to plan your exam prep.">
           <Cell
             lead={<IconBadge color="var(--ios-orange)"><Icons.PlusIcon /></IconBadge>}
@@ -100,16 +100,16 @@ export default async function TenPercentPage() {
             href="/career/certifications"
           />
         </Group>
-      )}
+      )}</div>
 
       {/* Courses / books / conferences + add learning (interactive client) */}
-      <LearningPageClient
+      <div className="col"><LearningPageClient
         learningItems={nonCertItems}
         goals={goals}
         goalsMap={goalsMap}
         statusColors={STATUS_COLORS}
         typeColors={TYPE_COLORS}
-      />
+      /></div></div>
 
       <div style={{ height: 12 }} />
     </div>

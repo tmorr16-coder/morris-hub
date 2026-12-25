@@ -194,7 +194,7 @@ export default function NewCertificationPage() {
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
-      <main style={{ maxWidth: 680, margin: "0 auto", padding: "40px 28px 100px" }}>
+      <main className="fill" style={{ maxWidth: 680, margin: "0 auto", padding: "40px 28px 100px" }}>
         {/* Back link */}
         <Link
           href="/career/certifications"
@@ -238,7 +238,7 @@ export default function NewCertificationPage() {
 
         <form onSubmit={handleSubmit}>
           {/* Section: Basics */}
-          <div
+          <div className="cols"><div className="col col--own"><div
             style={{
               background: "var(--color-bg-raised)",
               border: "1px solid var(--color-line)",
@@ -406,10 +406,10 @@ export default function NewCertificationPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </div></div>
 
           {/* Section: Domains */}
-          <div
+          <div className="col col--own"><div
             style={{
               background: "var(--color-bg-raised)",
               border: "1px solid var(--color-line)",
@@ -531,7 +531,7 @@ export default function NewCertificationPage() {
                 + Add domain
               </button>
             </div>
-          </div>
+          </div></div></div>
 
           {/* Actions */}
           <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>

@@ -66,7 +66,7 @@ export default function NewGoalPage() {
 
   return (
     <div className="ios-scroll">
-      <div style={{ maxWidth: 640, margin: "0 auto" }}>
+      <div className="fill measure" style={{ maxWidth: 640, margin: "0 auto" }}>
         <LargeTitle title="New Goal" />
 
         <form onSubmit={handleSubmit}>

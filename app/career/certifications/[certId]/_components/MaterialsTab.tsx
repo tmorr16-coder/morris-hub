@@ -205,7 +205,7 @@ export default function MaterialsTab({ examId, initialMaterials, colorTag }: Mat
       {recError && (
         <p className="ios-footnote" style={{ color: "var(--ios-red)", margin: 0 }}>{recError}</p>
       )}
-      {recommendations.length > 0 && (
+      <div className="cols cols--main"><div className="col">{recommendations.length > 0 && (
         <Group header="Recommended by Claude — tap to add" footer="Verify links before relying on them — URLs may change over time.">
           {recommendations.map((rec) => {
             const isAdding = addingRec === rec.url;
@@ -285,10 +285,10 @@ export default function MaterialsTab({ examId, initialMaterials, colorTag }: Mat
             chevron={false}
           />
         </Group>
-      )}
+      )}</div>
 
       {/* Materials list */}
-      {materials.length === 0 ? (
+      <div className="col">{materials.length === 0 ? (
         <div className="ios-list" style={{ margin: 0, padding: "36px 24px", textAlign: "center" }}>
           <div className="ios-headline" style={{ color: "var(--ios-label)", marginBottom: 6 }}>No materials added yet</div>
           <p className="ios-footnote" style={{ color: "var(--ios-label-2)", margin: 0 }}>
@@ -329,7 +329,7 @@ export default function MaterialsTab({ examId, initialMaterials, colorTag }: Mat
             </div>
           ))}
         </Group>
-      )}
+      )}</div></div>
     </div>
   );
 }

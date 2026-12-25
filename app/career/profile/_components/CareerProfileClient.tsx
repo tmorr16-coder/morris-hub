@@ -259,7 +259,7 @@ export default function CareerProfileClient({ profile }: { profile: Profile }) {
   const showSummary = assessmentCompleted && summary && !retaking;
 
   return (
-    <div data-section="career" style={{ paddingBottom: 44 }}>
+    <div className="wide" data-section="career" style={{ paddingBottom: 44 }}>
       {/* Tab switcher */}
       <div style={{ padding: "4px 16px 8px" }}>
         <Segmented
@@ -277,7 +277,7 @@ export default function CareerProfileClient({ profile }: { profile: Profile }) {
       {activeTab === "background" && (
         <div>
           {/* Section: Current Role */}
-          <FormSection title="Current role">
+          <div className="cols cols--bare"><div className="col col--own"><FormSection title="Current role">
             <Field label="Current title">
               <input
                 type="text"
@@ -316,10 +316,10 @@ export default function CareerProfileClient({ profile }: { profile: Profile }) {
                 placeholder="e.g. Technology, Healthcare, Finance"
               />
             </Field>
-          </FormSection>
+          </FormSection></div>
 
           {/* Section: Resume & Bio */}
-          <FormSection title="Resume & bio">
+          <div className="col col--own"><FormSection title="Resume & bio">
             <Field label="Resume text">
               <textarea
                 value={resumeText}
@@ -406,10 +406,10 @@ export default function CareerProfileClient({ profile }: { profile: Profile }) {
                 placeholder={targetRoles.length === 0 ? "Type and press Enter to add…" : ""}
               />
             </Field>
-          </FormSection>
+          </FormSection></div></div>
 
           {/* Save */}
-          <div style={{ padding: "24px 16px 0" }}>
+          <div className="act" style={{ padding: "24px 16px 0" }}>
             <button
               type="button"
               onClick={handleSaveBackground}
@@ -460,7 +460,7 @@ export default function CareerProfileClient({ profile }: { profile: Profile }) {
           {!showSummary && (
             <>
               {/* Progress meter */}
-              <div style={{ padding: "8px 16px 0" }}>
+              <div className="cols cols--bare"><div className="col col--own"><div style={{ padding: "8px 16px 0" }}>
                 <div
                   className="ios-list"
                   style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px", margin: 0 }}
@@ -515,10 +515,10 @@ export default function CareerProfileClient({ profile }: { profile: Profile }) {
                     </div>
                   </div>
                 ))}
-              </FormSection>
+              </FormSection></div>
 
               {/* Text questions */}
-              <FormSection title="In your words">
+              <div className="col col--own"><FormSection title="In your words">
                 {TEXT_QUESTIONS.map((q) => (
                   <div key={q.id}>
                     <div className="ios-subhead" style={{ fontWeight: 600, color: "var(--ios-label)", marginBottom: 8 }}>
@@ -533,7 +533,7 @@ export default function CareerProfileClient({ profile }: { profile: Profile }) {
                     />
                   </div>
                 ))}
-              </FormSection>
+              </FormSection></div></div>
 
               {/* Generate button */}
               <div style={{ padding: "24px 16px 0" }}>

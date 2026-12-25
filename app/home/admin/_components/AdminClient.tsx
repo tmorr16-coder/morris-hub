@@ -508,7 +508,7 @@ export default function AdminClient({ users: initialUsers, invitations: initialI
       )}
 
       {/* Access requests (public waitlist) */}
-      <div>
+      <div className="cols"><div className="col"><div>
         <div className="ios-group-header" style={{ padding: "0 0 10px", color: accessRequests.length ? "var(--ios-tint)" : undefined }}>
           Access requests{accessRequests.length ? ` · ${accessRequests.length}` : ""}
         </div>
@@ -707,10 +707,10 @@ export default function AdminClient({ users: initialUsers, invitations: initialI
             {inviteSent ? "Invitation sent" : isPending ? "Sending…" : "Send invitation"}
           </button>
         </div>
-      </div>
+      </div></div>
 
       {/* Integration requests */}
-      {requests.length > 0 && (
+      <div className="col">{requests.length > 0 && (
         <div>
           <div className="ios-group-header" style={{ padding: "0 0 10px" }}>Integration requests · {requests.length}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -819,7 +819,7 @@ export default function AdminClient({ users: initialUsers, invitations: initialI
             />
           ))}
         </div>
-      </div>
+      </div></div></div>
 
     </div>
   );

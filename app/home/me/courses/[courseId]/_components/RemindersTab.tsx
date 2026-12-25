@@ -189,7 +189,7 @@ export default function RemindersTab({
           </p>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {reminders.map((reminder) => {
             const reminderType = REMINDER_TYPES.find((t) => t.id === reminder.type);
             const TypeIcon = TYPE_ICON[reminder.type] ?? Icons.BellIcon;

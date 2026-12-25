@@ -152,7 +152,7 @@ export default function PracticeSetupClient({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
       {/* Mode selector */}
-      <section>
+      <div className="cols"><div className="col"><section>
         <div style={sectionHeader}>Session Mode</div>
         <Segmented
           options={MODE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
@@ -283,10 +283,10 @@ export default function PracticeSetupClient({
             })}
           </div>
         </section>
-      )}
+      )}</div>
 
       {/* Question count */}
-      <section>
+      <div className="col"><section>
         <div style={sectionHeader}>Number of Questions</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
           {PRESET_COUNTS.map((n) => (
@@ -379,7 +379,7 @@ export default function PracticeSetupClient({
         style={{ opacity: startDisabled ? 0.4 : 1 }}
       >
         {isPending ? "Starting…" : "Start Session"}
-      </button>
+      </button></div></div>
     </div>
   );
 }

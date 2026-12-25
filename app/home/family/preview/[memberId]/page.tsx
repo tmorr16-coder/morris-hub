@@ -92,7 +92,7 @@ export default async function PreviewAsMemberPage({
   return (
     <IOSScreen>      <LargeTitle title={`What ${memberLabel} sees`} subtitle={`Computed from your data & sharing settings only — nothing from ${memberLabel}'s account was read.`} />
 
-      {totalVisibleItems === 0 ? (
+      <div className="flow">{totalVisibleItems === 0 ? (
         <Group header="Calendar & responsibilities">
           <Cell title={<span style={{ color: "var(--ios-label-2)" }}>Nothing shared with {memberLabel} right now.</span>} />
         </Group>
@@ -151,7 +151,7 @@ export default async function PreviewAsMemberPage({
             />
           ))}
         </Group>
-      )}
+      )}</div>
 
       <p className="ios-footnote" style={{ padding: "10px 32px 0", color: "var(--ios-label-2)", lineHeight: 1.5 }}>
         Everything else — Career, Health, Mental wellness, Journal, and any Finance account not listed above — stays private to you.

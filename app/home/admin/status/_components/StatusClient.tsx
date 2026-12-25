@@ -90,7 +90,7 @@ export default function StatusClient({
 
   return (
     <div>
-      {logMissing && (
+      <div className="cols"><div className="col col--own">{logMissing && (
         <div style={{ ...card, border: "1.5px solid var(--ios-orange, #D9772B)" }}>
           <div className="ios-subhead" style={{ fontWeight: 700, marginBottom: 4 }}>
             The failure log isn&rsquo;t there yet
@@ -164,10 +164,10 @@ export default function StatusClient({
             </div>
           ))}
         </>
-      )}
+      )}</div>
 
       {/* ── The log ────────────────────────────────────────────────────────── */}
-      {events.length > 0 && (
+      <div className="col col--own">{events.length > 0 && (
         <>
           <div className="ios-group-header" style={{ padding: "16px 0 7px" }}>
             OPEN FAILURES · {events.length}
@@ -203,7 +203,7 @@ export default function StatusClient({
         Failures are recorded when a sync fails and closed when it next succeeds, so anything listed
         here is still broken now rather than merely broken once. Messages come from the app&rsquo;s own
         error paths and never contain credentials.
-      </div>
+      </div></div></div>
     </div>
   );
 }

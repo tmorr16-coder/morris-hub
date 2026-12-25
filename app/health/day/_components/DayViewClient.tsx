@@ -484,7 +484,7 @@ export default function DayViewClient({ data }: { data: DayData }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
           {/* Training */}
-          <div style={card}>
+          <div className="cols"><div className="col"><div style={card}>
             <SectionHeader label="Training" count={workouts.length} />
             {workouts.length === 0 ? (
               <EmptyRow label="No workouts logged" />
@@ -516,10 +516,10 @@ export default function DayViewClient({ data }: { data: DayData }) {
                 />
               ))
             )}
-          </div>
+          </div></div>
 
           {/* Medications */}
-          <div style={card}>
+          <div className="col"><div style={card}>
             <SectionHeader label="Medications" count={data.medications.length + (dose ? 1 : 0)} />
 
             {dose && (
@@ -560,7 +560,7 @@ export default function DayViewClient({ data }: { data: DayData }) {
                 </div>
               ))
             )}
-          </div>
+          </div></div></div>
 
         </div>
       )}

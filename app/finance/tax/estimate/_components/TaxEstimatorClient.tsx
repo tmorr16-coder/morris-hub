@@ -169,7 +169,7 @@ export default function TaxEstimatorClient({
   return (
     <div>
       {/* ── Result hero ─────────────────────────────────────────── */}
-      <div className="ios-list" style={{ margin: "0 0 8px", padding: 20 }}>
+      <div className="cols cols--late"><div className="col col--own"><div className="ios-list" style={{ margin: "0 0 8px", padding: 20 }}>
         <div className="ios-footnote" style={{ color: "var(--ios-label-2)",  }}>
           {refund ? "Estimated refund" : "Estimated amount you'll owe"} · {input.taxYear}
         </div>
@@ -262,10 +262,10 @@ export default function TaxEstimatorClient({
         <Row label="Long-term capital gains"><NumField value={input.capitalGains} onChange={(v) => patch({ capitalGains: v })} /></Row>
         <Row label="Business / K-1"><NumField value={input.businessIncome} onChange={(v) => patch({ businessIncome: v })} /></Row>
         <Row label="Rental / other"><NumField value={input.otherIncome} onChange={(v) => patch({ otherIncome: v })} /></Row>
-      </Section>
+      </Section></div>
 
       {/* ── Adjustments ─────────────────────────────────────────── */}
-      <Section title="Adjustments (reduce AGI)">
+      <div className="col col--own"><Section title="Adjustments (reduce AGI)">
         <Row label="Deductible IRA"><NumField value={input.iraDeduction} onChange={(v) => patch({ iraDeduction: v })} /></Row>
         <Row label="HSA contribution"><NumField value={input.hsaDeduction} onChange={(v) => patch({ hsaDeduction: v })} /></Row>
         <Row label="Other adjustments"><NumField value={input.otherAdjustments} onChange={(v) => patch({ otherAdjustments: v })} /></Row>
@@ -331,7 +331,7 @@ export default function TaxEstimatorClient({
         <div style={{ height: 8 }} />
         <BreakRow label="State & local tax" value={money(result.stateTax)} />
         <BreakRow label="State paid (w/h + est.)" value={money(result.statePaid)} />
-      </Section>
+      </Section></div></div>
 
       {/* ── Save ────────────────────────────────────────────────── */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0 8px" }}>

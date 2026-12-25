@@ -66,7 +66,7 @@ export default async function GoalsPage() {
         avatarInitial={(user.user_metadata?.full_name ?? "T")[0]}
       />
 
-      <Group>
+      <div className="flow"><Group>
         <Cell
           lead={
             <IconBadge color="var(--ios-tint)">
@@ -135,7 +135,7 @@ export default async function GoalsPage() {
             })}
           </Group>
         );
-      })}
+      })}</div>
 
       <div style={{ height: 12 }} />
     </div>

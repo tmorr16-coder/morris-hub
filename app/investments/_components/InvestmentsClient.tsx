@@ -216,7 +216,7 @@ export default function InvestmentsClient({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {/* Filters */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div className="cols cols--notes"><div className="col"><div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {/* Category Filter */}
         <div>
           <div className="ios-group-header" style={{ padding: "0 0 7px" }}>
@@ -433,10 +433,10 @@ export default function InvestmentsClient({
           <Icons.SparkleIcon style={{ width: 18, height: 18 }} />
           {generatingIdeas ? "Generating…" : hasAiIdeas ? "Refresh AI Ideas" : "Generate AI Ideas"}
         </button>
-      </div>
+      </div></div>
 
       {/* Error Message */}
-      {generateError && (
+      <div className="col">{generateError && (
         <div
           style={{
             padding: "12px 16px",
@@ -515,7 +515,7 @@ export default function InvestmentsClient({
             />
           </div>
         )}
-      </div>
+      </div></div></div>
 
       {/* Add Idea Form Sheet */}
       {showAddForm && (

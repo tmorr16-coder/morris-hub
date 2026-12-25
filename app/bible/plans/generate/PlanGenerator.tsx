@@ -61,7 +61,7 @@ export default function PlanGenerator({ userId }: { userId: string }) {
       </p>
 
       {/* Focus */}
-      <Group header="What would you like to study?">
+      <div className="cols cols--bare"><div className="col col--own"><Group header="What would you like to study?">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 12 }}>
           {FOCUS_OPTIONS.map((opt) => (
             <Chip key={opt} selected={focus === opt} onClick={() => setFocus(opt)}>
@@ -79,10 +79,10 @@ export default function PlanGenerator({ userId }: { userId: string }) {
             />
           </div>
         )}
-      </Group>
+      </Group></div>
 
       {/* Duration */}
-      <Group header="Duration">
+      <div className="col col--own"><Group header="Duration">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 12 }}>
           {DURATION_OPTIONS.map((d) => (
             <Chip key={d} selected={duration === d} onClick={() => setDuration(d)}>
@@ -126,7 +126,7 @@ export default function PlanGenerator({ userId }: { userId: string }) {
         <p className="ios-footnote" style={{ textAlign: "center", color: "var(--ios-label-2)", marginTop: 12 }}>
           Claude is crafting your reading plan — this takes about 10–15 seconds.
         </p>
-      )}
+      )}</div></div>
     </div>
   );
 }

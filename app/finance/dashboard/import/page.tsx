@@ -56,17 +56,17 @@ export default async function ImportPage() {
       <LargeTitle title="Add accounts" subtitle="Connect a bank, or add accounts manually" />
 
       {/* Plaid — automatic bank/brokerage sync */}
-      <Group
+      <div className="cols"><div className="col"><Group
         header="Connect a bank"
         footer="Securely link a bank, card, or brokerage via SimpleFIN to sync balances and transactions automatically."
       >
         <div style={{ padding: 16 }}>
           <SimpleFinConnect label="Connect with SimpleFIN" />
         </div>
-      </Group>
+      </Group></div>
 
       {/* Quick entry — manual path */}
-      <Group
+      <div className="col"><Group
         header="Manual account entry"
         footer="Enter your 401k or other account balance directly. Paste the balance history rows from Alight to track monthly trends."
       >
@@ -92,7 +92,7 @@ export default async function ImportPage() {
             <ManualAccountsList initialAccounts={accounts} />
           </div>
         </Group>
-      )}
+      )}</div></div>
 
       <div style={{ height: 12 }} />
     </div>

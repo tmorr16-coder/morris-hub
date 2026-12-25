@@ -746,7 +746,7 @@ export default function WorkoutTracker({ userId, initialExercises, initialWarmup
   // ── render ────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ color: "var(--ios-label)", maxWidth: 540, margin: "0 auto" }}>
+    <div className="fill" style={{ color: "var(--ios-label)", maxWidth: 540, margin: "0 auto" }}>
 
       {(persistenceError || saveError || setSyncError) && <p role="alert" className="ios-footnote" style={{ padding: 16, color: "var(--ios-red)" }}>{persistenceError || saveError || setSyncError}</p>}
       {/* ── Sticky header ─────────────────────────────────────────────────── */}
@@ -1060,7 +1060,7 @@ export default function WorkoutTracker({ userId, initialExercises, initialWarmup
       <div style={{ padding: "16px 16px 100px" }}>
 
         {/* Exercise heading */}
-        <div style={{ marginBottom: 16 }}>
+        <div className="cols cols--main"><div className="col col--own"><div style={{ marginBottom: 16 }}>
           <div style={{ ...eyebrow, marginBottom: 4 }}>
             Exercise {currentExIdx + 1} of {exercises.length}
           </div>
@@ -1411,10 +1411,10 @@ export default function WorkoutTracker({ userId, initialExercises, initialWarmup
               </button>
             )}
           </div>
-        )}
+        )}</div>
 
         {/* Previous session (collapsible) */}
-        <div
+        <div className="col col--own"><div
           style={{
             background: "var(--ios-cell)",
             borderRadius: "var(--ios-radius-card)",
@@ -1492,7 +1492,7 @@ export default function WorkoutTracker({ userId, initialExercises, initialWarmup
               ))}
             </div>
           )}
-        </div>
+        </div></div></div>
 
       </div>
 
@@ -1565,7 +1565,7 @@ export default function WorkoutTracker({ userId, initialExercises, initialWarmup
 
       {/* ── Floating rest timer ──────────────────────────────────────────────── */}
       {restRemaining > 0 && (
-        <div
+        <div className="rest-pop"
           style={{
             position: "fixed",
             bottom: 76,

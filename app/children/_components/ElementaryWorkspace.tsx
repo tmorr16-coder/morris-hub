@@ -1459,7 +1459,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
       )}
 
       {/* ── The sections, in this device's order ────────────────────────── */}
-      {terms.length === 0 && !(tab === "week" && lookback) && onTab.map((sec, i) => (
+      <div className="fold-grid">{terms.length === 0 && !(tab === "week" && lookback) && onTab.map((sec, i) => (
         <Fold
           key={sec.id}
           id={sec.id}
@@ -1476,7 +1476,7 @@ export default function ElementaryWorkspace({ data, viewerUserId }: { data: Chil
         >
           {sec.body}
         </Fold>
-      ))}
+      ))}</div>
 
       {viewer && <DocumentViewer title={viewer.title} urls={viewer.urls} initialPage={viewer.page ?? 0} onClose={() => setViewer(null)} />}
       {pending && <span className="ios-caption" style={{ position: "fixed", bottom: 90, right: 16, color: "var(--ios-label-3)" }}>Saving…</span>}

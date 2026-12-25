@@ -226,7 +226,7 @@ export default function SearchClient({
         ))}
       </div>
 
-      {!connected && (
+      <div className="cols cols--notes cols--form"><div className="col col--own">{!connected && (
         <div className="ios-list" style={{ margin: "0 0 12px", padding: 14 }}>
           <div className="ios-footnote" style={{ color: "var(--ios-label-2)", lineHeight: 1.5 }}>
             Live results need a search provider token (SerpApi or Duffel). You can still set up preferences and loyalty programs — searches will return results once search is connected.
@@ -325,10 +325,10 @@ export default function SearchClient({
           <input type="checkbox" checked={inPoints} onChange={(e) => setInPoints(e.target.checked)} style={{ width: 18, height: 18 }} />
           <span className="ios-subhead" style={{ color: "var(--ios-label-2)" }}>Also show prices in points</span>
         </label>
-      )}
+      )}</div>
 
       {/* ── Flight results ── */}
-      {mode === "flights" && flights && (
+      <div className="col col--own">{mode === "flights" && flights && (
         <>
           <div className="ios-group-header" style={{ padding: "4px 0 7px" }}>
             {flights.length} FLIGHT{flights.length === 1 ? "" : "S"}
@@ -628,7 +628,7 @@ export default function SearchClient({
             );
           })}
         </>
-      )}
+      )}</div></div>
     </div>
   );
 }

@@ -135,7 +135,7 @@ export default function FlashcardsTab({
           </p>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {flashcardSets.map((set) => (
             <div
               key={set.id}

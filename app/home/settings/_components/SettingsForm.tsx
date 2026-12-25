@@ -333,9 +333,9 @@ export default function SettingsForm({ initialPrefs, only }: { initialPrefs: Pre
       )}
 
       {/* Module access */}
-      <section style={card} id="set-app-access" data-search="app access modules health finance investments career bible news">
+      <div className={only?.length === 1 ? "flow flow--one" : "flow"}><section style={card} id="set-app-access" data-search="app access modules health finance investments career bible news">
         <SectionHeader title="App access" subtitle="Which modules you can access" />
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {AVAILABLE_MODULES.map((module) => {
             const isHub = module.id === "hub";
             const active = appAccess.includes(module.id);
@@ -527,7 +527,7 @@ export default function SettingsForm({ initialPrefs, only }: { initialPrefs: Pre
       {/* Sports teams */}
       <section style={card} id="set-sports-teams" data-search="sports teams scores">
         <SectionHeader title="Sports teams" subtitle="Search and add teams to track scores" />
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="card-grid" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {Object.entries(AVAILABLE_SPORTS_TEAMS).map(([league, teams]) => (
             <div key={league}>
               <Label>{league}</Label>
@@ -858,10 +858,10 @@ export default function SettingsForm({ initialPrefs, only }: { initialPrefs: Pre
             );
           })}
         </div>
-      </section>
+      </section></div>
 
       {/* Save */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+      <div className="act" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 10 }}>
         {error && <span className="ios-footnote" style={{ color: "var(--ios-red)", textAlign: "center" }}>{error}</span>}
         {savedMsg && <span className="ios-footnote" style={{ color: "var(--ios-green)", textAlign: "center" }}>{savedMsg}</span>}
         <button

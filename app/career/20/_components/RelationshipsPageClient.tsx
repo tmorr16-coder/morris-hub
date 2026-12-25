@@ -425,7 +425,7 @@ export default function RelationshipsPageClient({
       )}
 
       {/* Grouped relationships */}
-      {!hasAny ? (
+      <div className="flow flow--own">{!hasAny ? (
         <Group footer="Add your mentors, coaches, and peers to track how you invest in relationships.">
           <button type="button" className="ios-cell" onClick={() => setShowAddRelForm(true)} style={{ color: "var(--ios-tint)" }}>
             <span className="ios-cell-lead">
@@ -488,7 +488,7 @@ export default function RelationshipsPageClient({
             </Group>
           );
         })
-      )}
+      )}</div>
     </div>
   );
 }
