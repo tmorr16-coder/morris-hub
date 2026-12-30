@@ -13,7 +13,7 @@ export default async function CalendarSettingsPage() {
   const { data } = await feeds().select("id, name, problem").eq("user_id", user.id).order("created_at"); // scoping-ok: user-scoped read
   return (
     <IOSScreen>
-      <LargeTitle title="Google Calendar" />
+      <LargeTitle title="Calendars" />
       <CalendarConnect list={(data ?? []) as { id: string; name: string; problem: string | null }[]} />
       <TabBar current="family" currentUserId={user.id} sourceApp="hub" />
     </IOSScreen>
