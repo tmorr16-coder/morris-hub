@@ -8,13 +8,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CaptureType } from "./CaptureSheet";
+import { MicIcon } from "./icons";
 import { parsePassages, passageHref, passageKey, passageLabel } from "@/lib/scripture";
 import { PassageList, PassageText } from "@/components/scripture/PassageCard";
 import { notesHref, rememberPassages } from "@/components/scripture/ScriptureFinder";
 
 interface Pin { id: number; title: string }
 
-export function QuickSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (type: CaptureType) => void }) {
+export function QuickSheet({ onClose, onAdd, onSpeak }: { onClose: () => void; onAdd: (type: CaptureType) => void; onSpeak: () => void }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [pins, setPins] = useState<Pin[]>([]);
@@ -84,6 +85,7 @@ export function QuickSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (ty
           </>
         ) : (
           <>
+            <button type="button" className="btn2 btn2--primary" onClick={onSpeak} style={{ gap: 8, minHeight: 56 }}><MicIcon aria-hidden style={{ width: 22, height: 22 }} />Speak to add anything</button>
             <div className="two-up">
               <Link className="tile tile--panel" href="/home/ask/compare" onClick={onClose}><b>Panel</b><span>Ask several AIs at once</span></Link>
               <Link className="tile tile--news" href="/news" onClick={onClose}><b>News</b><span>Today’s stories</span></Link>

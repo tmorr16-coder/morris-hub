@@ -27,6 +27,7 @@ const EV: Record<string, { icon: React.ReactNode; color: string }> = {
   bill: { icon: <Icons.WalletIcon />, color: "var(--ios-finance)" },
   finance: { icon: <Icons.WalletIcon />, color: "var(--ios-finance)" },
   course: { icon: <Icons.BookIcon />, color: "var(--ios-tint)" },
+  work: { icon: <Icons.BriefcaseIcon />, color: "var(--ios-career)" },
   general: { icon: <Icons.BellIcon />, color: "var(--ios-tint)" },
 };
 const evStyle = (k: string) => EV[k] ?? EV.general;

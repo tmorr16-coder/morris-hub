@@ -13,6 +13,7 @@ const CATEGORY_COLOR: Record<Category, string> = {
   appointment: "#3B5C7F",
   personal: "#B88A2E",
   general: "#6B6258",
+  work: "#0B7A66",
 };
 
 function categoryIcon(category: Category): ReactNode {
@@ -21,6 +22,7 @@ function categoryIcon(category: Category): ReactNode {
     case "medication": return <Icons.PillIcon />;
     case "workout": return <Icons.DumbbellIcon />;
     case "appointment": return <Icons.CalendarIcon />;
+    case "work": return <Icons.BriefcaseIcon />;
     case "personal": return <Icons.SparkleIcon />;
     default: return <Icons.BellIcon />;
   }

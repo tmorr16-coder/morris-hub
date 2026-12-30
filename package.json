@@ -15,6 +15,7 @@
     "test:security": "node --test tests/kid-device.test.mjs tests/net-text.test.mjs tests/security.test.mjs tests/security-agent.test.mjs tests/security-prs.test.mjs tests/security-autopilot.test.mjs tests/security-activity.test.mjs",
     "test:redesign": "node --test tests/redesign.test.mjs",
     "test:calendar": "node --test tests/calendar-items.test.mjs tests/calendar-share.test.mjs",
+    "test:voice-add": "node --test tests/voice.test.mjs",
     "test:simplefin": "node --test tests/simplefin.test.mjs"
   },
   "dependencies": {

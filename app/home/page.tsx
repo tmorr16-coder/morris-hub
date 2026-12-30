@@ -370,7 +370,7 @@ export default async function HomePage() {
 
   const CATEGORY_CONTEXT: Record<string, string> = {
     bill: "Bill", medication: "Medication", appointment: "Appointment",
-    workout: "Workout", personal: "Personal", general: "Reminder",
+    workout: "Workout", personal: "Personal", general: "Reminder", work: "Work",
   };
   const MODULE_ACTION_HREF: Record<string, string> = {
     health: "/health", finance: "/finance/dashboard",

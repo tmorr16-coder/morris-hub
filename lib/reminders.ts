@@ -5,8 +5,8 @@
 import { createServiceClient } from "./supabase/server";
 
 export type Recurrence = "once" | "daily" | "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
-export type Category = "bill" | "medication" | "workout" | "appointment" | "personal" | "general";
-export type SourceApp = "hub" | "health" | "finance" | "investments" | "student-success";
+export type Category = "bill" | "medication" | "workout" | "appointment" | "personal" | "general" | "work";
+export type SourceApp = "hub" | "health" | "finance" | "investments" | "student-success" | "career";
 
 export interface Reminder {
   id: string;
