@@ -77,6 +77,7 @@ export function QuickSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (ty
           <>
             <button type="button" className="btn2 btn2--primary" onClick={() => go(`/home/ask?q=${e}`)}>Ask Morris</button>
             <div className="two-up">
+              <button type="button" className="btn2" onClick={() => go(`/home/family/calendar?add=${e}`)}>Add to calendar</button>
               <button type="button" className="btn2" onClick={() => go(`/home/ask/compare?q=${e}`)}>Ask the panel</button>
               <button type="button" className="btn2" onClick={() => go(`/news?q=${e}`)}>Search the news</button>
             </div>
@@ -96,6 +97,7 @@ export function QuickSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (ty
             )}
             <section className="stack"><h2 className="sec-title">Add something</h2>
               <div className="chip-row">
+                <button type="button" className="ios-chip" onClick={() => go("/home/family/calendar?add=")}>Event or date</button>
                 <button type="button" className="ios-chip" onClick={() => onAdd("reminder")}>Reminder</button>
                 <button type="button" className="ios-chip" onClick={() => onAdd("todo")}>To-do</button>
                 <button type="button" className="ios-chip" onClick={() => onAdd("note")}>Note</button>
