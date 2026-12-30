@@ -64,7 +64,7 @@ export default async function SettingsHubPage() {
         <div className="flow">
         {sec("Family and home", <>
           {row("Family", "Who’s in it and what they see", "/home/settings/family")}
-          {row("Google Calendar", calendars ? `${calendars} connected` : "Show your events on Today", "/home/settings/calendar", calendars > 0)}
+          {row("Google and Outlook calendars", calendars ? `${calendars} connected` : "Show your events on Today", "/home/settings/calendar", calendars > 0)}
           {row("Today screen", "What shows, news topics, teams", "/home/settings")}
         </>)}
         {sec("Money", row("Banks and Money PIN", "Accounts, sharing, lock", "/finance/dashboard/settings"))}

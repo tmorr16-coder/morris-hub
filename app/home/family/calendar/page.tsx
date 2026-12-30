@@ -48,7 +48,7 @@ export default async function FamilyCalendarPage({
         />
         <div className="plain-card" style={{ marginTop: 16 }}>
           <Link className="line" href="/home/settings/calendar">
-            <span className="line-main"><b>Google Calendar</b><small style={cals.some((c) => c.problem) ? { color: "var(--danger)" } : undefined}>{cals.find((c) => c.problem)?.problem ?? (cals.length ? `Showing ${cals.map((c) => c.name).join(", ")}` : "Show your Google events here too")}</small></span>
+            <span className="line-main"><b>Google and Outlook calendars</b><small style={cals.some((c) => c.problem) ? { color: "var(--danger)" } : undefined}>{cals.find((c) => c.problem)?.problem ?? (cals.length ? `Showing ${cals.map((c) => c.name).join(", ")}` : "Show their events here too")}</small></span>
             <span className="text-btn" aria-hidden>{cals.length ? "Change" : "Connect"}</span>
           </Link>
         </div>

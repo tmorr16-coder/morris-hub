@@ -91,19 +91,21 @@ export interface PublicFetchResult {
 /**
  * GET a user-supplied URL, as text, refusing anything that is not on the
  * public internet at every hop. Bounded in time, size and redirects.
+ * `allow` narrows it further: every hop has to pass it too.
  */
 export async function fetchPublicText(
   raw: string,
-  { timeoutMs = 8000, maxBytes = 2_000_000, maxRedirects = 3, headers = {} as Record<string, string> } = {},
+  { timeoutMs = 8000, maxBytes = 2_000_000, maxRedirects = 3, headers = {} as Record<string, string>, allow = undefined as ((url: URL) => boolean) | undefined } = {},
 ): Promise<PublicFetchResult> {
   const deadline = Date.now() + timeoutMs;
-  let url = vetPublicUrl(raw);
+  const vet = (u: string) => { const v = vetPublicUrl(u); if (allow && !allow(v)) throw new UnsafeUrlError("That address isn’t allowed here."); return v; };
+  let url = vet(raw);
 
   for (let hop = 0; ; hop++) {
     const res = await requestOnce(url, Math.max(1, deadline - Date.now()), maxBytes, headers);
     if (res.status >= 300 && res.status < 400 && res.location) {
       if (hop >= maxRedirects) throw new UnsafeUrlError("Too many redirects.");
-      url = vetPublicUrl(new URL(res.location, url).toString());
+      url = vet(new URL(res.location, url).toString());
       continue;
     }
     return { ok: res.status >= 200 && res.status < 300, status: res.status, contentType: res.contentType, text: res.body, finalUrl: url.toString(), truncated: res.truncated };

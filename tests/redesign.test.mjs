@@ -261,6 +261,49 @@ test("calendar feeds: repeats, moved and cancelled events, zones and all-day", a
   assert.match(googleAddLink({ title: "Date night", date: "2027-01-01", time: "23:00" }), /dates=20270101T230000%2F20270102T010000/);
 });
 
+const OUT_WORK = "https://outlook.office365.com/owa/calendar/0123abcd@example.com/4567ef/calendar.ics";
+const OUT_HOME = "https://outlook.live.com/owa/calendar/00000000-1111/2222-3333/cid-ABCDEF/calendar.ics";
+
+test("outlook calendars: which links count, names, and each file's own time zones", async () => {
+  const I = await load("../lib/ical-feed.ts", { "ical.js": await import("ical.js") });
+  for (const ok of [OUT_WORK, OUT_HOME]) assert.deepEqual(I.feedUrl(` ${ok.replace("https:", "webcal:")} `), { url: ok, source: "Outlook" });
+  for (const bad of [OUT_WORK.replace("https:", "http:"), OUT_WORK.replace("office365.com", "office365.com.evil.test"), OUT_WORK.replace("outlook.", "outlook.office365.com@evil.test/"), OUT_WORK.replace(".com/owa", ".com:8443/owa"), OUT_WORK.replace(".ics", ".html"), "https://outlook.live.com/owa/calendar/../../x/calendar.ics", "https://outlook.live.com/calendar/0/view/month", "nope"]) assert.equal(I.feedUrl(bad), null, bad);
+  assert.ok(I.isOtherOutlookLink(OUT_HOME.replace(".ics", ".html")) && !I.isOtherOutlookLink(OUT_HOME) && !I.isOtherOutlookLink("https://evil.test/calendar.html"));
+  assert.deepEqual([["", "Calendar", []], ["", "Calendar", ["Outlook calendar"]], ["Work", "Calendar", ["work"]], ["", "Team", []], ["", null, []]].map((x) => I.feedName(x[0], x[1], "Outlook", x[2])), ["Outlook calendar", "Outlook calendar 2", "Work 2", "Team", "Outlook calendar"]);
+  // Outlook uses Windows zone names, dated from 1601. Two files can give one name different meanings.
+  const file = (std, dst) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Calendar\r\nBEGIN:VTIMEZONE\r\nTZID:Customized Time Zone\r\nBEGIN:STANDARD\r\nDTSTART:16010101T020000\r\nTZOFFSETFROM:${dst}\r\nTZOFFSETTO:${std}\r\nRRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=1SU;BYMONTH=11\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:16010101T020000\r\nTZOFFSETFROM:${std}\r\nTZOFFSETTO:${dst}\r\nRRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=2SU;BYMONTH=3\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:s\r\nSUMMARY:Standup\r\nDTSTART;TZID=Customized Time Zone:20270308T090000\r\nDTEND;TZID=Customized Time Zone:20270308T093000\r\nRRULE:FREQ=WEEKLY;UNTIL=20270322T130000Z;INTERVAL=1;BYDAY=MO;WKST=SU\r\nX-MICROSOFT-CDO-BUSYSTATUS:BUSY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+  const at = (text) => I.parseFeed(text, "2027-03-01", "2027-03-31", "America/New_York").events.map((e) => [e.date, e.time]);
+  assert.deepEqual(at(file("-0500", "-0400")), [["2027-03-08", "09:00"], ["2027-03-15", "09:00"], ["2027-03-22", "09:00"]]);
+  assert.equal(at(file("-0800", "-0700"))[0][1], "12:00");
+});
+
+test("two outlook calendars connect beside each other, and a shared meeting shows once", async () => {
+  process.env.TOKEN_ENCRYPTION_KEY = "ab".repeat(32);
+  const enc = await load("../lib/finance/encryption.ts", { crypto: await import("node:crypto") });
+  const ical = await load("../lib/ical-feed.ts", { "ical.js": await import("ical.js") });
+  const day = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10), stamp = day.replaceAll("-", "");
+  const ev = (uid, title, h) => `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${title}\r\nDTSTART:${stamp}T${h}0000Z\r\nEND:VEVENT\r\n`;
+  const cal = (...e) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Calendar\r\n${e.join("")}END:VCALENDAR\r\n`;
+  const texts = { [OUT_WORK]: cal(ev("m", "Busy", 17), ev("w", "Review", 18)), [OUT_HOME]: cal(ev("m", "Lunch with Sam", 17), ev("h", "Dentist", 19)) };
+  const rows = []; let status = 200;
+  const table = () => { const q = { select: () => q, update: (v) => (Object.assign(rows[0], v), q), delete: () => q, eq: () => q, insert: async (r) => (rows.push({ id: String(rows.length), problem: null, ...r }), { error: null }), then: (r) => r({ data: rows, error: null }) }; return q; };
+  const fetchPublicText = async (u, o) => { assert.ok(o.allow(new URL("https://outlook.office.com/x")) && !o.allow(new URL("https://login.microsoftonline.com/")) && !o.allow(new URL("http://outlook.office.com/x"))); return { ok: status === 200, status, text: texts[u], truncated: false }; };
+  const lib = await load("../lib/calendar-feeds.ts", { "server-only": {}, "@/lib/supabase/server": { createServiceClient: () => ({ schema: () => ({ from: table }) }) }, "@/lib/finance/encryption": enc, "@/lib/net/safe-fetch": { fetchPublicText }, "./ical-feed": ical });
+  const act = await load("../app/home/settings/calendar/actions.ts", { "next/cache": { revalidatePath() {} }, "@/lib/supabase/server": { getCurrentUser: async () => ({ id: "u" }) }, "@/lib/timezone": { getUserTimezone: () => "UTC" }, "@/lib/finance/encryption": enc, "@/lib/calendar-feeds": lib, "@/lib/ical-feed": ical });
+  assert.match((await act.connectCalendar(OUT_WORK.replace(".ics", ".html"))).error, /ICS link/);
+  status = 404;
+  assert.match((await act.connectCalendar(OUT_WORK)).error, /unpublished/);
+  assert.equal(rows.length, 0);
+  status = 200;
+  assert.deepEqual(await act.connectCalendar(OUT_WORK, "Work"), { name: "Work", upcoming: 2 });
+  assert.deepEqual(await act.connectCalendar(OUT_HOME), { name: "Outlook calendar", upcoming: 2 });
+  assert.match((await act.connectCalendar(OUT_HOME)).error, /already connected/);
+  assert.ok(!JSON.stringify(rows).includes("owa"));
+  const shown = await lib.feedEvents("u", day, day, "UTC");
+  assert.deepEqual(shown.map((e) => [e.title, e.time, e.calendar]).sort(), [["Dentist", "19:00", "Outlook calendar"], ["Lunch with Sam", "17:00", "Outlook calendar"], ["Review", "18:00", "Work"]]);
+  assert.equal(new Set(shown.map((e) => e.id)).size, 3);
+});
+
 test("trip plans: cleaned on the way in, and packing follows the trip", async () => {
   const P = await load("../lib/trip-plan.ts");
   const c = P.cleanPlan({ pack: [{ id: "a", t: " Hat ", on: 1 }, { t: "no id" }, "x"], days: [{ id: "d", d: "2027-03-01", time: "25:00", t: "Zoo" }, { id: "e", d: "soon", t: "x" }], budget: "-5", costs: [{ id: "c", t: "Car", amount: "120.555" }, { id: "f", t: "Bad", amount: "x" }], extra: 1 });
