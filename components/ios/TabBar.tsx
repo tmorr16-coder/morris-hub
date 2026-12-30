@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TodayIcon, PeopleIcon, HeartIcon, GridIcon } from "./icons";
 import { CaptureSheet, type CaptureType, type FamilyMember } from "./CaptureSheet";
 import { QuickSheet } from "./QuickSheet";
+import { VoiceSheet } from "./VoiceSheet";
 import { SideNav } from "./SideNav";
 import { useNavMode } from "@/components/NavModeProvider";
 
@@ -45,6 +46,7 @@ export function TabBar({
   onSelect?: (key: TabKey) => void;
 }) {
   const [quickOpen, setQuickOpen] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [capture, setCapture] = useState<CaptureType | null>(null);
   // Ctrl or ⌘ and K opens Quick from anywhere, for hands already on a keyboard.
   useEffect(() => {
@@ -106,8 +108,10 @@ export function TabBar({
         <QuickSheet
           onClose={() => setQuickOpen(false)}
           onAdd={(type) => { setQuickOpen(false); setCapture(type); }}
+          onSpeak={() => { setQuickOpen(false); setSpeaking(true); }}
         />
       )}
+      {speaking && <VoiceSheet onClose={() => setSpeaking(false)} />}
       <CaptureSheet
         key={capture ?? "closed"}
         open={capture !== null}

@@ -21,12 +21,14 @@ export default async function CareerPage() {
   if (!user) redirect("/");
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = (createServiceClient() as any).schema("career");
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: getUserTimezone(user.user_metadata) }).format(new Date());
+  const service = createServiceClient() as any;
+  const db = service.schema("career");
+  const tz = getUserTimezone(user.user_metadata);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   const since = new Date(Date.parse(`${today}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
 
   const year = planYear(today);
-  const [goalsRes, stepsRes, peopleRes, talksRes, workRes, learnRes, yearRes] = await Promise.all([
+  const [goalsRes, stepsRes, peopleRes, talksRes, workRes, learnRes, yearRes, remindRes] = await Promise.all([
     db.from("career_goals").select("id, title, status, target_date, color_tag").eq("user_id", user.id).order("target_date", { ascending: true, nullsFirst: false }),
     db.from("career_milestones").select("*").eq("user_id", user.id),
     db.from("career_relationships").select("id, name, meeting_frequency").eq("user_id", user.id),
@@ -34,12 +36,14 @@ export default async function CareerPage() {
     db.from("career_experiences").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("experience_date", since),
     db.from("career_learning").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "completed").gte("end_date", since),
     db.from("year_plans").select("done").eq("user_id", user.id).eq("year", year).maybeSingle(), // scoping-ok: user-scoped read
+    service.schema("hub").from("reminders").select("id, title, due_at").eq("user_id", user.id).eq("category", "work").is("completed_at", null).order("due_at").limit(5), // scoping-ok: user-scoped read
   ]);
 
   const goals = (goalsRes.data ?? []) as Goal[];
   const steps = (stepsRes.data ?? []) as Step[];
   const people = (peopleRes.data ?? []) as Person[];
   const talks = (talksRes.data ?? []) as { relationship_id: string; interaction_date: string | null }[];
+  const reminders = (remindRes.data ?? []) as { id: string; title: string; due_at: string }[];
   const active = goals.filter((g) => g.status === "active");
   const next = nextStep(goals, steps);
 
@@ -76,6 +80,15 @@ export default async function CareerPage() {
           <div className="ios-list" style={{ margin: 0 }}>
             <Cell href="/career/20" title={`Catch up with ${overdue[0].p.name}`} subtitle={`${last.has(overdue[0].p.id) ? "It’s been a while" : "No conversation logged yet"}${overdue.length > 1 ? `. ${overdue.length - 1} more waiting` : ""}`} />
           </div>
+        )}
+
+        {reminders.length > 0 && (
+          <section className="stack">
+            <div className="row-between"><h2 className="sec-title">Work reminders</h2><Link className="text-btn" href="/home/tasks">All tasks</Link></div>
+            <div className="ios-list" style={{ margin: 0 }}>
+              {reminders.map((r) => <Cell key={r.id} href="/home/tasks" title={r.title} subtitle={new Date(r.due_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz })} />)}
+            </div>
+          </section>
         )}
 
         {!yearRes.data?.done && (

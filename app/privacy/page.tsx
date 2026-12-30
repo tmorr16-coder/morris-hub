@@ -133,6 +133,7 @@ export default function PrivacyPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {[
               { name: "Anthropic (Claude API)", purpose: "AI features — chat, research, summaries, career coaching, document extraction", data: "Your messages and relevant context (profile, account figures), plus any documents you upload for extraction (e.g. pension/account statements)", training: "Not used for model training per Anthropic's API terms" },
+              { name: "OpenRouter (speech to text)", purpose: "Turning what you say into words when you use Speak to add", data: "The voice recording, for that request only. We do not keep it", training: "Handled under OpenRouter's and the speech model provider's API terms" },
               { name: "Google (OAuth)", purpose: "Authentication", data: "Name and email only", training: "N/A" },
               { name: "SimpleFIN", purpose: "Bank account connectivity", data: "Bank credentials are handled by SimpleFIN — the platform receives read-only account and transaction data only", training: "N/A" },
               { name: "Alpaca Markets", purpose: "Investment research and paper trading", data: "Ticker searches, watchlist, paper orders", training: "N/A" },

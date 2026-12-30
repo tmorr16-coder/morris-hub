@@ -24,6 +24,9 @@ export const CalendarIcon = (p: P) => (
 export const BellIcon = (p: P) => (
   <svg {...base(p)}><path d="M6 9a6 6 0 1 1 12 0c0 4 1.2 5.2 2 6H4c.8-.8 2-2 2-6Z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
 );
+export const MicIcon = (p: P) => (
+  <svg {...base(p)}><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></svg>
+);
 export const HeartIcon = (p: P) => (
   <svg {...base(p)}><path d="M12 20s-7-4.6-9.2-9C1.3 8 2.8 4.5 6 4.5c2 0 3.2 1.2 4 2.4.8-1.2 2-2.4 4-2.4 3.2 0 4.7 3.5 3.2 6.5C19 15.4 12 20 12 20Z" /></svg>
 );

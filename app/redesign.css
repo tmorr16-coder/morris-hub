@@ -188,3 +188,13 @@ body:not([data-back="true"]) [data-ui="ios"] .ios-title-block { padding-top: 20p
   [data-ui="ios"] .cal-week { grid-template-columns: minmax(0, 1fr); } [data-ui="ios"] .cal-day { min-height: 0; } [data-ui="ios"] .cal-day .ios-caption { font-size: 15px; line-height: 20px; }
 }
 [data-ui="ios"] .rows > div + div { border-top: 1px solid var(--ios-separator); }
+
+/* ── Speak to add ────────────────────────────────────────────────────────── */
+[data-ui="ios"] .voice-listen { align-items: center; text-align: center; padding: 8px 0; }
+[data-ui="ios"] .voice-listen .btn2 { align-self: stretch; }
+[data-ui="ios"] .voice-dot { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: var(--ios-fill); color: var(--ios-label-2); font-size: 36px; }
+[data-ui="ios"] .voice-dot[data-on="true"] { background: var(--ios-tint); color: var(--ios-on-tint); animation: ios-pulse 1.4s ease-in-out infinite; }
+[data-ui="ios"] .voice-wait { text-align: center; padding: 40px 0; font-size: 17px; }
+[data-ui="ios"] .voice-item { min-width: 0; margin: 0; padding: 14px; gap: 10px; border: 1px solid var(--pf-rule-2); border-radius: 16px; }
+[data-ui="ios"] .voice-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+@media (prefers-reduced-motion: reduce) { [data-ui="ios"] .voice-dot[data-on="true"] { animation: none; } }

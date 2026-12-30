@@ -199,7 +199,8 @@ export async function scheduleWorkout(data: {
   label: string;
   scheduledDate: string;
   scheduledTime: string;
-  planEncoded: string;
+  /** Null when only the day is set and the exercises are still to be chosen. */
+  planEncoded: string | null;
   reminderMin: number;
 }): Promise<{ error?: string; id?: string }> {
   const db: AnyClient = createAdminClient();
