@@ -11,6 +11,29 @@ export function googleFeedUrl(raw: string): string | null {
   return u.protocol === "https:" && u.hostname === "calendar.google.com" && /^\/calendar\/ical\/[^/]+\/(private-[0-9a-f]+|public)\/(basic|full)\.ics$/i.test(u.pathname) ? `https://calendar.google.com${u.pathname}` : null;
 }
 
+/**
+ * Which calendar a Google share, embed or settings link is about. These links
+ * only name a calendar. They open it to people it's shared with, not to an app.
+ */
+export function sharedCalendarId(raw: string): string | null {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { return null; }
+  if (u.protocol !== "https:" || u.hostname !== "calendar.google.com") return null;
+  const named = u.searchParams.get("cid") ?? u.searchParams.get("src") ?? u.pathname.match(/\/settings\/calendar\/([\w+=-]+)\/?$/)?.[1];
+  if (!named) return null;
+  // A "+" in a query arrives as a space. The id is written plainly or in base64.
+  const text = named.trim().replace(/ /g, "+");
+  let id = text;
+  if (!text.includes("@")) { try { id = atob(text.replace(/-/g, "+").replace(/_/g, "/")); } catch { return null; } }
+  return /^[\w.+#%-]+@[a-z0-9.-]+$/i.test(id) ? id : null;
+}
+
+/** The feed Google serves only if the owner made the calendar public. */
+export const publicFeedUrl = (id: string) => `https://calendar.google.com/calendar/ical/${encodeURIComponent(id)}/public/basic.ics`;
+
+/** That calendar's own page in Google's settings, where its secret address is. */
+export const calendarSettingsUrl = (id: string) => `https://calendar.google.com/calendar/r/settings/calendar/${btoa(id).replace(/=+$/, "")}`;
+
 const MAX = 2000;
 
 /** Events touching [from, to] (local dates), repeats included. */

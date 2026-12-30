@@ -253,6 +253,11 @@ test("calendar feeds: repeats, moved and cancelled events, zones and all-day", a
   const ok = "https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/private-0123abcd/basic.ics";
   assert.equal(googleFeedUrl(` ${ok} `), ok);
   for (const bad of ["http://calendar.google.com/calendar/ical/a/private-1/basic.ics", "https://evil.test/calendar/ical/a/private-1/basic.ics", "https://calendar.google.com.evil.test/calendar/ical/a/private-1/basic.ics", "https://calendar.google.com/calendar/u/0/r", "nope"]) assert.equal(googleFeedUrl(bad), null, bad);
+  const { sharedCalendarId, publicFeedUrl, calendarSettingsUrl } = await load("../lib/ical-feed.ts", { "ical.js": await import("ical.js") });
+  const link = "https://calendar.google.com/calendar/u/0?cid=c2FtcGxlQGV4YW1wbGUuY29t";
+  for (const same of [link, calendarSettingsUrl("sample@example.com"), "https://calendar.google.com/calendar/embed?src=sample%40example.com&ctz=UTC"]) assert.equal(sharedCalendarId(same), "sample@example.com", same);
+  for (const bad of [link.replace("google.com", "google.com.evil.test"), "https://calendar.google.com/calendar/u/0/r", "https://calendar.google.com/calendar/u/0?cid=%%%", "https://calendar.google.com/calendar/u/0?cid=Li4vLi4vQGE"]) assert.equal(sharedCalendarId(bad), null, bad);
+  assert.equal(googleFeedUrl(publicFeedUrl("en.usa#holiday@group.v.calendar.google.com")), "https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics");
   assert.match(googleAddLink({ title: "Date night", date: "2027-01-01", time: "23:00" }), /dates=20270101T230000%2F20270102T010000/);
 });
 
@@ -290,12 +295,22 @@ test("connecting a calendar keeps the address encrypted and off the page", async
   const url = "https://calendar.google.com/calendar/ical/a%40group.calendar.google.com/private-0123abcd/basic.ics";
   const soon = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10).replaceAll("-", "");
   const text = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nX-WR-CALNAME:Sample Family\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Recital\r\nDTSTART:${soon}T170000Z\r\nDTEND:${soon}T180000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
-  const rows = []; let fetched = 0, status = 200;
+  const rows = []; let fetched = 0, status = 200, expected = url;
   const table = () => { const q = { select: () => q, update: (v) => (Object.assign(rows[0], v), q), delete: () => q, eq: () => q, insert: async (r) => (rows.push({ id: "1", problem: null, ...r }), { error: null }), then: (r) => r({ data: rows, error: null }) }; return q; };
-  const lib = await load("../lib/calendar-feeds.ts", { "server-only": {}, "@/lib/supabase/server": { createServiceClient: () => ({ schema: () => ({ from: table }) }) }, "@/lib/finance/encryption": enc, "@/lib/net/safe-fetch": { fetchPublicText: async (u, o) => { fetched++; assert.equal(u, url); assert.equal(o.maxRedirects, 0); return { ok: status === 200, status, text, truncated: false }; } }, "./ical-feed": ical });
+  const lib = await load("../lib/calendar-feeds.ts", { "server-only": {}, "@/lib/supabase/server": { createServiceClient: () => ({ schema: () => ({ from: table }) }) }, "@/lib/finance/encryption": enc, "@/lib/net/safe-fetch": { fetchPublicText: async (u, o) => { fetched++; assert.equal(u, expected); assert.equal(o.maxRedirects, 0); return { ok: status === 200, status, text, truncated: false }; } }, "./ical-feed": ical });
   const act = await load("../app/home/settings/calendar/actions.ts", { "next/cache": { revalidatePath() {} }, "@/lib/supabase/server": { getCurrentUser: async () => ({ id: "u" }) }, "@/lib/timezone": { getUserTimezone: () => "America/Indianapolis" }, "@/lib/finance/encryption": enc, "@/lib/calendar-feeds": lib, "@/lib/ical-feed": ical });
   assert.match((await act.connectCalendar("https://calendar.google.com/calendar/u/0/r")).error, /isn’t the right address/);
   assert.equal(fetched, 0);
+  // A share link: a private calendar gets directions, a public one just connects.
+  const share = "https://calendar.google.com/calendar/u/0?cid=c2FtcGxlQGV4YW1wbGUuY29t";
+  expected = "https://calendar.google.com/calendar/ical/sample%40example.com/public/basic.ics"; status = 404;
+  const priv = await act.connectCalendar(share);
+  assert.match(priv.error, /share link/);
+  assert.equal(priv.settings, "https://calendar.google.com/calendar/r/settings/calendar/c2FtcGxlQGV4YW1wbGUuY29t");
+  assert.equal(rows.length, 0);
+  status = 200;
+  assert.deepEqual(await act.connectCalendar(share), { name: "Sample Family", upcoming: 1 });
+  rows.length = 0; expected = url;
   const r = await act.connectCalendar(url);
   assert.deepEqual(r, { name: "Sample Family", upcoming: 1 });
   assert.ok(!JSON.stringify([rows, r]).includes("private-"));
