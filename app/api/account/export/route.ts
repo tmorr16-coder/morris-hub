@@ -16,7 +16,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // Tables scoped directly by a user_id column. Selected with "*" — this is the
 // user's own data being returned to them.
 const USER_ID_TABLES: [string, string][] = [
-  ["hub", "preferences"], ["hub", "reminders"], ["hub", "todos"], ["hub", "shopping_items"],
+  ["hub", "preferences"], ["hub", "reminders"], ["hub", "todos"], ["hub", "calendar_events"], ["hub", "shopping_items"],
   ["hub", "journal_entries"], ["hub", "household_goals"], ["hub", "meal_plan"], ["hub", "investment_ideas"],
   ["hub", "family_members"], ["hub", "child_activities"], ["hub", "child_health_notes"],
   ["finance", "manual_accounts"], ["finance", "net_position_snapshots"], ["finance", "manual_account_shares"],
