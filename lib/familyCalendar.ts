@@ -6,6 +6,8 @@
 
 import { createServiceClient } from "./supabase/server";
 import { feedEvents } from "./calendar-feeds";
+import { EVENT_COLS, eventItem, hub, reminderItem, todoItem } from "./calendar-store";
+import { occurrences, addDays as plusDays, wallClock, zonedIso, clock, type CalItem } from "./calendar-items";
 import { clockLabel, daySortKey, minsInTz, minsOfClock } from "./day-brief";
 
 export interface CalendarEvent {
@@ -19,6 +21,9 @@ export interface CalendarEvent {
   href?: string;
   person: string;        // "me" | member_user_id
   personLabel?: string;
+  /** Set when the calendar can open it: the whole item, and whether it is mine to change. */
+  item?: CalItem;
+  mine?: boolean;
 }
 
 interface CircleMember {
@@ -134,9 +139,10 @@ export async function getFamilyCalendarEvents(
     myCourseReminders,
     childCourseReminders,
     childActivities,
+    addedEvents,
   ] = await Promise.all([
     service.schema("hub").from("reminders")
-      .select("id, title, due_at, category, source_app")
+      .select("id, title, due_at, category, source_app, recurrence, notes, is_household")
       .eq("user_id", userId).is("completed_at", null)
       .gte("due_at", rangeStartIso).lte("due_at", rangeEndIso),
     memberIds.length > 0
@@ -151,7 +157,7 @@ export async function getFamilyCalendarEvents(
       .eq("assigned_to", userId).neq("user_id", userId).is("completed_at", null)
       .gte("due_at", rangeStartIso).lte("due_at", rangeEndIso),
     service.schema("hub").from("todos")
-      .select("id, title, due_date")
+      .select("id, title, due_date, notes, is_household")
       .eq("user_id", userId).eq("completed", false)
       .gte("due_date", startDate).lte("due_date", endDate),
     memberIds.length > 0
@@ -189,6 +195,12 @@ export async function getFamilyCalendarEvents(
           .in("child_id", childFamilyMemberIds).eq("completed", false)
           .gte("due_at", rangeStartIso).lte("due_at", rangeEndIso)
       : Promise.resolve({ data: [] }),
+    // Mine, and what the rest of the circle chose to show the family.
+    Promise.all([
+      hub("calendar_events").select(EVENT_COLS).eq("user_id", userId), // scoping-ok: user-scoped read
+      ...(memberIds.length > 0 ? [hub("calendar_events").select(EVENT_COLS).eq("is_household", true).in("user_id", memberIds)] : []),
+    ].map((q) => q.lte("starts_on", plusDays(endDate, 1)).or(`repeat.neq.once,starts_on.gte.${plusDays(startDate, -1)},ends_on.gte.${startDate}`)))
+      .then((l) => l.flatMap((r) => r.data ?? [])),
   ]);
 
   const events: CalendarEvent[] = [];
@@ -200,6 +212,7 @@ export async function getFamilyCalendarEvents(
       timeLabel: localTimeLabel(r.due_at, tz), title: r.title,
       module: r.source_app ?? "hub", category: r.category ?? "general",
       href: MODULE_HREF[r.source_app as string], person: "me",
+      ...(!r.source_app || r.source_app === "hub" ? { item: reminderItem(r, tz), mine: true } : {}),
     });
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -224,7 +237,7 @@ export async function getFamilyCalendarEvents(
   for (const t of (myTodos.data ?? []) as any[]) {
     events.push({
       id: `todo-${t.id}`, date: t.due_date, time: null, timeLabel: "Due",
-      title: t.title, module: "hub", category: "todo", person: "me",
+      title: t.title, module: "hub", category: "todo", person: "me", item: todoItem(t, tz), mine: true,
     });
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -311,6 +324,23 @@ export async function getFamilyCalendarEvents(
       person: personId,
       personLabel,
     });
+  }
+
+  for (const r of addedEvents) {
+    const item = eventItem(r), mine = r.user_id === userId;
+    const days = item.date && item.endDate ? Math.round((Date.parse(item.endDate) - Date.parse(item.date)) / 86_400_000) : 0;
+    for (const start of occurrences(item, plusDays(startDate, -1), plusDays(endDate, 1))) {
+      // Times are on the clock of whoever added it; show them on the viewer's.
+      const at = item.time ? (item.tz === tz ? { date: start, time: item.time } : wallClock(zonedIso(start, item.time, item.tz), tz)) : null;
+      for (let i = 0; i <= days; i++) {
+        const date = at?.date ?? plusDays(start, i);
+        events.push({
+          id: `event-${item.id}:${date}`, date, time: at?.time ?? null, timeLabel: at ? clock(at.time) : "All day", title: item.title,
+          module: mine ? "calendar" : "family", category: "event", href: `/home/family/calendar?date=${date}`,
+          person: mine ? "me" : r.user_id, personLabel: mine ? undefined : memberLabel(r.user_id), item, mine,
+        });
+      }
+    }
   }
 
   // Something added here and then to Google shows once.

@@ -262,7 +262,15 @@ export default async function HomePage() {
   // One clock for everything on the day: the person's. These mixed UTC instants
   // with local times, so the order and the overlaps could both be wrong.
   const localKey = (iso: string) => daySortKey(todayStr, minsInTz(iso, userTz));
+  const { events: familyStatusEvents } = await familyCalendarP;
   const timelineItems: TimelineItem[] = [
+    // Events: added here, shown by the family, or from a connected calendar.
+    ...familyStatusEvents.filter((e) => e.date === todayStr && (e.module === "calendar" || e.category === "event")).map((e) => ({
+      id: e.id,
+      sortKey: daySortKey(todayStr, e.time ? minsOfClock(e.time) : null),
+      timeLabel: e.timeLabel, label: e.title, module: e.module, category: e.category,
+      href: "/home/family/calendar", person: e.person, personLabel: e.personLabel,
+    })),
     // Reminders (cross-module via source_app: hub, health, finance, student-success, etc.)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ...(reminders as any[])
@@ -489,7 +497,6 @@ export default async function HomePage() {
   // ── My Priorities — four categories, one item each ──────────────────────────
 
   // ── Family Status — one compact row per family member ───────────────────────
-  const { events: familyStatusEvents } = await familyCalendarP;
   const eventsByPerson = new Map<string, typeof familyStatusEvents>();
   for (const e of familyStatusEvents) {
     if (!eventsByPerson.has(e.person)) eventsByPerson.set(e.person, []);

@@ -37,6 +37,8 @@ export const MODULE_DOT: Record<string, string> = {
   todo:             "var(--ios-label-3)",
   general:          "var(--ios-label-2)",
   personal:         "var(--ios-label-2)",
+  event:            "var(--ios-tint)",
+  calendar:         "var(--ios-tint)",
 };
 
 export const MODULE_BADGE: Record<string, string> = {

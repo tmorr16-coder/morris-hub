@@ -1,21 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { shareKind } from "@/lib/calendar-items";
+import type { CalendarEvent } from "@/lib/familyCalendar";
+import CalendarSheet, { type SheetStart } from "./CalendarSheet";
 import { Chip, Icons } from "@/components/ios";
 import { MODULE_DOT, MODULE_BADGE } from "@/app/home/_components/FamilyTimeline";
-
-interface CalendarEvent {
-  id: string;
-  date: string;
-  time: string | null;
-  timeLabel: string;
-  title: string;
-  module: string;
-  category: string;
-  href?: string;
-  person: string;
-  personLabel?: string;
-}
 
 interface Member {
   id: string;
@@ -30,6 +21,11 @@ interface Props {
   rangeEnd: string;
   events: CalendarEvent[];
   members: Member[];
+  tz: string;
+  /** Opens the add sheet straight away, with this in it. */
+  add?: string;
+  /** "kind:id" of the items with a share link on. */
+  shared: string[];
   /** When true, renders inline (e.g. on the Family page) without the
    *  prev/next/today nav arrows or Month/Week view toggle — just the
    *  calendar grid and person filter chips. Defaults to false. */
@@ -56,9 +52,19 @@ function navHref(view: "month" | "week", date: string): string {
   return `/home/family/calendar?view=${view}&date=${date}`;
 }
 
-export default function CalendarClient({ view, anchorDate, todayStr, rangeStart, rangeEnd, events, members, embedded = false }: Props) {
+export default function CalendarClient({ view, anchorDate, todayStr, rangeStart, rangeEnd, events, members, tz, add, shared, embedded = false }: Props) {
   const [personFilter, setPersonFilter] = useState<string>("everyone");
-  const [selectedDate, setSelectedDate] = useState<string | null>(view === "week" ? null : todayStr);
+  const [selectedDate, setSelectedDate] = useState<string | null>(view === "week" ? null : anchorDate);
+
+  const router = useRouter();
+  const newOn = (date: string): SheetStart => ({ mode: "new", date });
+  const [sheet, setSheet] = useState<SheetStart | null>(add !== undefined ? { mode: "new", date: todayStr, text: add } : null);
+  const close = useCallback(() => {
+    setSheet(null);
+    // Otherwise reloading the page would open it again.
+    if (add !== undefined) router.replace(navHref(view, anchorDate));
+  }, [add, anchorDate, router, view]);
+  const open = (e: CalendarEvent) => e.item && setSheet({ mode: "item", item: e.item, day: e.date, mine: !!e.mine, person: e.personLabel });
 
   const filtered = useMemo(() => {
     if (personFilter === "everyone") return events;
@@ -119,6 +125,9 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
           </div>
         </div>
       )}
+
+      <button type="button" className="btn2 btn2--primary" style={{ width: "100%", marginBottom: 16 }} onClick={() => setSheet(newOn(selectedDate ?? (todayStr >= rangeStart && todayStr <= rangeEnd ? todayStr : anchorDate)))}>Add to calendar</button>
+      {sheet && <CalendarSheet start={sheet} today={todayStr} tz={tz} hasFamily={members.length > 0} shared={sheet.mode === "item" && shared.includes(`${shareKind(sheet.item.kind)}:${sheet.item.id}`)} onClose={close} />}
 
       {/* ── Person filter chips ── */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
@@ -188,7 +197,7 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
           </div><div className="col">
           {/* ── Selected day detail ── */}
           {selectedDate && (
-            <DayDetail date={selectedDate} events={eventsByDate.get(selectedDate) ?? []} />
+            <DayDetail date={selectedDate} events={eventsByDate.get(selectedDate) ?? []} onOpen={open} />
           )}
           </div></div>
         </>
@@ -221,7 +230,9 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
                           {badge && <span style={chip(badge, dotColor)}>{badge}</span>}
                         </div>
                       );
-                      return e.href ? (
+                      return e.item ? (
+                        <button type="button" key={e.id} style={{ textAlign: "left", width: "100%" }} onClick={() => open(e)}>{body}</button>
+                      ) : e.href ? (
                         <a key={e.id} href={e.href} style={{ textDecoration: "none" }}>{body}</a>
                       ) : (
                         <div key={e.id}>{body}</div>
@@ -238,7 +249,7 @@ export default function CalendarClient({ view, anchorDate, todayStr, rangeStart,
   );
 }
 
-function DayDetail({ date, events }: { date: string; events: CalendarEvent[] }) {
+function DayDetail({ date, events, onOpen }: { date: string; events: CalendarEvent[]; onOpen: (e: CalendarEvent) => void }) {
   return (
     <div style={{ marginTop: 16 }}>
       <h3 className="ios-group-header">{dayLabel(date)}</h3>
@@ -257,7 +268,9 @@ function DayDetail({ date, events }: { date: string; events: CalendarEvent[] }) 
                 {badge && <span className="ios-caption" style={{ fontWeight: 600, color: "var(--ios-label-2)", flexShrink: 0 }}>{badge}</span>}
               </>
             );
-            return e.href ? (
+            return e.item ? (
+              <button type="button" key={e.id} className="ios-cell" style={{ width: "100%", textAlign: "left" }} onClick={() => onOpen(e)}>{inner}</button>
+            ) : e.href ? (
               <a key={e.id} href={e.href} className="ios-cell">{inner}</a>
             ) : (
               <div key={e.id} className="ios-cell">{inner}</div>
