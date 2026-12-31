@@ -22,6 +22,7 @@ export type Filed = { ok: true; name: string; href: string } | { ok: false; erro
 /** One answer for each item, in order. One that fails doesn't stop the rest. */
 export async function fileItems(raw: unknown[]): Promise<Filed[]> {
   const list = Array.isArray(raw) ? raw.slice(0, MAX_ITEMS) : [];
+  const logSafe = (v: unknown) => String(v ?? "").replace(/[\r\n]/g, "");
   const user = await getCurrentUser();
   if (!user) return list.map(() => ({ ok: false, error: "Sign in first." }));
   const tz = getUserTimezone(user.user_metadata);
@@ -32,10 +33,10 @@ export async function fileItems(raw: unknown[]): Promise<Filed[]> {
     if (!item || wrong) { out.push({ ok: false, error: wrong }); continue; }
     try {
       const error = await file(item, user.id, tz);
-      if (error) console.error("[voice] not saved:", item.kind, error);
+      if (error) console.error("[voice] not saved:", logSafe(item.kind), logSafe(error));
       out.push(error ? { ok: false, error: "This one didn’t save. Try again." } : { ok: true, ...placeOf(item) });
     } catch (e) {
-      console.error("[voice] not saved:", item.kind, e instanceof Error ? e.message : e);
+      console.error("[voice] not saved:", logSafe(item.kind), logSafe(e instanceof Error ? e.message : e));
       out.push({ ok: false, error: "This one didn’t save. Try again." });
     }
   }
